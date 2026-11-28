@@ -94,6 +94,7 @@
                                 android:text="@string/btn_start"
                                 app:backgroundTint="@color/lenswright_green"
                                 app:icon="@drawable/ic_server"
+                                app:iconTint="@color/lenswright_white"
                                 app:cornerRadius="8dp" />
                         </LinearLayout>
 
@@ -288,6 +289,15 @@
                             android:text="Server role: Local runs generation and transcription on the phone. Remote forwards requests to the PC at the URL above. Auto tries the PC first, then falls back to the phone. External harnesses can call the same API on port 8101: /v1/images/generations, /v1/images/edits, /v1/audio/transcriptions and /v1/models."
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:fontFamily="monospace"
+                            android:text="Endpoints: /health · /v1/models · /v1/images/generations · /v1/images/edits · /v1/images/inpaint · /v1/images/upscale · /v1/audio/transcriptions · /v1/audio/translations · /v1/ffmpeg/presets"
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="10sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -524,6 +534,7 @@
                             android:text="@string/btn_generate"
                             app:backgroundTint="@color/lenswright_green"
                             app:icon="@drawable/ic_play"
+                            app:iconTint="@color/lenswright_white"
                             app:cornerRadius="8dp" />
 
                         <TextView
@@ -779,6 +790,7 @@
                             android:text="@string/btn_transcribe"
                             app:backgroundTint="@color/lenswright_green"
                             app:icon="@drawable/ic_mic"
+                            app:iconTint="@color/lenswright_white"
                             app:cornerRadius="8dp" />
 
                         <ProgressBar

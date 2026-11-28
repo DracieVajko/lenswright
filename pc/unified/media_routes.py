@@ -2463,7 +2463,35 @@ async def cleanup_endpoint(
         try:
             import gc
             _WHISPER_CACHE.clear()
+            try:
+                import torch
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                    torch.cuda.ipc_collect()
+            except Exception:
+                pass
+            try:
+                from unified import ocr_engine as _ocr
+                _ocr.reset_ocr_engine()
+            except Exception:
+                pass
             gc.collect()
+            gc.collect()
+            # Force the OS to reclaim Python's retained memory. Python's
+            # allocator does not return large blocks to the OS on its own,
+            # so a process that loaded a multi-GB model keeps ~all of it
+            # even after the weights are released. Best-effort, no-op on
+            # failure.
+            try:
+                import ctypes
+                if os.name == "nt":
+                    ctypes.windll.kernel32.SetProcessWorkingSetSize(
+                        ctypes.windll.kernel32.GetCurrentProcess(), -1, -1)
+                else:
+                    import ctypes
+                    ctypes.CDLL("libc.so.6").malloc_trim(0)
+            except Exception:
+                pass
         except Exception:
             pass
     return {"deleted": deleted, "request_id": rid, "engine": "cleanup"}
