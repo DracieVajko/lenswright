@@ -801,19 +801,35 @@ async function refresh(){
     const h = await (await fetch('/health')).json();
     const m = await (await fetch('/v1/models')).json();
     MODELS = m.data || [];
-    const imageModels = MODELS.filter(x => x.kind === 'image');
+    const allImageModels = MODELS.filter(x => x.kind === 'image');
+    const installedImageModels = allImageModels.filter(x => x.installed);
     const audioModels = MODELS.filter(x => x.kind === 'audio');
     const upModels = MODELS.filter(x => x.kind === 'upscale');
-    // Image models: keep the saved/default choice.
+    // Image models: only installed ones in the Generate dropdown.
+    // Downloadable / uninstallable models are managed in the Models tab.
     const sel = document.getElementById('model');
     const prev = sel.value;
-    fillSelect(sel, imageModels, 'image');
+    fillSelect(sel, installedImageModels, 'image');
     let chosen = prev;
     try { if (!chosen) chosen = localStorage.getItem('u_model'); } catch(e){}
-    if (!chosen || !imageModels.some(x => x.id === chosen)) {
-      chosen = m.default_image_model || (imageModels[0] && imageModels[0].id) || '';
+    if (!chosen || !installedImageModels.some(x => x.id === chosen)) {
+      chosen = (m.default_image_model && installedImageModels.some(x => x.id === m.default_image_model))
+        ? m.default_image_model : (installedImageModels[0] && installedImageModels[0].id) || '';
     }
     if (chosen) sel.value = chosen;
+    // Hint when no image model is installed.
+    const imgHint = document.getElementById('dlImageHint');
+    if (imgHint) {
+      if (!installedImageModels.length) {
+        imgHint.textContent = 'No image model installed. Install one in the Models tab (e.g. DreamShaper_8).';
+        imgHint.style.color = 'var(--danger)';
+      } else {
+        imgHint.textContent = '';
+        imgHint.style.color = '';
+      }
+    }
+    const genBtn = document.getElementById('btnTxt');
+    if (genBtn) genBtn.disabled = !installedImageModels.length;
     // Transcription models: installed first, prefer small for SK.
     const trsel = document.getElementById('trmodel');
     const prevTr = trsel.value;
