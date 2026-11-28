@@ -2043,6 +2043,8 @@ function loadBatch(){ /* nothing to load */ }
 let CATALOG = [];
 let KINDS = [];
 async function loadCatalog(){
+  const box = document.getElementById('modelList');
+  if (box) box.innerHTML = '<div class="skeleton" style="height:48px;margin-bottom:var(--space-2)"></div><div class="skeleton" style="height:48px"></div>';
   try {
     const r = await fetch('/v1/models/catalog');
     const j = await r.json();
@@ -2050,7 +2052,7 @@ async function loadCatalog(){
     KINDS = j.kinds || [];
     renderCatalog();
     loadCustom();
-  } catch(e){ log('catalog error: '+e); }
+  } catch(e){ log('catalog error: '+e); if (box) box.innerHTML = '<div class="empty">Could not load catalog: '+esc(String(e))+'</div>'; }
 }
 function fmtGb(x){ return (x||0).toFixed(2)+' GB'; }
 
@@ -2185,12 +2187,14 @@ function pollAdd(name){
 }
 
 async function loadCustom(){
+  const box = document.getElementById('customList');
+  if (box) box.innerHTML = '<div class="skeleton" style="height:36px"></div>';
   try {
     const r = await fetch('/v1/models/custom');
     const j = await r.json();
-    const box = document.getElementById('customList');
-    box.innerHTML = '';
-    if(!(j.models||[]).length){ box.innerHTML = '<div class="empty">No models found for "'+esc(q)+'". Try another name.</div>'; return; }
+    if (box) box.innerHTML = '';
+    if (!box) return;
+    if(!(j.models||[]).length){ box.innerHTML = '<div class="empty">No custom models.</div>'; return; }
     for (const m of j.models) {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)';
