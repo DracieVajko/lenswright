@@ -286,7 +286,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Server role: Local runs generation and transcription on the phone. Remote forwards requests to the PC at the URL above. Auto tries the PC first, then falls back to the phone. External harnesses can call the same API on port 8101: /v1/images/generations, /v1/images/edits, /v1/audio/transcriptions and /v1/models."
+                            android:text="Server role: Local runs generation and transcription on the phone. Remote forwards requests to the PC at the URL above. Auto tries the PC first, then falls back to the phone. External harnesses can call the same API on port 8101: /v1/images/generations, /v1/images/edits, /v1/images/inpaint, /v1/images/colorize, /v1/images/upscale, /v1/images/ocr, /v1/images/caption, /v1/chat/completions, /v1/audio/transcriptions, /v1/audio/translations, /v1/audio/speech, /v1/live/sessions, /v1/outputs, /v1/models, /v1/settings."
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
@@ -295,7 +295,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:fontFamily="monospace"
-                            android:text="Endpoints: /health · /v1/models · /v1/images/generations · /v1/images/edits · /v1/images/inpaint · /v1/images/upscale · /v1/audio/transcriptions · /v1/audio/translations · /v1/ffmpeg/presets"
+                            android:text="Endpoints: /health, /v1/models, /v1/models/catalog, /v1/images/generations, /v1/images/edits, /v1/images/inpaint, /v1/images/colorize, /v1/images/upscale, /v1/images/ocr, /v1/images/caption, /v1/chat/completions, /v1/audio/transcriptions, /v1/audio/translations, /v1/audio/speech, /v1/live/sessions, /v1/outputs, /v1/settings"
                             android:textColor="@color/lenswright_muted"
                             android:textSize="10sp" />
                     </LinearLayout>

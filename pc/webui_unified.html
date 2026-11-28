@@ -959,7 +959,9 @@ async function refreshToolPresets(){
   const op = document.getElementById('toolop').value;
   const wrap = document.getElementById('toolPresetWrap');
   const sel = document.getElementById('toolpreset');
-  const p = await loadFfPresets();
+  let p;
+  try { p = await loadFfPresets(); }
+  catch(e){ log('presets error: '+e); if (wrap) wrap.style.display='none'; return; }
   let map = null;
   if (op === 'convert-video' || op === 'compress') map = p.video;
   else if (op === 'convert-audio') map = p.audio;
