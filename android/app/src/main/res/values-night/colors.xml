@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="lenswright_bg">#0F1114</color>
-    <color name="lenswright_panel">#1D2127</color>
-    <color name="lenswright_panel2">#262B33</color>
-    <color name="lenswright_text">#E8EAF0</color>
-    <color name="lenswright_muted">#7D8590</color>
-    <color name="lenswright_border">#30363D</color>
-    <color name="lenswright_accent">#58A6FF</color>
+    <!-- Dark world: midnight blue surface, white text, lavender CTA. -->
+    <color name="lenswright_bg">#010120</color>
+    <color name="lenswright_panel">#010120</color>
+    <color name="lenswright_panel2">#1B1B44</color>
+    <color name="lenswright_text">#FFFFFF</color>
+    <color name="lenswright_muted">#B4B4CC</color>
+    <color name="lenswright_border">#35356B</color>
+    <color name="lenswright_accent">#BDBBFF</color>
     <color name="lenswright_green">#238636</color>
-    <color name="lenswright_red">#DA3633</color>
+    <color name="lenswright_red">#B62324</color>
     <color name="lenswright_warn">#D29922</color>
-    <color name="lenswright_chrome">#0F1114</color>
+    <color name="lenswright_chrome">#010120</color>
     <color name="lenswright_white">#FFFFFF</color>
 </resources>

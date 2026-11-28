@@ -5,105 +5,303 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lenswright</title>
 <style>
+/* ─────────────────────────────────────────────────────────────────────────
+ * design-systems/together-ai/tokens.css
+ *
+ * Structured token bindings for "Design System Inspired by Together AI".
+ * Pastel-gradient dreamscape for enterprise AI infrastructure: airy
+ * optimism meets technical precision, dual light/dark world approach.
+ *
+ * Key brand decisions encoded here:
+ *   - Pure white light sections; Deep midnight blue (#010120) for dark sections
+ *   - "The Future" font with aggressive negative tracking throughout
+ *   - PP Neue Montreal Mono for uppercase section labels — technical taste
+ *   - Sharp geometry (4px, 8px) — never pill, never generous rounding
+ *   - Dark-blue-tinted shadows (rgba(1,1,32,0.1)) — ties to brand midnight
+ *   - Brand Magenta (#ef2cc1) + Orange (#fc4c02) for illustrations ONLY
+ *   - Lavender (#bdbbff) as a soft secondary UI accent
+ * ───────────────────────────────────────────────────────────────────────── */
+
 :root {
-  color-scheme: dark;
-  --bg: #0d1117; --panel: #161b22; --panel2: #21262d; --input: #0d1117;
-  --text: #e6edf3; --muted: #8b949e; --border: #30363d; --border2: #3d444d;
-  --accent: #2f81f7; --ok: #7ee787; --warn: #d29922; --danger: #ff7b72;
-  --skeleton: #21262d;
+  /* ─── Surface ─────────────────────────────────────────────────────
+   * Pure white for the light "business" world. Dark blue sections
+   * (the research/technical world) are applied as section overrides
+   * in components, not as the base --bg token. */
+  --bg: #ffffff;
+  --surface: #ffffff;        /* Cards on white — subtle glass tint in components */
+  --surface-warm: var(--surface); /* no warm tier — system uses cool/neutral palette */
+
+  /* ─── Foreground ──────────────────────────────────────────────────
+   * Pure black on light; aliased to white on dark sections via component
+   * overrides. The soft lavender muted provides a gentle secondary tint. */
+  --fg: #000000;             /* Pure Black on light surfaces */
+  --fg-2: rgba(0, 0, 0, 0.6); /* Black 40 — de-emphasized secondary text */
+  --muted: #666666;          /* Approximated from Black 40 on white for readability */
+  --meta: var(--muted);      /* alias */
+
+  /* ─── Border ──────────────────────────────────────────────────────
+   * Semi-transparent borders using rgba — together with the dark blue
+   * shadow they give a "glass on white" quality to containment. */
+  --border: #ebebeb;         /* ≈ rgba(0,0,0,0.08) on white — subtle containment */
+  --border-soft: var(--border); /* alias — single border tier for light sections */
+
+  /* ─── Accent ──────────────────────────────────────────────────────
+   * Dark Blue (#010120) as the primary CTA — it IS the dark world's
+   * surface color, making CTAs feel grounded in the brand universe.
+   * Brand Magenta and Orange are illustration-only; never use as --accent. */
+  --accent: #010120;         /* Dark Blue — primary CTA on light surfaces */
+  --accent-on: #ffffff;
+  --accent-hover: color-mix(in oklab, var(--accent), white 8%);
+  --accent-active: color-mix(in oklab, var(--accent), white 16%);
+
+  /* ─── Semantic ────────────────────────────────────────────────────
+   * Standard semantic palette against the clean white light world. */
+  --success: #16a34a;
+  --warn: #eab308;
+  --danger: #dc2626;
+
+  /* ─── Typography ──────────────────────────────────────────────────
+   * "The Future" for all display and body — negative tracking throughout.
+   * PP Neue Montreal Mono for uppercase technical labels and markers.
+   * Weight range: 400 (regular) and 500 (medium) — NO bold.
+   * Tight line-heights (1.25–1.30) create a dense, information-rich feel. */
+  --font-display: "The Future", Arial, ui-sans-serif, sans-serif;
+  --font-body: "The Future", Arial, ui-sans-serif, sans-serif;
+  --font-mono: "PP Neue Montreal Mono", Georgia, ui-monospace, monospace;
+
+  /* Type scale — DESIGN.md §3. 64px display, 40px section, 28px sub. */
+  --text-xs: 10px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 40px;
+  --text-4xl: 64px;
+
+  --leading-body: 1.3;
+  --leading-tight: 1.0;
+  --tracking-display: -0.03em;
+
+  /* ─── Spacing ─────────────────────────────────────────────────────
+   * Generous section spacing (80–120px) for optimistic breathing room. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --section-y-desktop: 80px;
+  --section-y-tablet: 48px;
+  --section-y-phone: 32px;
+
+  /* ─── Radius ──────────────────────────────────────────────────────
+   * Sharp geometry — never pill, never generous rounding. */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-pill: 9999px;
+
+  /* ─── Elevation ───────────────────────────────────────────────────
+   * Dark-blue-tinted shadow — the subtle blue cast ties elevated
+   * elements to the brand's midnight-blue dark mode. */
+  --elev-flat: none;
+  --elev-ring: 0 0 0 1px var(--border);
+  --elev-raised: rgba(1, 1, 32, 0.1) 0px 4px 10px;
+
+  /* ─── Focus ring ────────────────────────────────────────────────── */
+  --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 70%);
+
+  /* ─── Motion ────────────────────────────────────────────────────── */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ─── Layout ────────────────────────────────────────────────────── */
+  --container-max: 1200px;
+  --container-gutter-desktop: 24px;
+  --container-gutter-tablet: 16px;
+  --container-gutter-phone: 12px;
 }
-:root.light {
+
+:root {
   color-scheme: light;
-  --bg: #f6f8fa; --panel: #ffffff; --panel2: #eaeef2; --input: #ffffff;
-  --text: #1f2328; --muted: #57606a; --border: #d0d7de; --border2: #d0d7de;
-  --accent: #0969da; --ok: #1a7f37; --warn: #9a6700; --danger: #cf222e;
-  --skeleton: #eaeef2;
+  --panel: var(--surface);
+  --panel2: color-mix(in oklab, var(--surface), var(--border) 30%);
+  --input: var(--surface);
+  --text: var(--fg);
+  --border2: var(--border);
+  --ok: var(--success);
+  --skeleton: color-mix(in oklab, var(--surface), var(--border) 50%);
 }
-body { font-family: system-ui, Segoe UI, Arial, sans-serif; background: var(--bg); color: var(--text); margin: 0; }
-header { padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-header h1 { font-size: 18px; margin: 0; }
-#status { font-size: 13px; color: var(--muted); line-height: 1.5; }
-#status b.ok { color: var(--ok); } #status b.bad { color: var(--danger); }
-main { display: grid; grid-template-columns: minmax(420px, 560px) minmax(0, 1fr); gap: 16px; padding: 16px; align-items: start; }
-@media (max-width: 1024px) { main { grid-template-columns: minmax(360px, 480px) minmax(0, 1fr); } }
-@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-/* One icon family: 24-unit grid, 1.75 stroke, no fill, currentColor. */
+
+:root.dark {
+  color-scheme: dark;
+  --bg: oklch(0.17 0.02 275);
+  --surface: var(--bg);
+  --fg: oklch(0.97 0 0);
+  --fg-2: color-mix(in oklab, var(--fg), transparent 28%);
+  --muted: color-mix(in oklab, var(--fg), transparent 42%);
+  --border: color-mix(in oklab, var(--fg), transparent 84%);
+  --border-soft: var(--border);
+  --panel: var(--surface);
+  --panel2: color-mix(in oklab, var(--fg), transparent 93%);
+  --input: color-mix(in oklab, var(--fg), transparent 94%);
+  --text: var(--fg);
+  --border2: var(--border);
+  --skeleton: color-mix(in oklab, var(--fg), transparent 90%);
+  --elev-raised: 0 4px 10px color-mix(in oklab, var(--fg), transparent 92%);
+  --accent: oklch(0.86 0.1 285);
+  --accent-on: oklch(0.17 0.02 275);
+  --success: oklch(0.86 0.14 145);
+  --warn: oklch(0.85 0.12 85);
+  --danger: oklch(0.76 0.15 20);
+}
+body { font-family: var(--font-body); background: var(--bg); color: var(--fg); margin: 0; font-size: var(--text-sm); line-height: var(--leading-body); -webkit-font-smoothing: antialiased; }
+.topbar { height: 64px; padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--border); display: flex; gap: var(--space-4); align-items: center; position: sticky; top: 0; z-index: 10; }
+.topbar h1 { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 500; letter-spacing: var(--tracking-display); margin: 0; }
+.eyebrow { font-family: var(--font-mono); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+#status { font-family: var(--font-body); font-size: 13px; color: var(--fg); line-height: 1.6; margin-top: var(--space-2); }
+.status-summary { display: block; }
+.status-block { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-4); }
+#status b.ok { color: var(--success); } #status b.bad { color: var(--danger); }
 .ico { width: 14px; height: 14px; flex: 0 0 auto; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 button.ico-btn, a.ico-btn { display: inline-flex; align-items: center; gap: 6px; }
-.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
-.tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
-.tabs button { flex: 1; min-width: 70px; padding: 8px 4px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border2); background: var(--panel2); color: var(--text); cursor: pointer; }
-.tabs button.active { background: var(--panel2); color: var(--text); border-color: var(--accent); border-bottom: 3px solid var(--accent); font-weight: 600; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #2f81f7; outline-offset: 2px; }
-label { display: block; font-size: 13px; margin: 10px 0 4px; color: var(--muted); }
-input[type=text], input[type=number], textarea, select { width: 100%; box-sizing: border-box; background: var(--input); color: var(--text); border: 1px solid var(--border2); border-radius: 6px; padding: 8px; }
-select option { background: var(--panel); color: var(--text); }
-textarea { min-height: 70px; resize: vertical; }
-.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; } .row > div { flex: 1; min-width: 120px; }
-.row-between { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.modelrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 100%; }
-.modelrow select { flex: 1; min-width: 0; }
-button.dl { padding: 8px 10px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border2); background: #1f6feb; color: #fff; cursor: pointer; white-space: nowrap; transition: background .15s, transform .1s; }
-button.dl:disabled { opacity: .55; cursor: wait; }
-.hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
-button.go { width: 100%; margin-top: 12px; padding: 10px; font-size: 15px; border: 0; border-radius: 6px; background: #238636; color: #fff; cursor: pointer; transition: background .15s, transform .1s; }
-button.go:disabled { opacity: .5; cursor: wait; }
-#warn { background: #5a2d0c; border: 1px solid #a35c00; border-radius: 6px; padding: 8px 10px; font-size: 13px; margin-bottom: 10px; display: none; }
-#gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-figure { margin: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.app-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: calc(100vh - 64px); }
+.sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: var(--space-6) var(--space-3); position: sticky; top: 64px; height: calc(100vh - 64px); overflow-y: auto; }
+.brand { padding: 0 var(--space-3) var(--space-6); }
+.brand-name { display: block; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 500; letter-spacing: var(--tracking-display); }
+.brand-sub { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.tabs { display: flex; flex-direction: column; gap: 2px; }
+.tabs button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; text-align: left; font-family: var(--font-body); font-size: var(--text-sm); font-weight: 400; color: var(--fg-2); background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; transition: background var(--motion-fast) var(--ease-standard); }
+.tabs button:hover { background: var(--panel2); color: var(--fg); }
+.tabs button.active { background: var(--accent); color: var(--accent-on); border-color: var(--accent); }
+.tabs button { position: relative; }
+.tabs button.active::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: color-mix(in oklab, var(--accent), white 55%); }
+.hero-accent { background: linear-gradient(112deg, var(--accent), color-mix(in oklab, var(--accent), white 10%) 62%, color-mix(in oklab, var(--accent), white 38%)); color: var(--accent-on); }
+.hero-accent .eyebrow, .hero-accent .hint, .hero-accent .stat-card .k, .hero-accent .stat-card .d { color: var(--accent-on); }
+.hero-accent .stat-card { border-color: color-mix(in oklab, var(--accent-on), transparent 65%); }
+.hero-title { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 500; letter-spacing: var(--tracking-display); margin-top: 4px; }
+.tabs button .ico { width: 16px; height: 16px; }
+.sidebar-foot { margin-top: var(--space-6); padding: var(--space-3); border-top: 1px solid var(--border); }
+.engine-state { display: flex; align-items: center; gap: var(--space-2); font-size: 11px; color: var(--fg-2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); flex: none; }
+.dot.bad { background: var(--danger); }
+main { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: var(--space-6); padding: var(--space-6); max-width: 1440px; margin: 0 auto; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-6); box-shadow: var(--elev-raised); }
+label { display: block; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: var(--space-5) 0 var(--space-2); }
+.panel > label:first-child, .row > div > label:first-child { margin-top: 0; }
+input[type=text], input[type=number], input[type=password], input[type=color], textarea, select { width: 100%; box-sizing: border-box; background: var(--input); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; font-family: var(--font-body); font-size: var(--text-sm); line-height: var(--leading-body); }
+input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+select option { background: var(--surface); color: var(--fg); }
+textarea { min-height: 88px; resize: vertical; }
+.row { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-start; } .row > div { flex: 1; min-width: 140px; }
+.row-between { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
+.stat-card { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.stat-card .k { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.stat-card .v { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 500; letter-spacing: var(--tracking-display); }
+.stat-card .d { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+.endpoint-list { display: flex; flex-direction: column; }
+.endpoint { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 8px 0; border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: 11px; }
+.endpoint:last-child { border-bottom: 0; }
+.output-toolbar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
+.output-list { display: flex; flex-direction: column; }
+.output-row { display: flex; align-items: center; gap: var(--space-3); padding: 8px 0; border-bottom: 1px solid var(--border); }
+.output-row:last-child { border-bottom: 0; }
+.output-thumb { width: 48px; height: 48px; flex: none; object-fit: cover; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel2); }
+.output-icon { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 10px; color: var(--muted); text-transform: uppercase; }
+.output-info { flex: 1; min-width: 0; }
+.output-name { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.output-actions { display: flex; align-items: center; gap: var(--space-2); }
+.icon-button { width: 34px; height: 34px; min-height: 34px; padding: 0; display: grid; place-items: center; }
+.icon-button .ico { width: 16px; height: 16px; vertical-align: 0; }
+.icon-button.danger { color: var(--danger); }
+#outputPreview { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--fg); padding: 0; width: min(900px, 92vw); }
+#outputPreview::backdrop { background: color-mix(in oklab, var(--bg), transparent 25%); }
+.preview-head, .preview-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+.preview-head { border-bottom: 1px solid var(--border); }
+.preview-foot { border-top: 1px solid var(--border); }
+.preview-body { padding: var(--space-5); max-height: 70vh; overflow: auto; }
+.preview-body img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.modelrow { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; max-width: 100%; } .modelrow select { flex: 1; min-width: 0; }
+button { font-family: var(--font-body); font-size: var(--text-sm); color: var(--fg); background: var(--panel2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px; min-height: 36px; cursor: pointer; transition: background var(--motion-fast) var(--ease-standard); }
+button:hover { background: color-mix(in oklab, var(--panel2), var(--fg) 8%); }
+input[type=range] { accent-color: var(--accent); width: 100%; }
+input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+input[type=file] { max-width: 100%; background: var(--input); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px; font-family: var(--font-mono); font-size: 11px; }
+input[type=file]::file-selector-button { font-family: var(--font-body); font-size: 12px; font-weight: 500; color: var(--accent-on); background: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-sm); padding: 8px 12px; min-height: 34px; margin-right: 10px; cursor: pointer; transition: background var(--motion-fast) var(--ease-standard); }
+input[type=file]::file-selector-button:hover { background: var(--accent-hover); }
+hr { border: 0; border-top: 1px solid var(--border); }
+button.dl { padding: 9px 12px; min-height: 40px; font-family: var(--font-body); font-size: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--fg); cursor: pointer; white-space: nowrap; transition: background var(--motion-fast) var(--ease-standard); }
+button.dl:hover { background: var(--panel2); }
+.mode-btn.active { background: var(--accent); color: var(--accent-on); border-color: var(--accent); }
+.mode-btn.active:hover { background: var(--accent-hover); color: var(--accent-on); }
+button.secondary { padding: 9px 12px; min-height: 40px; font-family: var(--font-body); font-size: 12px; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+button.secondary:hover { background: var(--panel2); }
+button.go { width: 100%; min-height: 44px; margin-top: var(--space-4); padding: 10px 16px; font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500; letter-spacing: -0.01em; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent); color: var(--accent-on); cursor: pointer; transition: background var(--motion-fast) var(--ease-standard); }
+button.go:hover { background: var(--accent-hover); }
+button.go:active { transform: translateY(1px); }
+button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
+.hint, .field-help { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-top: var(--space-1); }
+#warn { background: color-mix(in oklab, var(--warn), var(--surface) 82%); border: 1px solid var(--warn); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 12px; margin-bottom: var(--space-4); display: none; }
+#gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-3); }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
 figure img { width: 100%; display: block; }
-figcaption { font-size: 12px; padding: 8px 10px; color: var(--muted); word-break: break-word; }
-figcaption a { color: #2f81f7; }
-#log { font-size: 12px; white-space: pre-wrap; background: var(--input); border: 1px solid var(--border); border-radius: 6px; padding: 8px; min-height: 60px; max-height: 220px; overflow-y: auto; user-select: text; margin-top: 6px; }
-img.preview { max-width: 100%; border-radius: 6px; border: 1px solid var(--border2); margin-top: 6px; }
-canvas#maskpad { width: 100%; border-radius: 6px; border: 1px solid var(--border2); cursor: crosshair; touch-action: none; }
-#txtout { font-size: 14px; background: var(--input); border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-top: 10px; white-space: pre-wrap; min-height: 40px; }
-/* State primitives: shape and text carry meaning, not colour alone. */
-.console-panel { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-.console-panel #log { flex: 1; min-height: 160px; }
-.empty { font-size: 12px; color: var(--muted); border: 1px dashed var(--border2); border-radius: 6px; padding: 14px; text-align: center; }
-.skeleton { background: var(--skeleton); color: var(--muted); border-radius: 4px; animation: pulse 1.4s ease-in-out infinite; }
+figcaption { font-size: 11px; padding: 10px; color: var(--muted); word-break: break-word; }
+figcaption a, a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+#log { font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; background: var(--input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; min-height: 60px; max-height: 260px; overflow-y: auto; user-select: text; }
+img.preview { max-width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-top: var(--space-2); }
+canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--border); cursor: crosshair; touch-action: none; }
+#txtout, #capout, #toolout { font-size: 13px; background: var(--input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-top: var(--space-3); white-space: pre-wrap; min-height: 48px; }
+.console-panel { background: var(--accent); border-radius: var(--radius-md); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); box-shadow: var(--elev-raised); max-height: 340px; overflow: hidden; }
+.console-panel .eyebrow { color: color-mix(in oklab, var(--accent-on), transparent 45%); }
+.console-panel a { color: var(--accent-on); }
+.console-panel #log { flex: 1; min-height: 180px; background: color-mix(in oklab, var(--accent-on), transparent 94%); border-color: color-mix(in oklab, var(--accent-on), transparent 88%); color: var(--accent-on); }
+.empty { font-family: var(--font-mono); font-size: 11px; color: var(--muted); border: 1px dashed var(--border); border-radius: var(--radius-sm); padding: var(--space-4); text-align: center; }
+.skeleton { background: var(--skeleton); color: var(--muted); border-radius: var(--radius-sm); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }
-.state { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border: 1px solid var(--border2); border-radius: 4px; }
-.state[data-state="running"] { color: var(--ok); }
+.state { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.state[data-state="running"] { color: var(--success); }
 .state[data-state="starting"] { color: var(--warn); }
 .state[data-state="error"] { color: var(--danger); }
 .state[data-state="idle"] { color: var(--muted); }
-button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
-
-@media (max-width: 520px) {
-  .tabs button { font-size: 10px; min-width: 56px; padding: 7px 2px; }
-  main { padding: 10px; }
-  .panel { padding: 10px; }
-}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media (max-width: 1100px) { .app-shell { grid-template-columns: 200px minmax(0, 1fr); } .tabs button { font-size: 12px; } main { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .app-shell { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); } .tabs { flex-direction: row; flex-wrap: wrap; } .tabs button { width: auto; min-height: 40px; } }
+@media (max-width: 640px) { .topbar { height: auto; min-height: 64px; padding: 12px; flex-wrap: wrap; } main { padding: 12px; } .panel { padding: 16px; } .tabs button { font-size: 11px; min-height: 40px; } }
 </style>
 </head>
 <body>
-<header>
-<h1>Lenswright</h1>
-<span id="status" class="skeleton" role="status" aria-live="polite">Connecting to server…</span>
-<button class="ico-btn" onclick="refresh()" title="Reload server status and models" style="margin-left:auto;padding:6px 12px;border-radius:6px;border:1px solid var(--border2);background:var(--panel2);color:var(--text);cursor:pointer"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>Refresh</button>
-<button id="themeBtn" class="ico-btn" onclick="toggleTheme()" title="Switch colour theme" style="padding:6px 12px;border-radius:6px;border:1px solid var(--border2);background:var(--panel2);color:var(--text);cursor:pointer"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>Light</button>
+<header class="topbar">
+<div class="brand-name">lenswright</div>
+<button class="go ico-btn" onclick="refresh()" title="Reload server status and models" style="margin-left:auto;padding:6px 12px;font-size:12px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>Refresh</button>
+<button id="themeBtn" class="dl ico-btn" onclick="toggleTheme()" title="Switch colour theme"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="themeLabel">Dark</span></button>
 </header>
+<div class="app-shell">
+<aside class="sidebar" data-od-id="sidebar">
+<div class="brand"><span class="brand-name">lenswright</span><span class="brand-sub">local AI workbench</span></div>
+<div class="tabs" role="tablist">
+<button id="tabOverview" role="tab" aria-selected="true" class="active" onclick="showTab('overview')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Overview</button>
+<button id="tabTxt" role="tab" aria-selected="false" onclick="showTab('txt')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></svg>Generate</button>
+<button id="tabTr" role="tab" aria-selected="false" onclick="showTab('tr')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Transcribe</button>
+<button id="tabUp" role="tab" aria-selected="false" onclick="showTab('up')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M7 10l5-5 5 5M4 4h4M16 4h4"/></svg>Upscale</button>
+<button id="tabCap" role="tab" aria-selected="false" onclick="showTab('cap')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 11h14M5 16h9"/></svg>Caption</button>
+<button id="tabImg" role="tab" aria-selected="false" onclick="showTab('img')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="9" cy="10" r="1.5"/><path d="m4 18 5-4 4 3 3-2 4 4"/></svg>Edit &amp; Inpaint</button>
+<button id="tabTools" role="tab" aria-selected="false" onclick="showTab('tools')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6a4 4 0 0 0-5 5L4 16l4 4 5-5a4 4 0 0 0 5-5l-3 3-3-3 3-3Z"/></svg>Tools</button>
+<button id="tabOutputs" role="tab" aria-selected="false" onclick="showTab('outputs')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Outputs</button>
+<button id="tabModels" role="tab" aria-selected="false" onclick="showTab('models')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/></svg>Models</button>
+<button id="tabSettings" role="tab" aria-selected="false" onclick="showTab('settings')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.5A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.7a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.5A7 7 0 0 0 19 12Z"/></svg>Settings</button>
+</div>
+<div class="sidebar-foot"><span class="eyebrow">10 tools · one local API</span><div class="engine-state" style="margin-top:var(--space-2)"><span class="dot" id="sidebar-dot"></span><span id="sidebar-status">Checking server…</span></div></div>
+</aside>
 <main>
 <div class="panel">
 <div id="warn"></div>
-<div class="tabs" role="tablist">
-<button id="tabTxt" role="tab" aria-selected="true" class="active" onclick="showTab('txt')">Generate</button>
-<button id="tabTr" role="tab" aria-selected="false" onclick="showTab('tr')">Transcribe</button>
-<button id="tabUp" role="tab" aria-selected="false" onclick="showTab('up')">Upscale</button>
-<button id="tabCap" role="tab" aria-selected="false" onclick="showTab('cap')">Caption</button>
-<button id="tabPaint" role="tab" aria-selected="false" onclick="showTab('paint')">Inpaint</button>
-<button id="tabImg" role="tab" aria-selected="false" onclick="showTab('img')">Edit</button>
-<button id="tabTools" role="tab" aria-selected="false" onclick="showTab('tools')">Tools</button>
-<button id="tabOutputs" role="tab" aria-selected="false" onclick="showTab('outputs')">Outputs</button>
-
-<button id="tabModels" role="tab" aria-selected="false" onclick="showTab('models')">Models</button>
-<button id="tabSettings" role="tab" aria-selected="false" onclick="showTab('settings')">Settings</button>
-</div>
 <div id="imagemodelwrap">
 <label>Image model</label>
 <div class="modelrow">
@@ -113,7 +311,36 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <div class="hint" id="dlImageHint"></div>
 </div>
 
-<div id="formTxt">
+<div id="formOverview" role="tabpanel" aria-labelledby="tabOverview">
+<div class="hero-accent" style="padding:var(--space-5);border-radius:var(--radius-md)">
+<div class="eyebrow">system at a glance</div>
+<div class="hero-title">Overview</div>
+<p class="hint">Live status read from this server on load and refresh.</p>
+</div>
+<div class="status-block" style="margin-top:var(--space-5)">
+<div class="row-between"><span class="eyebrow">Server status</span><span class="state" id="ov-state" data-state="idle">Checking</span></div>
+<div id="status" class="status-summary skeleton" role="status" aria-live="polite">Connecting to the local server…</div>
+</div>
+<div class="stat-grid" style="margin-top:var(--space-5);grid-template-columns:repeat(2,minmax(0,1fr))">
+<div class="stat-card"><span class="k">Image models available</span><span class="v" id="ov-image-count">—</span><span class="d">Ready to generate images</span></div>
+<div class="stat-card"><span class="k">Model for the next render</span><span class="v" id="ov-loaded-model" style="font-size:var(--text-lg)">—</span><span class="d">Loaded when a job starts</span></div>
+<div class="stat-card"><span class="k">Transcription model</span><span class="v" id="ov-audio-model" style="font-size:var(--text-lg)">—</span><span class="d" id="ov-audio-state">Installation and load state</span></div>
+<div class="stat-card"><span class="k">API address</span><span class="v" style="font-size:var(--text-lg)">127.0.0.1:8101</span><span class="d">For other apps and the phone</span></div>
+</div>
+<p class="hint">This panel explains what is ready to use. Other tabs keep the header clear.</p>
+</div>
+
+<div id="formTxt" style="display:none">
+<div class="hero-accent" data-od-id="server-hero" style="margin-bottom:var(--space-5);padding:var(--space-5);border-radius:var(--radius-md)">
+<div class="eyebrow">local AI workbench</div>
+<div class="hero-title">Generate</div>
+<p class="hint">Diffusion, restoration and transcription on one local API</p>
+<div class="stat-grid" style="margin-top:var(--space-5)">
+<div class="stat-card"><span class="k">models</span><span class="v" id="hero-models">—</span><span class="d">from /v1/models</span></div>
+<div class="stat-card"><span class="k">engines</span><span class="v">3</span><span class="d">diffusion · whisper · upscale</span></div>
+<div class="stat-card"><span class="k">API port</span><span class="v">8101</span><span class="d">localhost</span></div>
+</div>
+</div>
 <label>Prompt</label>
 <textarea id="prompt" placeholder="a cozy mountain cabin at sunset, pine forest, detailed"></textarea>
 <label>Negative prompt</label>
@@ -131,6 +358,10 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <button class="go ico-btn" id="btnTxt" onclick="generateTxt()" style="justify-content:center"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.5"/></svg>Generate</button>
 </div>
 
+<div id="imageModeBar" class="row" style="display:none;margin-bottom:var(--space-4)">
+<div><button class="dl mode-btn active" id="modeEdit" type="button" onclick="setImageMode('edit')">Edit image</button></div>
+<div><button class="dl mode-btn" id="modeInpaint" type="button" onclick="setImageMode('inpaint')">Inpaint / outpaint</button></div>
+</div>
 <div id="formImg" style="display:none">
 <label>Reference image</label>
 <input type="file" id="refimg" accept="image/*" onchange="previewRef(this,'refprev')">
@@ -152,8 +383,8 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <label>Change strength: <span id="strval">0.75</span></label>
 <input type="range" id="strength" min="0.1" max="1" step="0.05" value="0.75" style="width:100%" oninput="document.getElementById('strval').textContent=this.value">
 <button class="go" id="btnImg" onclick="generateImg()">Generate from reference</button>
-<button class="go" id="btnColorize" onclick="colorizeImg()" style="background:#1f6feb;margin-top:8px">Colorize (DDColor, B&W → color)</button>
-<button class="go" id="btnRestore" onclick="restoreImg()" style="background:#8b5cf6;margin-top:8px">Restore (InstructPix2Pix, full repair)</button>
+<button class="go" id="btnColorize" onclick="colorizeImg()" style="background:var(--accent);margin-top:8px">Colorize (DDColor, B&W → color)</button>
+<button class="go" id="btnRestore" onclick="restoreImg()" style="background:var(--accent);margin-top:8px">Restore (InstructPix2Pix, full repair)</button>
 </div>
 
 <div id="formPaint" style="display:none">
@@ -163,7 +394,7 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <canvas id="maskpad" width="384" height="384"></canvas>
 <div class="row">
 <div><label>Brush</label><input type="range" id="brush" min="4" max="60" value="24" style="width:100%"></div>
-<div><label>&nbsp;</label><button onclick="clearMask()" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border2);background:var(--panel2);color:#fff;cursor:pointer">Clear mask</button></div>
+<div><label>&nbsp;</label><button onclick="clearMask()" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border2);background:var(--panel2);color:var(--fg);cursor:pointer">Clear mask</button></div>
 </div>
 <div class="row">
 <div><label>Mode</label><select id="paintmode" onchange="togglePaintColor()">
@@ -211,7 +442,7 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <div class="row">
 <div><label>Whisper model</label><div class="modelrow"><select id="trmodel" onchange="try{localStorage.setItem('u_trmodel',this.value)}catch(e){}; syncDownloads()"><option value="small">small</option></select><button class="dl" id="dlAudio" onclick="downloadSelected('audio')" style="display:none">Download</button></div><div class="hint" id="dlAudioHint"></div></div>
 <div><label>Language (empty = auto)</label><select id="trlang"><option value="">auto</option><option value="sk">sk</option><option value="cs">cs</option><option value="en">en</option></select></div>
-<div><label>Format</label><select id="trformat"><option value="json" selected>text (json)</option><option value="srt">subtitles (.srt)</option><option value="vtt">subtitles (.vtt)</option><option value="verbose_json">json + segments</option></select></div>
+<div><label>Format</label><select id="trformat"><option value="json" selected>text (json)</option><option value="srt">subtitles (.srt)</option><option value="verbose_json">json + segments</option></select></div>
 </div>
 <div class="row">
 <div><label><input type="checkbox" id="trsplit"> Split into 30s chunks (remote WhisperApi only)</label></div>
@@ -222,7 +453,7 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <div><label>Post-process target language</label><select id="trpplang"><option value="sk" selected>sk</option><option value="cs">cs</option><option value="en">en</option><option value="de">de</option><option value="pl">pl</option><option value="uk">uk</option><option value="hu">hu</option></select></div>
 </div>
 <button class="go ico-btn" id="btnTr" onclick="generateTr()" style="justify-content:center"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Transcribe</button>
-<div class="hint" id="trjob"><span id="trjobText"></span> <a href="#" id="trstop" style="display:none;color:#ff7b72" onclick="cancelJob();return false">stop</a></div>
+<div class="hint" id="trjob"><span id="trjobText"></span> <a href="#" id="trstop" style="display:none;color:var(--danger)" onclick="cancelJob();return false">stop</a></div>
 
 <hr style="border:0;border-top:1px solid var(--border2);margin:16px 0 8px">
 <div class="row-between"><label style="font-size:14px;font-weight:600;color:var(--text);margin:0">Live transcription (localhost only)</label><span id="liveState" class="state" data-state="idle" role="status" aria-live="polite">Idle</span></div>
@@ -243,12 +474,12 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <div><label>Device tail</label><div id="liveTailDevice" class="hint" style="min-height:18px">…</div></div>
 </div>
 <div class="row">
-<div><a href="#" id="liveLinkMic" style="display:none;color:#58a6ff;font-size:12px" target="_blank" rel="noopener">Open microphone transcript</a></div>
-<div><a href="#" id="liveLinkDevice" style="display:none;color:#58a6ff;font-size:12px" target="_blank" rel="noopener">Open device transcript</a></div>
+<div><a href="#" id="liveLinkMic" style="display:none;color:var(--accent);font-size:12px" target="_blank" rel="noopener">Open microphone transcript</a></div>
+<div><a href="#" id="liveLinkDevice" style="display:none;color:var(--accent);font-size:12px" target="_blank" rel="noopener">Open device transcript</a></div>
 </div>
 
 <div id="txtout">transcript appears here…</div>
-<a href="#" id="trsave" style="display:none;color:#58a6ff;font-size:12px" onclick="saveTranscript();return false">Save transcript</a>
+<a href="#" id="trsave" style="display:none;color:var(--accent);font-size:12px" onclick="saveTranscript();return false">Save transcript</a>
 </div>
 
 <div id="formCap" style="display:none">
@@ -284,7 +515,7 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 </div>
 <div class="row" style="margin-top:8px;gap:8px">
   <button class="go" id="btnTool" onclick="runTool()" style="flex:1">Run preset</button>
-  <button class="go" id="btnToolCustom" onclick="runToolCustom()" style="flex:1;background:#1f6feb">Run custom flags</button>
+  <button class="go" id="btnToolCustom" onclick="runToolCustom()" style="flex:1;background:var(--accent)">Run custom flags</button>
 </div>
 <div id="toolout">result appears here…</div>
 </div>
@@ -300,14 +531,19 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <button class="dl ico-btn" style="background:var(--danger)" onclick="cleanupOutputs()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete all</button>
 </div>
 <div class="hint" id="outputsHint"></div>
-<div id="outputsList"></div>
+<div class="output-toolbar">
+<label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="outputAll" onchange="toggleAllOutputs(this.checked)"> Select all</label>
+<span class="hint" id="outputSelected" style="margin:0">0 selected</span>
+<button class="dl icon-button danger" id="deleteSelected" type="button" title="Delete selected outputs" onclick="deleteSelectedOutputs()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+</div>
+<div id="outputsList" class="output-list"></div>
 </div>
 
 <div id="formModels" style="display:none">
 <label>Installed / available models</label>
 <div class="row" style="margin-bottom:8px">
 <div><button class="go" style="margin-top:0" onclick="loadCatalog()">Refresh catalog</button></div>
-<div><button class="go" style="margin-top:0;background:#1f6feb" onclick="installMissing()">Download all missing</button></div>
+<div><button class="go" style="margin-top:0;background:var(--accent)" onclick="installMissing()">Download all missing</button></div>
 </div>
 <div id="modelList"></div>
 
@@ -324,6 +560,23 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 
 <div id="formSettings" style="display:none">
 <label>Server</label>
+<div data-od-id="server-status" style="margin-bottom:var(--space-4)">
+<div class="eyebrow">Server role &amp; endpoints</div>
+<div class="stat-grid">
+<div class="stat-card"><span class="k">Role</span><span class="v">PC server</span><span class="d">localhost:8101</span></div>
+<div class="stat-card"><span class="k">Mode</span><span class="v">Local</span><span class="d">Remote / Auto in Settings</span></div>
+<div class="stat-card"><span class="k">API</span><span class="v">OpenAI-style</span><span class="d">external harnesses</span></div>
+</div>
+<div class="endpoint-list">
+<div class="endpoint"><span>GET /health</span><span class="state ep-status" data-ep="health" data-state="idle">unknown</span></div>
+<div class="endpoint"><span>GET /v1/models</span><span class="state ep-status" data-ep="models" data-state="idle">unknown</span></div>
+<div class="endpoint"><span>POST /v1/images/generations | edits | inpaint | upscale</span><span class="state ep-status" data-ep="images" data-state="idle">unknown</span></div>
+<div class="endpoint"><span>POST /v1/audio/transcriptions | translations</span><span class="state ep-status" data-ep="audio" data-state="idle">unknown</span></div>
+<div class="endpoint"><span>GET /v1/ffmpeg/presets · POST /v1/ffmpeg/{op}</span><span class="state ep-status" data-ep="ffmpeg" data-state="idle">unknown</span></div>
+</div>
+<p class="hint" id="server-foot">Paths follow the API contract. Checking the local server…</p>
+<button class="dl" id="server-refresh" type="button" onclick="refresh()" style="margin-top:8px">Recheck endpoints</button>
+</div>
 <div id="settingsBox" class="skeleton" style="font-size:12px;background:var(--input);border:1px solid var(--border);border-radius:6px;padding:10px;white-space:pre-wrap">Loading server settings…</div>
 
 <label style="margin-top:14px">HuggingFace token</label>
@@ -331,7 +584,7 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <div style="display:flex;gap:8px;margin-top:4px">
 <button class="secondary" onclick="saveSecrets();return false">Save</button>
 <button class="secondary" onclick="testHfToken();return false">Test token</button>
-<span id="hfTokenState" style="font-size:11px;color:#7d8590;align-self:center"></span>
+<span id="hfTokenState" style="font-size:11px;color:var(--muted);align-self:center"></span>
 </div>
 
 <label style="margin-top:14px">LLM provider (post-processing, meeting notes)</label>
@@ -355,19 +608,19 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <div style="display:flex;gap:8px;margin-top:6px">
 <button class="secondary" onclick="saveSecrets();return false">Save</button>
 <button class="secondary" onclick="testLlm();return false">Test LLM</button>
-<span id="llmState" style="font-size:11px;color:#7d8590;align-self:center"></span>
+<span id="llmState" style="font-size:11px;color:var(--muted);align-self:center"></span>
 </div>
-<div style="font-size:11px;color:#7d8590;margin-top:8px">Stored locally in <code>pc/settings.local.json</code> (git-ignored). Secrets are never returned by the API.</div>
+<div style="font-size:11px;color:var(--muted);margin-top:8px">Stored locally in <code>pc/settings.local.json</code> (git-ignored). Secrets are never returned by the API.</div>
 </div>
 
 </div>
 <div>
 <div class="panel console-panel">
 <div class="row-between" style="margin-bottom:8px">
-<span style="font-size:11px;color:var(--muted);font-weight:bold">CONSOLE</span>
+<span class="eyebrow">Console</span>
 <span>
-<a class="ico-btn" href="#" onclick="copyLog();return false" style="color:var(--accent);font-size:11px;margin-right:12px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5h10"/></svg>copy</a>
-<a class="ico-btn" href="#" onclick="clearLog();return false" style="color:var(--accent);font-size:11px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>clear</a>
+<a class="ico-btn" href="#" onclick="copyLog();return false" style="font-size:11px;margin-right:12px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5h10"/></svg>copy</a>
+<a class="ico-btn" href="#" onclick="clearLog();return false" style="font-size:11px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>clear</a>
 </span>
 </div>
 <div id="log" role="log" aria-live="polite">No activity yet. Actions and their results appear here.</div>
@@ -376,20 +629,29 @@ button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 <div id="gallery"></div>
 </div>
 </main>
+</div>
+<dialog id="outputPreview" aria-labelledby="outputPreviewTitle">
+<div class="preview-head">
+<div><div class="eyebrow" id="outputPreviewKind">preview</div><div class="hero-title" id="outputPreviewTitle">Output</div></div>
+<button class="icon-button" type="button" title="Close preview" aria-label="Close preview" onclick="document.getElementById('outputPreview').close()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+</div>
+<div class="preview-body" id="outputPreviewBody"></div>
+<div class="preview-foot"><span class="hint" id="outputPreviewMeta" style="margin:0"></span><a class="dl ico-btn" id="outputPreviewDownload" href="#" target="_blank" rel="noopener">Open file</a></div>
+</dialog>
 <script>
 let MODELS = [];
 function toggleTheme(){
-  const light = document.documentElement.classList.toggle('light');
-  try { localStorage.setItem('lenswright-theme', light ? 'light' : 'dark'); } catch(e){}
-  const b = document.getElementById('themeBtn');
-  if (b) b.textContent = light ? 'Dark' : 'Light';
+  const dark = document.documentElement.classList.toggle('dark');
+  try { localStorage.setItem('lenswright-theme', dark ? 'dark' : 'light'); } catch(e){}
+  const b = document.getElementById('themeLabel');
+  if (b) b.textContent = dark ? 'Light' : 'Dark';
 }
 (function(){
   try {
-    if (localStorage.getItem('lenswright-theme') === 'light') {
-      document.documentElement.classList.add('light');
-      const b = document.getElementById('themeBtn');
-      if (b) b.textContent = 'Dark';
+    if (localStorage.getItem('lenswright-theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+      const b = document.getElementById('themeLabel');
+      if (b) b.textContent = 'Light';
     }
   } catch(e){}
 })();
@@ -407,18 +669,33 @@ async function copyLog(){
 function clearLog(){ document.getElementById('log').textContent = LOG_EMPTY; }
 async function cancelModel(id){ try { await fetch('/v1/models/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}); log('stop requested: '+id); setTimeout(loadCatalog, 800); } catch(e){ log('cancel error: '+e); } }
 function saveTranscript(){ const t=document.getElementById('txtout').textContent||''; const blob=new Blob([t],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='transcript_'+Date.now()+'.txt'; a.click(); }
-const TABS = ['txt','img','paint','up','tr','cap','tools','outputs','models','settings'];
+const TABS = ['overview','txt','img','up','tr','cap','tools','outputs','models','settings'];
 function showTab(t){ if(t==='models'){ loadCatalog(); loadCustom(); } if(t==='settings') loadSettings(); if(t==='tools') refreshToolPresets(); if(t==='outputs') loadOutputs(); if(t==='batch') loadBatch();
   // The image model selector only applies to the image tabs; showing it on
   // Transcribe/Upscale/Caption made those tabs look like they used image models.
   const imw = document.getElementById('imagemodelwrap');
-  if (imw) imw.style.display = (t==='txt'||t==='img'||t==='paint') ? 'block' : 'none';
+  if (imw) imw.style.display = (t==='txt'||t==='img') ? 'block' : 'none';
   for (const x of TABS) {
     const btn = document.getElementById('tab'+x[0].toUpperCase()+x.slice(1));
-    btn.classList.toggle('active', x===t);
-    btn.setAttribute('aria-selected', x===t ? 'true' : 'false');
-    document.getElementById('form'+x[0].toUpperCase()+x.slice(1)).style.display = x===t?'block':'none';
+    if (btn) btn.classList.toggle('active', x===t);
+    if (btn) btn.setAttribute('aria-selected', x===t ? 'true' : 'false');
+    const form = document.getElementById('form'+x[0].toUpperCase()+x.slice(1));
+    if (form) form.style.display = x===t?'block':'none';
   }
+  const bar = document.getElementById('imageModeBar');
+  if (bar) bar.style.display = t==='img' ? 'flex' : 'none';
+  if (t==='img') setImageMode('edit');
+  else { const paint = document.getElementById('formPaint'); if (paint) paint.style.display = 'none'; }
+}
+function setImageMode(mode){
+  const edit = document.getElementById('formImg');
+  const paint = document.getElementById('formPaint');
+  if (edit) edit.style.display = mode==='edit' ? 'block' : 'none';
+  if (paint) paint.style.display = mode==='inpaint' ? 'block' : 'none';
+  const a = document.getElementById('modeEdit');
+  const b = document.getElementById('modeInpaint');
+  if (a) a.classList.toggle('active', mode==='edit');
+  if (b) b.classList.toggle('active', mode==='inpaint');
 }
 function previewRef(inp, id){
   const f = inp.files[0]; if(!f) return;
@@ -565,22 +842,53 @@ async function refresh(){
     syncDownloads();
     const miss = m.missing_models || [];
     const w = document.getElementById('warn');
-    if (miss.length && !localStorage.getItem('hideMissing')) { w.style.display='block'; w.innerHTML = 'Missing model files: '+esc(miss.join(', '))+' <button onclick="localStorage.setItem(\'hideMissing\',\'1\');document.getElementById(\'warn\').style.display=\'none\'" style="background:none;border:none;color:#79c0ff;cursor:pointer;font-size:11px">hide</button>'; }
+    if (miss.length && !localStorage.getItem('hideMissing')) { w.style.display='block'; w.innerHTML = 'Missing model files: '+esc(miss.join(', '))+' <button onclick="localStorage.setItem(\'hideMissing\',\'1\');document.getElementById(\'warn\').style.display=\'none\'" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:11px">hide</button>'; }
     else { w.style.display='none'; }
     const configuredAudio = h.audio_model || m.default_audio_model || '?';
     const audioEntry = MODELS.find(x => x.id === configuredAudio);
     const audioState = audioEntry ? (audioEntry.installed ? 'installed' : 'NOT INSTALLED')
       : 'install state unknown';
     const audioLoaded = h.audio_loaded ? (h.audio_model || configuredAudio) : 'none';
-    st.innerHTML = 'server <b class="ok">OK</b> · img models: '+imageModels.length
-      +' · image loaded: '+esc(h.current_model||h.model||'none (lazy)')
-      +' · audio configured: '+esc(configuredAudio)+' ('+audioState+')'
-      +' · audio loaded: '+esc(audioLoaded)
-      + (h.busy ? ' · <b class="bad">BUSY</b> (queue: '+(h.queue||0)+')' : '');
+    const loadedModel = h.current_model || h.model || '';
+    let audioLine;
+    if (audioState === 'NOT INSTALLED') audioLine = 'Transcription model '+configuredAudio+' is not installed — download it in Models before transcribing.';
+    else if (h.audio_loaded) audioLine = 'Transcription model '+configuredAudio+' is loaded and ready.';
+    else audioLine = 'Transcription model '+configuredAudio+' is installed and loads on first use.';
+    st.textContent = 'Server is online. '+imageModels.length+' image models are ready.'
+      + (loadedModel ? ' The next render uses '+loadedModel+'.' : ' A model is chosen when the render starts.')
+      + ' ' + audioLine + (h.busy ? ' The server is busy ('+(h.queue||0)+' jobs waiting).' : '');
     st.classList.remove('skeleton');
+    const ovState = document.getElementById('ov-state'); if (ovState) { ovState.textContent = 'Online'; ovState.dataset.state = 'running'; }
+    const oi = document.getElementById('ov-image-count'); if (oi) oi.textContent = imageModels.length;
+    const olm = document.getElementById('ov-loaded-model'); if (olm) olm.textContent = loadedModel || 'On demand';
+    const oa = document.getElementById('ov-audio-model'); if (oa) oa.textContent = configuredAudio;
+    const oast = document.getElementById('ov-audio-state'); if (oast) oast.textContent = audioState + ' · ' + (h.audio_loaded ? 'loaded and ready' : 'idle');
+    const sb = document.getElementById('sidebar-status'); if (sb) sb.textContent = 'Server connected';
+    const sd = document.getElementById('sidebar-dot'); if (sd) sd.className = 'dot';
+    const hm = document.getElementById('hero-models');
+    if (hm) hm.textContent = MODELS.length;
+    document.querySelectorAll('.ep-status').forEach(function(el){
+      const live = el.getAttribute('data-ep') === 'health' || el.getAttribute('data-ep') === 'models';
+      el.textContent = live ? 'ready' : 'contract';
+      el.dataset.state = live ? 'running' : 'idle';
+    });
+    const foot = document.getElementById('server-foot');
+    if (foot) foot.textContent = 'Live from /health and /v1/models. Other rows are contract paths, not probed.';
   } catch(e){
-    st.innerHTML = 'server <b class="bad">UNREACHABLE</b> · '+esc(e);
+    st.textContent = 'Server is unreachable. Start the PC server, then press Refresh to check again.';
     st.classList.remove('skeleton');
+    const ovState = document.getElementById('ov-state'); if (ovState) { ovState.textContent = 'Offline'; ovState.dataset.state = 'error'; }
+    ['ov-image-count','ov-loaded-model','ov-audio-model'].forEach(function(id){
+      const el = document.getElementById(id); if (el) el.textContent = '—';
+    });
+    const oast = document.getElementById('ov-audio-state'); if (oast) oast.textContent = 'Not available while offline';
+    const sb = document.getElementById('sidebar-status'); if (sb) sb.textContent = 'Server unreachable';
+    const sd = document.getElementById('sidebar-dot'); if (sd) sd.className = 'dot bad';
+    document.querySelectorAll('.ep-status').forEach(function(el){
+      el.textContent = 'unverified'; el.dataset.state = 'idle';
+    });
+    const foot = document.getElementById('server-foot');
+    if (foot) foot.textContent = 'Server unreachable — endpoint status is unverified.';
   }
 }
 function rid(){ return Math.random().toString(16).slice(2)+Date.now().toString(16); }
@@ -1019,6 +1327,10 @@ function initLiveControls(){
     setLiveStatus('Live capture needs localhost');
     const h = document.getElementById('liveHelp');
     if (h) h.textContent = 'Live capture is disabled: browser audio capture needs a secure context. Open this page on localhost (127.0.0.1). No TLS is configured.';
+    ['btnLiveStart','btnLiveStop','liveMic','liveDevice','liveLang'].forEach(function(id){
+      const el = document.getElementById(id);
+      if (el) el.title = 'Live capture requires localhost (secure context)';
+    });
   }
   setLiveButtons(false);
 }
@@ -1519,47 +1831,119 @@ async function cleanupOutputs(){
     await loadOutputs();
   } catch(e){ log('ERROR: '+e); }
 }
+let _outShown = 0;
 async function loadOutputs(){
   const box = document.getElementById('outputsList');
   const hint = document.getElementById('outputsHint');
   box.innerHTML = '<div class="skeleton" style="height:36px"></div>';
+  const all = document.getElementById('outputAll'); if (all) all.checked = false;
+  updateOutputSelection();
   try {
     const j = await (await fetch('/v1/outputs?limit=200')).json();
     document.getElementById('outputsDir').value = j.dir || '';
-    hint.textContent = (j.count||0)+' file(s) · click a name to open it in a new tab';
+    hint.textContent = (j.count||0)+' file(s) · select rows or open a preview';
     box.innerHTML = '';
     if(!(j.files||[]).length){
       box.innerHTML = '<div class="hint">No outputs yet — run Generate, Upscale, Transcribe or an FFmpeg tool.</div>';
+      updateOutputSelection();
       return;
     }
-    for(const f of j.files){
+    const _allFiles = j.files || [];
+    _outShown = 0;
+    const OUT_PAGE = 20;
+    function renderOutputPage(){
+      const more = document.getElementById('outputsLoadMore');
+      if (more) more.remove();
+      const slice = _allFiles.slice(_outShown, _outShown + OUT_PAGE);
+      for(const f of slice){
       const row = document.createElement('div');
-      row.style.cssText = 'display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)';
+      row.className = 'output-row';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox'; chk.className = 'output-check'; chk.value = f.path || '';
+      chk.setAttribute('aria-label', 'Select '+f.name);
+      chk.addEventListener('change', updateOutputSelection);
+      let thumb;
+      if (f.kind === 'image') {
+        thumb = document.createElement('img'); thumb.className = 'output-thumb'; thumb.src = f.url; thumb.alt = '';
+      } else {
+        thumb = document.createElement('div'); thumb.className = 'output-icon'; thumb.textContent = (f.kind||'file').slice(0,4);
+      }
       const info = document.createElement('div');
-      info.style.cssText = 'flex:1;min-width:0';
+      info.className = 'output-info';
       const link = document.createElement('a');
-      link.href = f.url;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.style.cssText = 'color:#58a6ff;font-size:12px;text-decoration:none';
-      link.title = f.path || '';
-      link.textContent = f.name;
+      link.className = 'output-name'; link.href = f.url; link.target = '_blank'; link.rel = 'noopener';
+      link.title = f.path || ''; link.textContent = f.name;
       const meta = document.createElement('div');
-      meta.className = 'hint';
-      meta.style.margin = '0';
+      meta.className = 'hint'; meta.style.margin = '0';
       meta.textContent = (f.kind||'')+' · '+fmtSize(f.size)+' · '+fmtDate(f.mtime);
       info.appendChild(link); info.appendChild(meta);
+      const actions = document.createElement('div');
+      actions.className = 'output-actions';
+      const prev = document.createElement('button');
+      prev.className = 'dl icon-button'; prev.title = 'Preview'; prev.setAttribute('aria-label','Preview '+f.name);
+      prev.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+      prev.onclick = () => openOutputPreview(f);
       const del = document.createElement('button');
-      del.className = 'dl';
-      del.style.cssText = 'background:#da3633;padding:5px 8px;font-size:11px';
-      del.textContent = 'Delete';
+      del.className = 'dl icon-button danger'; del.title = 'Delete'; del.setAttribute('aria-label','Delete '+f.name);
+      del.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
       del.onclick = () => deleteOutput(f.path);
-      row.appendChild(info); row.appendChild(del);
+      actions.appendChild(prev); actions.appendChild(del);
+      row.appendChild(chk); row.appendChild(thumb); row.appendChild(info); row.appendChild(actions);
       box.appendChild(row);
     }
+    _outShown += slice.length;
+    if (_outShown < _allFiles.length) {
+      const more = document.createElement('button');
+      more.id = 'outputsLoadMore';
+      more.className = 'dl';
+      more.style.cssText = 'width:100%;margin-top:8px';
+      more.textContent = 'Load more ('+(_allFiles.length - _outShown)+' remaining)';
+      more.onclick = renderOutputPage;
+      box.appendChild(more);
+    }
+    updateOutputSelection();
+    }
+    renderOutputPage();
   } catch(e){
     box.textContent = 'outputs error: '+e;
   }
+}
+function updateOutputSelection(){
+  const checks = document.querySelectorAll('.output-check');
+  const n = Array.from(checks).filter(function(c){ return c.checked; }).length;
+  const label = document.getElementById('outputSelected'); if (label) label.textContent = n+' selected';
+  const btn = document.getElementById('deleteSelected'); if (btn) btn.disabled = n === 0;
+  const all = document.getElementById('outputAll'); if (all) all.checked = checks.length > 0 && n === checks.length;
+}
+function toggleAllOutputs(checked){
+  document.querySelectorAll('.output-check').forEach(function(c){ c.checked = checked; });
+  updateOutputSelection();
+}
+async function deleteSelectedOutputs(){
+  const paths = Array.from(document.querySelectorAll('.output-check')).filter(function(c){ return c.checked; }).map(function(c){ return c.value; });
+  if (!paths.length) return;
+  if (!confirm('Delete '+paths.length+' output file(s)?')) return;
+  for (const p of paths) {
+    try { await fetch('/v1/outputs/'+p, {method:'DELETE'}); } catch(e){ log('bulk delete error: '+e); }
+  }
+  log('deleted '+paths.length+' output file(s)');
+  loadOutputs();
+}
+function openOutputPreview(f){
+  const dlg = document.getElementById('outputPreview'); if (!dlg) return;
+  document.getElementById('outputPreviewTitle').textContent = f.name || 'Output';
+  document.getElementById('outputPreviewKind').textContent = f.kind || 'output';
+  document.getElementById('outputPreviewMeta').textContent = (f.kind||'')+' · '+fmtSize(f.size)+' · '+fmtDate(f.mtime);
+  const dl = document.getElementById('outputPreviewDownload'); if (dl) { dl.href = f.url; dl.textContent = 'Open file'; }
+  const body = document.getElementById('outputPreviewBody'); body.innerHTML = '';
+  if (f.kind === 'image') {
+    const img = document.createElement('img'); img.src = f.url; img.alt = f.name || ''; body.appendChild(img);
+  } else {
+    const pre = document.createElement('pre'); pre.className = 'code'; pre.textContent = 'Loading preview…'; body.appendChild(pre);
+    fetch(f.url).then(function(r){ return r.text(); }).then(function(t){ pre.textContent = t.slice(0,20000); })
+      .catch(function(){ pre.textContent = 'Preview unavailable inline. Use Open file.'; });
+  }
+  dlg.showModal();
 }
 async function deleteOutput(path){
   if(!confirm('Delete '+path+'?')) return;
@@ -1627,7 +2011,7 @@ function pollBatch(id){
             card.appendChild(link);
           }
         } else {
-          card.innerHTML = '<b style="color:#ff7b72">'+esc((r.index||0)+1)+'. FAIL</b> '+ esc(r.error||'');
+          card.innerHTML = '<b style="color:var(--danger)">'+esc((r.index||0)+1)+'. FAIL</b> '+ esc(r.error||'');
         }
         box.appendChild(card);
       }
@@ -1668,15 +2052,15 @@ function catalogRow(m){
     : ((m.install_state==='error'||m.install_state==='failed') ? '#ff7b72' : '#d29922');
   const engine = m.engine ? ' · '+m.engine : '';
   info.innerHTML = '<b style="font-size:13px">'+esc(m.label||m.id)+'</b>'
-    + '<div style="font-size:11px;color:#7d8590">'+esc(m.id)+esc(engine)+' · '
+    + '<div style="font-size:11px;color:var(--muted)">'+esc(m.id)+esc(engine)+' · '
     + esc(m.size_mb ? m.size_mb+' MB' : fmtGb(m.size_gb))
     + ' · <span style="color:'+color+'">'+esc(state)+'</span></div>'
-    + (m.install_error ? '<div style="font-size:11px;color:#ff7b72">'+esc(m.install_error)+'</div>' : '');
+    + (m.install_error ? '<div style="font-size:11px;color:var(--danger)">'+esc(m.install_error)+'</div>' : '');
 
   const btn = document.createElement('button');
   btn.className = 'go';
   btn.style.cssText = 'margin:0;width:130px;padding:6px;font-size:12px;'
-    + (m.installed ? 'background:#da3633' : 'background:#238636');
+    + (m.installed ? 'background:var(--danger)' : 'background:#238636');
   const noSource = m.has_source === false;
   const downloading = m.install_state === 'downloading';
   const preparing = m.install_state === 'preparing';
@@ -1732,24 +2116,24 @@ async function findModels(){
   const q = document.getElementById('modelQuery').value.trim();
   if(!q){ alert('Enter a search query'); return; }
   const box = document.getElementById('findResults');
-  box.innerHTML = '<div style="font-size:12px;color:#7d8590;padding:6px">searching…</div>';
+  box.innerHTML = '<div class="skeleton" style="height:48px;margin-bottom:var(--space-2)"></div><div class="skeleton" style="height:48px"></div>';
   try {
     const r = await fetch('/v1/models/find?q='+encodeURIComponent(q)+'&limit=15');
     const j = await r.json();
     if(!r.ok){ box.textContent = 'ERROR: '+(j.error||r.status); return; }
     box.innerHTML = '';
-    if(!(j.models||[]).length){ box.textContent = 'no results'; return; }
+    if(!(j.models||[]).length){ box.innerHTML = '<div class="empty">No models found for "'+esc(q)+'". Try another name.</div>'; return; }
     for (const m of j.models) {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)';
       const info = document.createElement('div');
       info.style.cssText = 'flex:1;font-size:12px';
       info.innerHTML = '<b>'+esc(m.id)+'</b>'
-        + '<div style="color:#7d8590;font-size:11px">'+esc(m.pipeline_tag||m.library||'?')
+        + '<div style="color:var(--muted);font-size:11px">'+esc(m.pipeline_tag||m.library||'?')
         + ' · ↓'+esc(m.downloads)+' · ♥'+esc(m.likes)+(m.gated?' · gated':'')+'</div>';
       const btn = document.createElement('button');
       btn.className = 'go';
-      btn.style.cssText = 'margin:0;width:96px;padding:5px;font-size:11px;background:#1f6feb';
+      btn.style.cssText = 'margin:0;width:96px;padding:5px;font-size:11px;background:var(--accent)';
       btn.textContent = 'Add';
       btn.onclick = () => addCustom(m.id);
       row.appendChild(info); row.appendChild(btn);
@@ -1788,18 +2172,18 @@ async function loadCustom(){
     const j = await r.json();
     const box = document.getElementById('customList');
     box.innerHTML = '';
-    if(!(j.models||[]).length){ box.innerHTML = '<div style="font-size:12px;color:#7d8590;padding:6px">none</div>'; return; }
+    if(!(j.models||[]).length){ box.innerHTML = '<div class="empty">No models found for "'+esc(q)+'". Try another name.</div>'; return; }
     for (const m of j.models) {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)';
       const info = document.createElement('div');
       info.style.cssText = 'flex:1;font-size:12px';
       const state = m.state === 'downloading' ? 'DOWNLOADING '+m.progress+'%' : (m.state === 'error' ? 'ERROR' : '');
-      info.innerHTML = '<b>'+esc(m.name)+'</b><div style="color:#7d8590;font-size:11px">'
-        + esc(fmtGb(m.size_gb))+(state?' · <span style="color:#d29922">'+esc(state)+'</span>':'')+'</div>';
+      info.innerHTML = '<b>'+esc(m.name)+'</b><div style="color:var(--muted);font-size:11px">'
+        + esc(fmtGb(m.size_gb))+(state?' · <span style="color:var(--warn)">'+esc(state)+'</span>':'')+'</div>';
       const btn = document.createElement('button');
       btn.className = 'go';
-      btn.style.cssText = 'margin:0;width:96px;padding:5px;font-size:11px;background:#da3633';
+      btn.style.cssText = 'margin:0;width:96px;padding:5px;font-size:11px;background:var(--danger)';
       btn.textContent = 'Delete';
       btn.disabled = m.state === 'downloading';
       btn.onclick = () => deleteCustom(m.name);
@@ -1963,6 +2347,7 @@ function initTabs(){
   }
 }
 initTabs();
+showTab('overview');
 refresh();
 initLiveControls();
 try {
