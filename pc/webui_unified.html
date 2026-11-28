@@ -161,14 +161,14 @@
   --danger: oklch(0.76 0.15 20);
 }
 body { font-family: var(--font-body); background: var(--bg); color: var(--fg); margin: 0; font-size: var(--text-sm); line-height: var(--leading-body); -webkit-font-smoothing: antialiased; }
-.topbar { height: 64px; padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--border); display: flex; gap: var(--space-4); align-items: center; position: sticky; top: 0; z-index: 10; }
+.topbar { height: 64px; padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--border); display: flex; gap: var(--space-3); align-items: center; position: sticky; top: 0; z-index: 10; line-height: 1; }
 .topbar h1 { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 500; letter-spacing: var(--tracking-display); margin: 0; }
 .eyebrow { font-family: var(--font-mono); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 #status { font-family: var(--font-body); font-size: 13px; color: var(--fg); line-height: 1.6; margin-top: var(--space-2); }
 .status-summary { display: block; }
 .status-block { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-4); }
 #status b.ok { color: var(--success); } #status b.bad { color: var(--danger); }
-.ico { width: 14px; height: 14px; flex: 0 0 auto; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.ico { width: 14px; height: 14px; flex: 0 0 auto; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 button.ico-btn, a.ico-btn { display: inline-flex; align-items: center; gap: 6px; }
 .app-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: calc(100vh - 64px); }
 .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: var(--space-6) var(--space-3); position: sticky; top: 64px; height: calc(100vh - 64px); overflow-y: auto; }
@@ -176,7 +176,7 @@ button.ico-btn, a.ico-btn { display: inline-flex; align-items: center; gap: 6px;
 .brand-name { display: block; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 500; letter-spacing: var(--tracking-display); }
 .brand-sub { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .tabs { display: flex; flex-direction: column; gap: 2px; }
-.tabs button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; text-align: left; font-family: var(--font-body); font-size: var(--text-sm); font-weight: 400; color: var(--fg-2); background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; transition: background var(--motion-fast) var(--ease-standard); }
+.tabs button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 12px; text-align: left; font-family: var(--font-body); font-size: var(--text-sm); font-weight: 400; color: var(--fg-2); background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; transition: background var(--motion-fast) var(--ease-standard); line-height: 1.2; }
 .tabs button:hover { background: var(--panel2); color: var(--fg); }
 .tabs button.active { background: var(--accent); color: var(--accent-on); border-color: var(--accent); }
 .tabs button { position: relative; }
@@ -198,7 +198,7 @@ input[type=text], input[type=number], input[type=password], input[type=color], t
 input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 select option { background: var(--surface); color: var(--fg); }
 textarea { min-height: 88px; resize: vertical; }
-.row { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-start; } .row > div { flex: 1; min-width: 140px; }
+.row { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; } .row > div { flex: 1; min-width: 140px; }
 .row-between { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
 .stat-card { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
@@ -279,7 +279,7 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <body>
 <header class="topbar">
 <div class="brand-name">lenswright</div>
-<button class="go ico-btn" onclick="refresh()" title="Reload server status and models" style="margin-left:auto;padding:6px 12px;font-size:12px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>Refresh</button>
+<button class="dl ico-btn" onclick="refresh()" title="Reload server status and models" style="margin-left:auto"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>Refresh</button>
 <button id="themeBtn" class="dl ico-btn" onclick="toggleTheme()" title="Switch colour theme"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="themeLabel">Dark</span></button>
 </header>
 <div class="app-shell">
