@@ -13,4 +13,5 @@
     <color name="lenswright_warn">#EAB308</color>
     <color name="lenswright_chrome">#010120</color>
     <color name="lenswright_white">#FFFFFF</color>
+    <color name="lenswright_accent_on">#FFFFFF</color>
 </resources>

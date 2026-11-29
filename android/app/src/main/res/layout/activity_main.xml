@@ -105,10 +105,41 @@
                     android:id="@+id/subtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
+                    android:layout_marginBottom="12dp"
                     android:text="Local AI server · images · audio · upscale"
                     android:textColor="@color/lenswright_muted"
                     android:textSize="13sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_hero"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/LenswrightLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="System at a glance"
+                        android:textColor="@color/lenswright_accent_on" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Overview"
+                        android:textColor="@color/lenswright_accent_on"
+                        android:textSize="28sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Diffusion · restoration · transcription on one local API"
+                        android:textColor="@color/lenswright_accent_on"
+                        android:textSize="13sp" />
+                </LinearLayout>
 
                 <!-- STATUS -->
                 <com.google.android.material.card.MaterialCardView
@@ -158,9 +189,9 @@
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
                                 android:text="@string/btn_start"
-                                app:backgroundTint="@color/lenswright_green"
+                                app:backgroundTint="@color/lenswright_accent"
                                 app:icon="@drawable/ic_server"
-                                app:iconTint="@color/lenswright_white"
+                                app:iconTint="@color/lenswright_accent_on"
                                 app:cornerRadius="8dp" />
                         </LinearLayout>
 
@@ -598,9 +629,9 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_generate"
-                            app:backgroundTint="@color/lenswright_green"
+                            app:backgroundTint="@color/lenswright_accent"
                             app:icon="@drawable/ic_play"
-                            app:iconTint="@color/lenswright_white"
+                            app:iconTint="@color/lenswright_accent_on"
                             app:cornerRadius="8dp" />
 
                         <TextView
@@ -802,7 +833,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:fontFamily="monospace"
-                            android:text="no file selected"
+                            android:text="No file selected. Tap OPEN to choose an audio file."
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
@@ -854,9 +885,9 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_transcribe"
-                            app:backgroundTint="@color/lenswright_green"
+                            app:backgroundTint="@color/lenswright_accent"
                             app:icon="@drawable/ic_mic"
-                            app:iconTint="@color/lenswright_white"
+                            app:iconTint="@color/lenswright_accent_on"
                             app:cornerRadius="8dp" />
 
                         <ProgressBar
@@ -1000,7 +1031,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:fontFamily="monospace"
-                            android:text="no file selected"
+                            android:text="No file selected. Tap OPEN to choose an audio file."
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
@@ -1011,7 +1042,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_upscale"
-                            app:backgroundTint="@color/lenswright_green"
+                            app:backgroundTint="@color/lenswright_accent"
                             app:cornerRadius="8dp" />
 
                         <com.google.android.material.button.MaterialButton
@@ -1100,7 +1131,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:fontFamily="monospace"
-                            android:text="no file selected"
+                            android:text="No file selected. Tap OPEN to choose an audio file."
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
@@ -1111,7 +1142,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_caption"
-                            app:backgroundTint="@color/lenswright_green"
+                            app:backgroundTint="@color/lenswright_accent"
                             app:cornerRadius="8dp" />
 
                         <com.google.android.material.button.MaterialButton
@@ -1203,7 +1234,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:fontFamily="monospace"
-                            android:text="no image selected"
+                            android:text="No image selected. Tap OPEN IMAGE FILE to choose."
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
@@ -1223,7 +1254,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:fontFamily="monospace"
-                            android:text="no mask selected"
+                            android:text="No mask selected (optional)."
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
@@ -1307,7 +1338,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_inpaint"
-                            app:backgroundTint="@color/lenswright_green"
+                            app:backgroundTint="@color/lenswright_accent"
                             app:cornerRadius="8dp" />
 
                         <TextView
