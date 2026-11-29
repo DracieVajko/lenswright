@@ -359,16 +359,16 @@ class MainActivity : AppCompatActivity() {
         for ((index, label) in tabLabels.withIndex()) {
             val btn = MaterialButton(this).apply {
                 text = label
-                textSize = 12f
+                textSize = 13f
                 isAllCaps = false
-                cornerRadius = 18
+                cornerRadius = 8
                 minWidth = 0
                 minimumWidth = 0
-                setPadding(24, 8, 24, 8)
+                setPadding(16, 12, 16, 12)
                 layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { marginEnd = 8 }
+                ).apply { bottomMargin = 4 }
                 setOnClickListener { selectTab(index) }
             }
             tabBar.addView(btn)
