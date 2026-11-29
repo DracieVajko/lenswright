@@ -6,8 +6,74 @@
     android:background="@color/lenswright_bg"
     android:orientation="vertical">
 
-    <FrameLayout
-        android:id="@+id/screenHost"
+    <!-- Topbar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@color/lenswright_panel"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:elevation="2dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Lenswright"
+            android:textColor="@color/lenswright_text"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/topStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="server: stopped"
+            android:textColor="@color/lenswright_muted"
+            android:textSize="12sp"
+            android:layout_marginEnd="12dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRefresh"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Refresh"
+            android:textColor="@color/lenswright_accent"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Sidebar + Content -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <!-- Sidebar -->
+        <ScrollView
+            android:layout_width="140dp"
+            android:layout_height="match_parent"
+            android:background="@color/lenswright_panel"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/tabBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="8dp" />
+        </ScrollView>
+
+        <!-- Content -->
+        <FrameLayout
+            android:id="@+id/screenHost"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -1338,18 +1404,5 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
     </FrameLayout>
-
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/lenswright_panel"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:id="@+id/tabBar"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:padding="8dp" />
-    </HorizontalScrollView>
+  </LinearLayout>
 </LinearLayout>
