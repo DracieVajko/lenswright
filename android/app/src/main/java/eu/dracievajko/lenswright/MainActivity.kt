@@ -118,6 +118,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabBar: android.widget.LinearLayout
     // tabs
     private lateinit var screenList: List<View>
+    private lateinit var tabLabels: List<String>
     private val tabButtons = mutableListOf<MaterialButton>()
     private var currentTab = 0
     private lateinit var swipeDetector: android.view.GestureDetector
@@ -347,7 +348,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        val tabLabels = listOf(
+        tabLabels = listOf(
             getString(R.string.tab_server), getString(R.string.tab_generate),
             getString(R.string.tab_transcribe), getString(R.string.tab_upscale),
             getString(R.string.tab_caption), getString(R.string.tab_inpaint),
@@ -359,16 +360,17 @@ class MainActivity : AppCompatActivity() {
         for ((index, label) in tabLabels.withIndex()) {
             val btn = MaterialButton(this).apply {
                 text = label
-                textSize = 13f
+                textSize = 10f
                 isAllCaps = false
-                cornerRadius = 8
+                cornerRadius = 4
                 minWidth = 0
                 minimumWidth = 0
-                setPadding(16, 12, 16, 12)
+                setPadding(4, 4, 4, 4)
                 layoutParams = android.widget.LinearLayout.LayoutParams(
-                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { bottomMargin = 4 }
+                    1f,
+                )
                 setOnClickListener { selectTab(index) }
             }
             tabBar.addView(btn)
@@ -2111,6 +2113,17 @@ class MainActivity : AppCompatActivity() {
         }
 
         currentTab = safe
+        findViewById<TextView>(R.id.headerTitle)?.text = tabLabels.getOrElse(safe) { "" }
+        findViewById<TextView>(R.id.headerSub)?.text = when (safe) {
+            0 -> "System snapshot"
+            1 -> "Generate images"
+            2 -> "Transcribe audio"
+            3 -> "Upscale images"
+            4 -> "Caption images"
+            5 -> "Edit and inpaint"
+            6 -> "Tools"
+            else -> ""
+        }
         for ((i, b) in tabButtons.withIndex()) {
             val selected = i == safe
             val bg = androidx.core.content.ContextCompat.getColor(
