@@ -2113,11 +2113,16 @@ class MainActivity : AppCompatActivity() {
         currentTab = safe
         for ((i, b) in tabButtons.withIndex()) {
             val selected = i == safe
-            val bg = if (selected) 0xFF1F6FEB.toInt() else 0xFF30363D.toInt()
+            val bg = androidx.core.content.ContextCompat.getColor(
+                this, if (selected) R.color.lenswright_accent else R.color.lenswright_panel2)
+            val fg = androidx.core.content.ContextCompat.getColor(
+                this, if (selected) R.color.lenswright_accent_on else R.color.lenswright_text)
             b.backgroundTintList = android.content.res.ColorStateList.valueOf(bg)
-            b.setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFF9FB3C8.toInt())
-            b.animate().scaleX(if (selected) 1.05f else 1f).scaleY(if (selected) 1.05f else 1f)
-                .setDuration(180).start()
+            b.setTextColor(fg)
+            b.strokeWidth = 0
+            b.cornerRadius = 4
+            b.animate().scaleX(if (selected) 1.03f else 1f).scaleY(if (selected) 1.03f else 1f)
+                .setDuration(150).start()
         }
         tabButtons.getOrNull(safe)?.let { b ->
             tabBar.post {
