@@ -82,6 +82,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
       # The Android SDK is preinstalled on the runner, but cmdline-tools is no
       # longer on PATH (android-actions/setup-android@v3 also fails here trying
       # to install the removed 'tools' package). Resolve sdkmanager from the
