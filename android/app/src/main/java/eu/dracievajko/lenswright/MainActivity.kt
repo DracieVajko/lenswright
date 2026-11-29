@@ -357,20 +357,21 @@ class MainActivity : AppCompatActivity() {
             screenServer, screenGenerate, screenTranscribe,
             screenUpscale, screenCaption, screenInpaint, screenTools,
         )
+        val tabWidth = (96 * resources.displayMetrics.density).toInt()
         for ((index, label) in tabLabels.withIndex()) {
             val btn = MaterialButton(this).apply {
                 text = label
-                textSize = 10f
+                textSize = 12f
                 isAllCaps = false
+                isSingleLine = true
                 cornerRadius = 4
-                minWidth = 0
-                minimumWidth = 0
-                setPadding(4, 4, 4, 4)
-                layoutParams = android.widget.LinearLayout.LayoutParams(
-                    0,
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                    1f,
-                )
+                minWidth = tabWidth
+                minimumWidth = tabWidth
+                setPadding(8, 10, 8, 10)
+                minHeight = 56
+                gravity = android.view.Gravity.CENTER
+                textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER
+                layoutParams = android.widget.LinearLayout.LayoutParams(tabWidth, 56)
                 setOnClickListener { selectTab(index) }
             }
             tabBar.addView(btn)
@@ -724,7 +725,7 @@ class MainActivity : AppCompatActivity() {
                         if (loading) append("  loading…")
                     }
                     btnToggle.text = getString(R.string.btn_stop)
-                    btnToggle.setBackgroundColor(0xFFDA3633.toInt())
+                    btnToggle.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_red)); btnToggle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
                     statusDot.setBackgroundResource(R.drawable.dot_running)
                     refreshSettings()
                             } else {
@@ -746,13 +747,13 @@ class MainActivity : AppCompatActivity() {
             statusDetail.text = "waiting for http://127.0.0.1:8101/health"
             statusDot.setBackgroundResource(R.drawable.dot_busy)
             btnToggle.text = getString(R.string.btn_stop)
-            btnToggle.setBackgroundColor(0xFFDA3633.toInt())
+            btnToggle.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_red)); btnToggle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
         } else {
             statusTitle.text = getString(R.string.server_stopped)
             statusDetail.text = "Press START to run the local API on port 8101"
             statusDot.setBackgroundResource(R.drawable.dot_stopped)
             btnToggle.text = getString(R.string.btn_start)
-            btnToggle.setBackgroundColor(0xFF238636.toInt())
+            btnToggle.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent)); btnToggle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent_on))
         }
     }
 
@@ -971,8 +972,8 @@ class MainActivity : AppCompatActivity() {
                 progress.visibility = ProgressBar.GONE
                 action.text = "Retry"
                 action.isEnabled = true
-                action.setBackgroundColor(0xFF238636.toInt())
-                action.setTextColor(0xFFFFFFFF.toInt())
+                action.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent))
+                action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent_on))
                 action.setOnClickListener { startDownload(asset) }
                 meta.text = "${asset.sizeMb} MB · failed: ${p.error.take(70)}"
             }
@@ -985,8 +986,8 @@ class MainActivity : AppCompatActivity() {
             else -> {
                 action.text = if (asset.custom) "Download" else "Install"
                 action.isEnabled = true
-                action.setBackgroundColor(0xFF238636.toInt())
-                action.setTextColor(0xFFFFFFFF.toInt())
+                action.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent))
+                action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent_on))
                 action.setOnClickListener { startDownload(asset) }
                 progress.visibility = ProgressBar.GONE
                 val badge = if (asset.runsOnDevice) asset.engine else asset.engine + " (experimental)"
