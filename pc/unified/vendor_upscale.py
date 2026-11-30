@@ -90,12 +90,19 @@ def has_nvidia_vfx_sdk() -> bool:
 
 def _find_ffmpeg_nvvfx() -> Optional[str]:
     """Find the ffmpeg-nvvfx binary if installed."""
+    # Explicit override (set after install): NVVFX_FFMPEG=<path to ffmpeg-nvvfx.exe>
+    override = os.environ.get("NVVFX_FFMPEG", "").strip()
+    if override and os.path.isfile(override):
+        return override
     for name in ["ffmpeg-nvvfx", "ffmpeg-nvvfx.exe"]:
         p = shutil.which(name)
         if p:
             return p
-    # Check common install locations
+    # Check common install locations (Windows + this machine's D: tools dir)
+    user_profile = os.environ.get("USERPROFILE", "")
     for path in [
+        r"D:\AI\tools\ffmpeg-nvvfx\ffmpeg-nvvfx-win64\ffmpeg-nvvfx.exe",
+        os.path.join(user_profile, "tools", "ffmpeg-nvvfx", "ffmpeg-nvvfx.exe"),
         r"C:\ffmpeg-nvvfx\ffmpeg.exe",
         r"C:\ffmpeg-nvvfx\ffmpeg-nvvfx.exe",
         os.path.join(os.environ.get("PROGRAMFILES", ""), "ffmpeg-nvvfx", "ffmpeg.exe"),
@@ -149,8 +156,10 @@ def detect_available_upscalers(ffmpeg_path: str = "ffmpeg") -> dict:
         return _vendor_cache[cache_key]
 
     vendor = detect_gpu_vendor()
+    nvvfx_bin = _find_ffmpeg_nvvfx()
     result = {
         "vendor": vendor,
+        "nvvfx_binary": nvvfx_bin or "",
         "nvidia_vsr": False,
         "amd_fsr": False,
         "intel_ai_sr": False,
