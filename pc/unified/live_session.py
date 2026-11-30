@@ -202,7 +202,9 @@ class LiveSessionStore:
             return {
                 "ok": True,
                 "closed": True,
-                **{source: dict(session.descriptors[source]) for source in SOURCES},
+                "descriptors": {
+                    source: dict(session.descriptors[source]) for source in SOURCES
+                },
                 "lines": dict(session.lines),
             }
 

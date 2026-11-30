@@ -125,6 +125,11 @@ class EngineConfig:
 _args = EngineConfig()
 _PROGRESS = {}
 
+
+def set_disable_safety_checker(enabled: bool = True) -> None:
+    """Typed setter for the safety-checker toggle (avoids poking _args directly)."""
+    _args.disable_safety_checker = bool(enabled)
+
 # ---- Lazy model registry (models.json is the single source of truth) ----
 # _REGISTRY: friendly_id -> profile dict (path, single_file_config, pipeline,
 #   dtype, steps, guidance_scale, width, height, slicing flags, ...).

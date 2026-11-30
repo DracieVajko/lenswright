@@ -14,12 +14,30 @@ if (!(Test-Path (Join-Path $cpp "whisper.cpp\include\whisper.h"))) {
   Write-Host "whisper.cpp already present, skipping."
 }
 # llama.cpp + libmtmd power caption/chat (:smolvlm module).
+# Pinned to the commit used by CI (fae9ac561f7c20b320d89103be67372381485653).
+$llamaCommit = "fae9ac561f7c20b320d89103be67372381485653"
 $llama = Join-Path (Split-Path -Parent $PSScriptRoot) "third_party\llama.cpp"
 if (!(Test-Path (Join-Path $llama "include\llama.h"))) {
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $llama) | Out-Null
-  git clone --depth 1 https://github.com/ggml-org/llama.cpp $llama
+  git clone https://github.com/ggml-org/llama.cpp $llama
+  Push-Location $llama
+  git checkout $llamaCommit
+  Pop-Location
 } else {
-  Write-Host "llama.cpp already present, skipping."
+  Push-Location $llama
+  $current = (git rev-parse HEAD).Trim()
+  Pop-Location
+  if ($current -ne $llamaCommit) {
+    Write-Host "llama.cpp commit mismatch ($current != $llamaCommit), re-cloning."
+    Remove-Item $llama -Recurse -Force
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $llama) | Out-Null
+    git clone https://github.com/ggml-org/llama.cpp $llama
+    Push-Location $llama
+    git checkout $llamaCommit
+    Pop-Location
+  } else {
+    Write-Host "llama.cpp already present at pinned commit, skipping."
+  }
 }
 # libmp3lame (LGPL) powers the MP3 presets: Android has no MP3 encoder.
 $lame = Join-Path (Split-Path -Parent $PSScriptRoot) "third_party\lame"

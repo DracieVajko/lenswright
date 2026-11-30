@@ -79,7 +79,9 @@ from unified.ffmpeg_tools import (
     get_presets,
     trim_media,
 )
-from unified.action_extractor import ActionType
+from unified.action_extractor import ActionType, ActionExtractor
+from unified.ai_client import get_ai_client
+from unified.action_handlers import route_actions
 from unified.asr import resolve_engine
 from unified.audio_proxy import transcribe_via_service
 from unified.transcription_utils import format_transcription
@@ -390,7 +392,7 @@ async def restore(req: RestoreRequest):
         import base64 as _b64
         import diffusion_server as ds
         ds.ensure_registry()
-        ds._args.disable_safety_checker = True
+        ds.set_disable_safety_checker(True)
         _us()._release_sd_best_effort()
         _us()._release_vlm_best_effort()
         # SD fallback: SDXL photorealistic (Juggernaut) preserves faces better
@@ -695,7 +697,7 @@ def _run_batch(bid: str, jobs: list, stop_on_error: bool) -> None:
                     prompt = job.get("prompt", "")
                     size = job.get("size", "512x512")
                     quality = job.get("quality", "medium")
-                    b64 = _try_real_generation(model_id, prompt, size, quality,
+                    b64, engine = _us()._try_real_generation(model_id, prompt, size, quality,
                                                 job.get("negative_prompt", ""),
                                                 job.get("guidance", 1.0),
                                                 int(job.get("seed", 0) or time.time()))
@@ -1278,8 +1280,8 @@ async def transcriptions(
     if up is None and not url:
         return JSONResponse(status_code=400, content={"error": "missing file or url"})
     raw_model = (model or "").strip() or "whisper-1"
-    # One resolution for the optional engines: an explicit `nemotron-*` /
-    # `sherpa-*` name wins, otherwise `whisper-1` follows LENSWRIGHT_ASR_ENGINE.
+    # One resolution for the optional engines: an explicit `sherpa-*`
+    # name wins, otherwise `whisper-1` follows LENSWRIGHT_ASR_ENGINE.
     asr_engine, wanted = resolve_engine(raw_model)
     if asr_engine is None and wanted not in ALLOWED_WHISPER:
         return JSONResponse(status_code=400,
@@ -1416,7 +1418,7 @@ async def transcriptions(
                 ai_client = get_ai_client()
                 extractor = ActionExtractor(ai_client)
                 actions = await extractor.extract(text, provider=ai_provider, model=ai_model)
-                action_results = await asyncio.to_thread(process_actions, actions)
+                action_results = await asyncio.to_thread(route_actions, actions)
                 logger.info("Action extraction: %d action(s) extracted from transcription", len(actions))
             except Exception as e:
                 logger.warning("Action extraction failed: %s", str(e)[:200])
@@ -1729,6 +1731,16 @@ async def realtime_asr(ws: WebSocket):
     it is resampled to 16 kHz and transcribed on commit. No partial deltas:
     Cindy accepts a final transcript per commit.
     """
+    # Bearer-token gate (parity with HTTP /v1 routes): deny before accept.
+    try:
+        from unified_server import API_TOKEN as _API_TOKEN
+    except Exception:
+        _API_TOKEN = ""
+    if _API_TOKEN:
+        auth = (ws.headers.get("authorization") or "").strip()
+        if auth != f"Bearer {_API_TOKEN}":
+            await ws.close(code=1008, reason="unauthorized")
+            return
     await ws.accept()
     global _REALTIME_WS_CONNECTIONS
     _REALTIME_WS_CONNECTIONS += 1
@@ -2648,10 +2660,6 @@ def live_session_close(sid: str):
         result = get_live_store().close(sid)
     except (UnknownSession, BadSource, SessionClosed) as e:
         return _live_error(e)
-    # create()/status() expose descriptors under "descriptors", but the store's
-    # close() still returns them at top level. Normalise for the API so
-    # descriptors also appear under "descriptors" (the flat keys are kept too).
-    result["descriptors"] = {source: result[source] for source in SOURCES}
     return result
 
 

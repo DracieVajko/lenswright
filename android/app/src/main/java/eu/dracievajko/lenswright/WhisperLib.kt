@@ -107,7 +107,7 @@ object WhisperLib {
                 out
             } catch (e: Exception) {
                 Log.e(TAG, "segment inference failed: ${e.message}", e)
-                ""
+                "[error] whisper inference failed: ${e.message}"
             }
         }
     }

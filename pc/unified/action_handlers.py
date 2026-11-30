@@ -451,7 +451,7 @@ def reset_action_router() -> None:
     _action_router = ActionRouter()
 
 
-def process_action(
+def route_action(
     action: Action,
 ) -> dict:
     """Process a single action through the router."""
@@ -459,7 +459,7 @@ def process_action(
     return router.route(action)
 
 
-def process_actions(
+def route_actions(
     actions: list[Action],
 ) -> list[dict]:
     """Process multiple actions through the router."""

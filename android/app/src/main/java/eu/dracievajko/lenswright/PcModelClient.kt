@@ -139,7 +139,7 @@ object PcModelClient {
     }
 
     /** Get add status for a model on PC. */
-    suspend fun addStatus(name: String): String = withContext(Dispatchers.IO) {
+    suspend fun getAddStatus(name: String): String = withContext(Dispatchers.IO) {
         client.get("${baseUrl()}/v1/models/add/status/$name").bodyAsText()
     }
 

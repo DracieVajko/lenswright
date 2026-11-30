@@ -1,6 +1,6 @@
 """ASR engine helpers — install detection, env gate, language mapping."""
 
-from unified import nemotron_asr, sherpa_asr
+from unified import sherpa_asr
 
 # ---------------------------------------------------------------------------
 # Sherpa-ONNX
@@ -51,49 +51,3 @@ def test_sherpa_language_mapping():
 
 
 # ---------------------------------------------------------------------------
-# Nemotron
-# ---------------------------------------------------------------------------
-
-def test_nemotron_not_installed_when_dir_missing(monkeypatch, tmp_path):
-    monkeypatch.setattr(nemotron_asr, "_model_dir", lambda model_id=None: tmp_path / "nope")
-    assert nemotron_asr.is_installed() is False
-
-
-def test_nemotron_installed_requires_weights_and_config(monkeypatch, tmp_path):
-    d = tmp_path / "model"
-    d.mkdir()
-    monkeypatch.setattr(nemotron_asr, "_model_dir", lambda model_id=None: d)
-    (d / "config.json").write_text("{}", encoding="utf-8")
-    assert nemotron_asr.is_installed() is False
-    (d / "model.safetensors").write_bytes(b"x")
-    assert nemotron_asr.is_installed() is True
-
-
-def test_nemotron_accepts_sharded_weights(monkeypatch, tmp_path):
-    d = tmp_path / "model"
-    d.mkdir()
-    monkeypatch.setattr(nemotron_asr, "_model_dir", lambda model_id=None: d)
-    (d / "config.json").write_text("{}", encoding="utf-8")
-    (d / "model.safetensors.index.json").write_text("{}", encoding="utf-8")
-    assert nemotron_asr.is_installed() is True
-
-
-def test_nemotron_enabled_env_gate(monkeypatch):
-    monkeypatch.setenv("LENSWRIGHT_ASR_ENGINE", "nemotron")
-    assert nemotron_asr.enabled() is True
-    monkeypatch.setenv("LENSWRIGHT_ASR_ENGINE", "sherpa")
-    assert nemotron_asr.enabled() is False
-
-
-def test_nemotron_init_fails_cleanly_without_model(monkeypatch, tmp_path):
-    monkeypatch.setattr(nemotron_asr, "_model_dir", lambda model_id=None: tmp_path / "missing")
-    monkeypatch.setattr(nemotron_asr, "_model", None)
-    assert nemotron_asr.init("nemotron-asr-0.6b") is False
-
-
-def test_nemotron_language_mapping():
-    assert nemotron_asr._normalise_language(None) == "auto"
-    assert nemotron_asr._normalise_language("auto") == "auto"
-    assert nemotron_asr._normalise_language("en-US") == "en"
-    assert nemotron_asr._normalise_language("SK") == "sk"
-    assert nemotron_asr._normalise_language("klingon") == "auto"

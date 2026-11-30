@@ -47,7 +47,16 @@ def _model_dir() -> Path:
     return MODEL_DIRS[0]
 
 
-MODEL_DIR = _model_dir()
+_MODEL_DIR_CACHE = None
+
+
+def get_model_dir():
+    global _MODEL_DIR_CACHE
+    if _MODEL_DIR_CACHE is None:
+        _MODEL_DIR_CACHE = _model_dir()
+    return _MODEL_DIR_CACHE
+
+
 DEFAULT_PROMPT = "high quality, sharp natural detail, clean edges"
 DEFAULT_STRENGTH = 0.33
 DEFAULT_STEPS = 9
@@ -65,7 +74,7 @@ def is_installed() -> bool:
     The size guard matters during a download: model_index.json and the
     transformer folder appear long before the 12 GB of weights are complete.
     """
-    d = _model_dir()
+    d = get_model_dir()
     if not (d / "model_index.json").is_file():
         return False
     tdir = d / "transformer"
@@ -88,7 +97,7 @@ def _load():
     from diffusers import ZImageImg2ImgPipeline
 
     vram_gb = torch.cuda.get_device_properties(0).total_memory / 1e9
-    model_dir = _model_dir()
+    model_dir = get_model_dir()
     logger.info("Z-Image loading from %s", model_dir)
     pipe = ZImageImg2ImgPipeline.from_pretrained(
         str(model_dir), torch_dtype=torch.bfloat16, low_cpu_mem_usage=True)
@@ -192,7 +201,7 @@ def refine_b64(image_b64: str, prompt: str = "", strength: float = DEFAULT_STREN
     """Refine an already-upscaled image. Returns the same dict shape as upscale."""
     if not is_installed():
         raise FileNotFoundError(
-            f"Z-Image Turbo not installed in {MODEL_DIR}; run "
+            f"Z-Image Turbo not installed in {get_model_dir()}; run "
             "`python download_models.py --preset zimage`")
     try:
         raw = base64.b64decode(image_b64)

@@ -19,7 +19,7 @@ object SherpaOnnxLib {
     private var recognizer: Any? = null
     private var modelDir: File? = null
     private var isAvailable = false
-    private var lastError: String = ""
+    @Volatile var lastError: String = ""
 
     /**
      * Initialize the Sherpa-ONNX recognizer with a streaming ASR model.
@@ -60,7 +60,7 @@ object SherpaOnnxLib {
         lastError = ""
     }
 
-    fun isAvailable(): Boolean = isAvailable
+    fun isReady(): Boolean = isAvailable
 
     /**
      * Transcribe audio bytes using streaming ASR.
@@ -91,10 +91,5 @@ object SherpaOnnxLib {
         // TODO: Implement file-based transcription
         lastError = "not yet implemented"
         return null
-    }
-
-    @JvmStatic
-    fun loadModel(ctx: Context, modelDir: File): Boolean {
-        return SherpaOnnxLib.init(ctx, modelDir)
     }
 }

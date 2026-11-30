@@ -430,10 +430,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     SmolVlmEngine.isReady() || WhisperLib.isAvailable()
                 if (anyReady && idleMs > 45_000) {
                     withContext(heavyDispatcher) {
-                        LcmOnnxEngine.release()
-                        RealEsrganNcnnEngine.release()
-                        SmolVlmEngine.release()
-                        WhisperLib.release()
+                        EngineRelease.releaseAll()
                     }
                     android.util.Log.i("ApiServer", "idle unload: all engines released")
                 }
@@ -450,10 +447,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         val availMb = mi.availMem / 1048576
                         if (availMb < 1536) {
                             withContext(heavyDispatcher) {
-                                LcmOnnxEngine.release()
-                                RealEsrganNcnnEngine.release()
-                                SmolVlmEngine.release()
-                                WhisperLib.release()
+                                EngineRelease.releaseAll()
                             }
                             android.util.Log.w("ApiServer",
                                 "low memory ($availMb MB free): released all engines")
@@ -1736,8 +1730,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 switchTo("vlm", req.model)
                 lastHeavyUse = System.currentTimeMillis()
-                val useOnnx = req.model == "smolvlm-500m-onnx"
-                val modelId = if (useOnnx) "smolvlm-500m-onnx" else "smolvlm-500m-gguf"
+                val modelId = "smolvlm-500m-gguf"
                 requireModelReady(modelId)
                 val rid = req.request_id.ifEmpty { UUID.randomUUID().toString() }
                 val src = decodeB64Image(req.image)
@@ -1751,37 +1744,22 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 val t0 = System.currentTimeMillis()
                 val caption = withContext(heavyDispatcher) {
-                    if (useOnnx) {
-                        if (!SmolVlmOnnxEngine.isReady()) {
-                            requireMemory(900, "the SmolVLM ONNX engine")
-                            manager.setLoading("smolvlm-500m-onnx", true)
-                            try {
-                                if (!SmolVlmOnnxEngine.init(ctx, downloader.modelDir("smolvlm-500m-onnx"))) {
-                                    throw ModelWillNotLoadError("SmolVLM ONNX init failed: " + SmolVlmOnnxEngine.lastError, -1, -1)
-                                }
-                            } finally {
-                                manager.setLoading("smolvlm-500m-onnx", false)
+                    if (!SmolVlmEngine.isReady()) {
+                        requireMemory(900, "the SmolVLM engine")
+                        manager.setLoading(modelId, true)
+                        try {
+                            if (!SmolVlmEngine.init(ctx, downloader.modelDir(modelId))) {
+                                throw ModelWillNotLoadError("SmolVLM llama.cpp init failed: " + SmolVlmEngine.lastError, -1, -1)
                             }
+                        } finally {
+                            manager.setLoading(modelId, false)
                         }
-                        SmolVlmOnnxEngine.caption(src, req.prompt, req.max_tokens)
-                    } else {
-                        if (!SmolVlmEngine.isReady()) {
-                            requireMemory(900, "the SmolVLM engine")
-                            manager.setLoading("smolvlm-500m-gguf", true)
-                            try {
-                                if (!SmolVlmEngine.init(ctx, downloader.modelDir("smolvlm-500m-gguf"))) {
-                                    throw ModelWillNotLoadError("SmolVLM llama.cpp init failed: " + SmolVlmEngine.lastError, -1, -1)
-                                }
-                            } finally {
-                                manager.setLoading("smolvlm-500m-gguf", false)
-                            }
-                        }
-                        SmolVlmEngine.caption(src, req.prompt, req.max_tokens)
                     }
+                    SmolVlmEngine.caption(src, req.prompt, req.max_tokens)
                 }
                 src.recycle()
                 if (caption == null) {
-                    throw ModelWillNotLoadError("VLM caption failed: " + (if (useOnnx) SmolVlmOnnxEngine.lastError else SmolVlmEngine.lastError), -1, -1)
+                    throw ModelWillNotLoadError("VLM caption failed: " + SmolVlmEngine.lastError, -1, -1)
                 }
                 val elapsed = (System.currentTimeMillis() - t0) / 1000.0
                 call.respond(jsonOf(
@@ -1789,7 +1767,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     "outputs" to outputList(storeText(caption, rid)),
                     "elapsed" to elapsed,
                     "request_id" to rid,
-                    "engine" to if (useOnnx) "smolvlm-onnx-genai" else "smolvlm-llama",
+                    "engine" to "smolvlm-llama",
                 ))
             }
             post("/v1/images/ocr") {
@@ -2651,8 +2629,7 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
         }
         if (prev == "vlm" && kind != "vlm") {
             SmolVlmEngine.release()
-            SmolVlmOnnxEngine.release()
-        }
+            }
         // Image stays resident for the common generate -> inpaint flow and is
         // freed as soon as another heavy engine needs the RAM. Audio was missing
         // here: LCM (~2-3 GB) plus whisper made the system kill the process with
@@ -2805,12 +2782,6 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
     }
 
     private fun bitmapToB64(bmp: android.graphics.Bitmap): String {
-        val baos = java.io.ByteArrayOutputStream()
-        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, baos)
-        return android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP)
-    }
-
-    private fun encodeB64(bmp: android.graphics.Bitmap): String {
         val baos = java.io.ByteArrayOutputStream()
         bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, baos)
         return android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP)

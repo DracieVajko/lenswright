@@ -101,8 +101,8 @@ def engines() -> tuple[AsrEngine, ...]:
 def resolve_engine(raw_model: str) -> tuple[AsrEngine | None, str]:
     """Resolve a request model name to ``(engine or None, model id)``.
 
-    * ``nemotron-*`` / ``sherpa-*`` select that engine explicitly, so the
-      caller must not silently fall back to Whisper when it is missing.
+    * ``sherpa-*`` selects that engine explicitly, so the caller must not
+      silently fall back to Whisper when it is missing.
     * the generic ``whisper-1`` alias follows ``LENSWRIGHT_ASR_ENGINE`` when one of
       the optional engines is enabled, otherwise it means Whisper ``turbo``.
     * any other name is returned unchanged for the Whisper allow-list check.

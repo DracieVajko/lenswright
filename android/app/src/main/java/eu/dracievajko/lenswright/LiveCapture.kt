@@ -256,12 +256,12 @@ object LiveCapture {
         if (!running && sessionId.isEmpty()) return
         running = false
 
-        // 1. Freeze capture and flush the final (< 5 s) chunk, then pump any
+        // 1. Freeze capture and flush the final (< 5 s) chunk, then drainQueueToOutbox any
         //    queued chunks into the socket outboxes.
         for (st in sources.values) {
             st.captureJob?.cancel()
             cutChunk(st, System.currentTimeMillis())
-            pump(st)
+            drainQueueToOutbox(st)
         }
 
         // 2. Bounded drain: wait for every commit's completed/failed callback
@@ -463,11 +463,11 @@ object LiveCapture {
                         "unprocessed ${seconds}s chunk")
             }
         }
-        pump(st)
+        drainQueueToOutbox(st)
     }
 
     /** Move queued chunks into the socket outbox, up to MAX_INFLIGHT. */
-    private fun pump(st: SourceState) {
+    private fun drainQueueToOutbox(st: SourceState) {
         if (!st.socketOpen) return
         while (true) {
             var next: Chunk? = null
@@ -511,7 +511,7 @@ object LiveCapture {
                         }
                     }
                     try {
-                        pump(st) // flush chunks buffered while connecting
+                        drainQueueToOutbox(st) // flush chunks buffered while connecting
                         for (frame in incoming) {
                             if (frame is Frame.Text) handleFrame(st, frame.readText())
                         }
@@ -572,7 +572,7 @@ object LiveCapture {
             if (outstanding > 0) outstanding--
             signalPending()
         }
-        pump(st)
+        drainQueueToOutbox(st)
     }
 
     // --------------------------------------------------------------- messages / HTTP
