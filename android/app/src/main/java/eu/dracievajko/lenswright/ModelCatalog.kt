@@ -58,8 +58,24 @@ object ModelCatalog {
             files = listOf(ggml("large-v3-turbo-q5_0", 547)),
             note = "Default audio model. ~2.5x realtime on SD 8 Gen 2 (~2 h for 45 min).",
         ),
-        // silero-vad removed: URL 404 + redundant (VAD is a pre-filter, not a primary job).
-        // Whisper large-v3-turbo is the single audio model.
+        ModelAsset(
+            id = "whisper-medium", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Medium — 1.5 GB, multilingual, balanced",
+            files = listOf(ggml("medium", 1528)),
+            note = "Good balance of speed and accuracy. ~1.5 GB.",
+        ),
+        ModelAsset(
+            id = "whisper-small", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Small — 484 MB, fast, multilingual",
+            files = listOf(ggml("small", 484)),
+            note = "Fast transcription, lower accuracy. ~484 MB.",
+        ),
+        ModelAsset(
+            id = "whisper-base", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Base — 145 MB, fastest, basic accuracy",
+            files = listOf(ggml("base", 145)),
+            note = "Fastest option, basic accuracy. ~145 MB.",
+        ),
     )
 
     /**
@@ -147,6 +163,15 @@ object ModelCatalog {
                     "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip", 45),
             ),
             note = "Zip contains .param/.bin weights; auto-extracted.",
+        ),
+        ModelAsset(
+            id = "realesrgan-x4plus-anime-6b", kind = "upscale", engine = "vulkan-ncnn",
+            label = "Real-ESRGAN x4plus Anime 6B — 67 MB",
+            files = listOf(
+                ModelFile("realesrgan-x4plus-anime-6b-ncnn.zip",
+                    "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip", 67),
+            ),
+            note = "Anime-optimized upscaler. 6B parameters. ~67 MB.",
         ),
         // realesrgan-x4plus-anime-6b removed: keep single best upscale model (x4plus general).
     )
