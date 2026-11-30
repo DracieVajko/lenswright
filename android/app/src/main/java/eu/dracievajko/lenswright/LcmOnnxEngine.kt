@@ -3,6 +3,7 @@ package eu.dracievajko.lenswright
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
 import android.util.Log
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
@@ -19,6 +20,12 @@ import kotlin.math.sqrt
 
 /**
  * LCM-Dreamshaper v7 ONNX pipeline on Android (onnxruntime-android).
+ *
+ * Cross-platform: works on MediaTek, Snapdragon, Exynos, and other ARM chipsets.
+ * Execution provider selection:
+ *  - NNAPI first (works on all Android 8.1+ devices, uses GPU/NPU/CPU as available)
+ *  - QNN only on Snapdragon (Qualcomm Hexagon NPU) - optional, configurable
+ *  - XNNPACK CPU fallback (works everywhere)
  *
  * Port of `unified/lcm_onnx_numpy.py`. Runs fully on-device.
  *
@@ -54,7 +61,14 @@ object LcmOnnxEngine {
     private var finalAlphaCumprod: Float = 1.0f
     private var modelDir: File? = null
     private var isReady = false
+    /** VAE decoder output layout: true = NCHW (planar), false = NHWC (interleaved). */
+    private var vaeOutputNchw = true
     @Volatile var lastError: String = ""
+
+    /** Chipset family detected at runtime. */
+    enum class Chipset { SNAPDRAGON, MEDIATEK, EXYNOS, UNKNOWN }
+
+    private var detectedChipset: Chipset = Chipset.UNKNOWN
 
     fun init(ctx: Context, dir: File): Boolean {
         return try {
@@ -64,75 +78,80 @@ object LcmOnnxEngine {
                 Log.w(TAG, "model dir missing: ${dir.absolutePath}")
                 return false
             }
+            detectedChipset = detectChipset()
+            Log.i(TAG, "detected chipset: $detectedChipset (ABI=${Build.SUPPORTED_ABIS.joinToString(",")})")
+
             val opts = OrtSession.SessionOptions().apply {
                 val threads = HardwareProfile.optimalThreads(ctx)
                 try { setIntraOpNumThreads(threads) } catch (_: Exception) { /* cleanup */ }
                 try { setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT) } catch (_: Exception) { /* cleanup */ }
                 val accel = AppConfig.acceleration.lowercase()
                 var providerOk = false
+
                 if (accel != "cpu") {
-                    if (accel == "gpu") {
-                        // Try Qualcomm QNN EP first (Snapdragon Hexagon NPU),
-                        // then NNAPI, then XNNPACK CPU fallback.
+                    // --- NNAPI first: works on ALL devices (MediaTek, Snapdragon, Exynos, etc.) ---
+                    if (accel == "gpu" || accel == "auto") {
+                        try {
+                            addNnapi()
+                            providerOk = true
+                            Log.i(TAG, "NNAPI EP enabled (cross-platform)")
+                        } catch (e: Exception) {
+                            Log.w(TAG, "NNAPI unavailable: ${e.message}")
+                        }
+                    }
+
+                    // --- QNN only on Snapdragon ---
+                    if (!providerOk && accel == "gpu" && detectedChipset == Chipset.SNAPDRAGON) {
                         try {
                             val qnnOpts = java.util.HashMap<String, String>()
-                            qnnOpts["qnn.htp_performance_mode"] = "high_performance"
-                            qnnOpts["qnn.htp_arch"] = "69" // Snapdragon 8 Gen 2 Hexagon
-                            // Context binary path - generated separately via
-                            // onnxruntime-qnn-tools. Falls back to CPU if missing.
+                            qnnOpts["qnn.backend_type"] = "htp"
                             val ctxDir = File(dir, "qnn_contexts")
                             val ctxFile = File(ctxDir, "unet_qnn_context.bin")
                             if (ctxFile.isFile()) {
                                 qnnOpts["qnn.context_path"] = ctxFile.absolutePath
+                                Log.i(TAG, "QNN context binary found: ${ctxFile.absolutePath}")
+                            } else {
+                                Log.w(TAG, "QNN context binary missing, will use NNAPI/CPU")
                             }
                             addQnn(qnnOpts)
                             providerOk = true
-                            Log.i(TAG, "QNN EP (Hexagon NPU) enabled")
+                            Log.i(TAG, "QNN EP (Hexagon NPU) enabled on Snapdragon")
                         } catch (e: Exception) {
                             Log.w(TAG, "QNN EP unavailable: ${e.message}")
                         }
-                        if (!providerOk) {
-                            try {
-                                addNnapi()
-                                providerOk = true
-                                Log.i(TAG, "NNAPI (GPU/NPU) provider enabled")
-                            } catch (e: Exception) {
-                                Log.w(TAG, "NNAPI unavailable: ${e.message}")
-                            }
-                        }
-                        if (!providerOk) {
-                            try {
-                                addXnnpack(java.util.HashMap())
-                                providerOk = true
-                                Log.i(TAG, "XNNPACK provider enabled (NNAPI fallback)")
-                            } catch (e: Exception) {
-                                Log.w(TAG, "XNNPACK unavailable: ${e.message}")
-                            }
-                        }
-                    } else {
+                    }
+
+                    // --- XNNPACK CPU fallback ---
+                    if (!providerOk) {
                         try {
                             addXnnpack(java.util.HashMap())
                             providerOk = true
-                            Log.i(TAG, "XNNPACK provider enabled")
+                            Log.i(TAG, "XNNPACK provider enabled (CPU fallback)")
                         } catch (e: Exception) {
                             Log.w(TAG, "XNNPACK unavailable: ${e.message}")
                         }
-                        if (!providerOk) {
-                            try {
-                                addNnapi()
-                                providerOk = true
-                                Log.i(TAG, "NNAPI provider enabled")
-                            } catch (e: Exception) {
-                                Log.w(TAG, "NNAPI unavailable: ${e.message}")
-                            }
-                        }
                     }
+
+                    // Last resort: plain CPU
+                    if (!providerOk) {
+                        Log.i(TAG, "No EP available, using default CPU")
+                        providerOk = true
+                    }
+                } else {
+                    Log.i(TAG, "acceleration=cpu, using default CPU EP")
+                    providerOk = true
                 }
-                Log.i(TAG, "acceleration=$accel providerOk=$providerOk")
+                Log.i(TAG, "acceleration=$accel chipset=$detectedChipset providerOk=$providerOk")
             }
+
             unet = env!!.createSession((dir.resolve("unet/model.onnx")).absolutePath, opts)
             textEncoder = env!!.createSession((dir.resolve("text_encoder/model.onnx")).absolutePath, opts)
             vae = env!!.createSession((dir.resolve("vae_decoder/model.onnx")).absolutePath, opts)
+
+            // Detect VAE output layout by running a dummy inference
+            vaeOutputNchw = detectVaeLayout(vae!!, env!!, size = DEFAULT_SIZE)
+            Log.i(TAG, "VAE output layout: ${if (vaeOutputNchw) "NCHW (planar)" else "NHWC (interleaved)"}")
+
             val enc = dir.resolve("vae_encoder/model.onnx")
             vaeEncoder = if (enc.isFile) env!!.createSession(enc.absolutePath, opts) else null
 
@@ -140,13 +159,97 @@ object LcmOnnxEngine {
             buildSchedulerTables()
 
             isReady = true
-            Log.i(TAG, "LCM ONNX ready (threads=${HardwareProfile.optimalThreads(ctx)}, vaeEncoder=${vaeEncoder != null})")
+            Log.i(TAG, "LCM ONNX ready (threads=${HardwareProfile.optimalThreads(ctx)}, chipset=$detectedChipset, vaeEncoder=${vaeEncoder != null}, vaeLayout=${if (vaeOutputNchw) "NCHW" else "NHWC"})")
             true
         } catch (e: Exception) {
             lastError = "init: " + (e.message ?: e.javaClass.simpleName)
             Log.e(TAG, "init failed: ${e.message}", e)
             isReady = false
             false
+        }
+    }
+
+    /** Detect chipset family from CPU ABI and hardware properties. */
+    private fun detectChipset(): Chipset {
+        val abis = Build.SUPPORTED_ABIS.joinToString(",").lowercase()
+        val hardware = Build.HARDWARE.lowercase()
+        val board = Build.BOARD.lowercase()
+        val brand = Build.BRAND.lowercase()
+        val model = Build.MODEL.lowercase()
+
+        // Qualcomm Snapdragon
+        if ("msm" in hardware || "qcom" in hardware || "snapdragon" in hardware ||
+            abis.contains("arm64-v8a") && ("samsung" !in brand && "xiaomi" !in brand && "oneplus" !in brand)) {
+            // Check more specifically
+            if ("qcom" in hardware || "msm" in hardware || board.contains("kona") || board.contains("lahaina") ||
+                board.contains("sm8") || board.contains("sm7") || board.contains("sm6")) {
+                return Chipset.SNAPDRAGON
+            }
+        }
+
+        // MediaTek
+        if ("mtk" in hardware || "mediatek" in hardware || board.contains("mt") ||
+            brand.contains("mediatek") || model.contains("mediatek")) {
+            return Chipset.MEDIATEK
+        }
+
+        // Samsung Exynos
+        if ("samsungexynos" in hardware || "exynos" in hardware || board.contains("exynos") ||
+            brand.contains("samsung") && board.contains("univ")) {
+            return Chipset.EXYNOS
+        }
+
+        // Brand-based heuristics
+        if (brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco")) {
+            // Could be Snapdragon or MediaTek - default to unknown, NNAPI will handle it
+            return Chipset.UNKNOWN
+        }
+        if (brand.contains("samsung")) {
+            return Chipset.EXYNOS // Most Samsung phones use Exynos or Snapdragon
+        }
+        if (brand.contains("oneplus") || brand.contains("oppo") || brand.contains("vivo") || brand.contains("realme")) {
+            // Often Snapdragon or MediaTek - default to unknown
+            return Chipset.UNKNOWN
+        }
+
+        return Chipset.UNKNOWN
+    }
+
+    /**
+     * Detect VAE decoder output layout by running a dummy inference.
+     * ONNX models may output NCHW [1,3,H,W] (planar) or NHWC [1,H,W,3] (interleaved).
+     */
+    private fun detectVaeLayout(vae: OrtSession, env: OrtEnvironment, size: Int): Boolean {
+        val h = size / 8
+        val w = size / 8
+        val dummy = FloatArray(4 * h * w) { 0f }
+        val shape = longArrayOf(1, 4, h.toLong(), w.toLong())
+        val tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(dummy), shape)
+        val names = vae.inputNames.toList()
+        val name = names.firstOrNull { it.contains("latent") } ?: names[0]
+        try {
+            val out = vae.run(mapOf(name to tensor))
+            val result = out[0] as OnnxTensor
+            val dims = result.getInfo().shape
+            result.close()
+            tensor.close()
+            out.close()
+
+            // dims = [1, 3, H, W] -> NCHW (planar)
+            // dims = [1, H, W, 3] -> NHWC (interleaved)
+            if (dims.size == 4) {
+                if (dims[1] == 3L && dims[3] != 3L) {
+                    return true // NCHW: channel dim is index 1
+                } else if (dims[3] == 3L && dims[1] != 3L) {
+                    return false // NHWC: channel dim is last
+                }
+            }
+            // Default to NCHW if unsure
+            Log.w(TAG, "VAE output shape ambiguous: ${dims.joinToString(",")}, defaulting to NCHW")
+            return true
+        } catch (e: Exception) {
+            Log.w(TAG, "VAE layout detection failed: ${e.message}, defaulting to NCHW")
+            return true
         }
     }
 
@@ -188,7 +291,7 @@ object LcmOnnxEngine {
             var latents = FloatArray(4 * h * w) { rng.nextGaussian().toFloat() }
             latents = denoise(latents, pos, neg, guidance, steps, size, 0)
             val bmp = decodeLatents(latents, vae, env, size)
-            Log.i(TAG, "generate total ${System.currentTimeMillis() - t0}ms (g=$guidance)")
+            Log.i(TAG, "generate total ${System.currentTimeMillis() - t0}ms (g=$guidance, chipset=$detectedChipset)")
             bmp
         } catch (e: Exception) {
             lastError = "generate: " + (e.message ?: e.javaClass.simpleName)
@@ -477,7 +580,6 @@ object LcmOnnxEngine {
         val h = size / 8
         val w = size / 8
         val sampleShape = longArrayOf(1, 4, h.toLong(), w.toLong())
-        // Direct ByteBuffer to avoid GC and JNI copy overhead
         val sampleBuf = java.nio.ByteBuffer.allocateDirect(4 * h * w * 4)
             .order(java.nio.ByteOrder.nativeOrder())
             .asFloatBuffer()
@@ -569,8 +671,6 @@ object LcmOnnxEngine {
         val scaled = Bitmap.createScaledBitmap(bmp, size, size, true)
         val px = IntArray(size * size)
         scaled.getPixels(px, 0, size, 0, 0, size, size)
-        // Use direct ByteBuffer to avoid GC and JNI copy overhead.
-        // Allocates off-heap memory that ONNX Runtime can access directly.
         val byteBuf = java.nio.ByteBuffer.allocateDirect(3 * size * size * 4)
             .order(java.nio.ByteOrder.nativeOrder())
         val floatBuf = byteBuf.asFloatBuffer()
@@ -604,12 +704,10 @@ object LcmOnnxEngine {
         scaled.getPixels(px, 0, w, 0, 0, w, h)
         val m = FloatArray(w * h) { i ->
             val c = px[i]
-            // white = repaint area (alpha or luminance)
             val a = Color.alpha(c) / 255f
             val lum = (Color.red(c) * 0.299f + Color.green(c) * 0.587f + Color.blue(c) * 0.114f) / 255f
             (a * lum).coerceIn(0f, 1f)
         }
-        // simple 3x3 box blur for feathering
         val out = FloatArray(m.size)
         for (y in 0 until h) {
             for (x in 0 until w) {
@@ -621,7 +719,6 @@ object LcmOnnxEngine {
                 out[y * w + x] = sum / n
             }
         }
-        // The latent has 4 channels; broadcast the single-channel mask.
         return FloatArray(out.size * 4) { i -> out[i % out.size] }
     }
 
@@ -643,14 +740,31 @@ object LcmOnnxEngine {
         val outH = size
         val outW = size
         val pixels = IntArray(outH * outW)
-        for (y in 0 until outH) {
-            for (x in 0 until outW) {
-                val r = ((arr[y * outW + x] / 2f + 0.5f).coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
-                val g = ((arr[outH * outW + y * outW + x] / 2f + 0.5f).coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
-                val b = ((arr[2 * outH * outW + y * outW + x] / 2f + 0.5f).coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
-                pixels[y * outW + x] = Color.rgb(r, g, b)
+
+        if (vaeOutputNchw) {
+            // NCHW: arr[channel * H * W + y * W + x]
+            for (y in 0 until outH) {
+                for (x in 0 until outW) {
+                    val idx = y * outW + x
+                    val r = ((arr[idx] / 2f + 0.5f).coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
+                    val g = ((arr[outH * outW + idx] / 2f + 0.5f).coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
+                    val b = ((arr[2 * outH * outW + idx] / 2f + 0.5f).coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
+                    pixels[y * outW + x] = Color.rgb(r, g, b)
+                }
+            }
+        } else {
+            // NHWC: arr[(y * W + x) * 3 + channel]
+            for (y in 0 until outH) {
+                for (x in 0 until outW) {
+                    val base = (y * outW + x) * 3
+                    val r = ((arr[base] / 2f + 0.5f).coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
+                    val g = ((arr[base + 1] / 2f + 0.5f).coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
+                    val b = ((arr[base + 2] / 2f + 0.5f).coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
+                    pixels[y * outW + x] = Color.rgb(r, g, b)
+                }
             }
         }
+
         return Bitmap.createBitmap(pixels, outW, outH, Bitmap.Config.ARGB_8888)
     }
 
@@ -716,7 +830,7 @@ object HardwareProfile {
         }
     }
 
-    /** Android thermal status (0 = none … 4 = critical). Returns 0 on API < 29. */
+    /** Android thermal status (0 = none �?� 4 = critical). Returns 0 on API < 29. */
     fun thermalStatus(ctx: Context): Int {
         return try {
             val pm = ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
