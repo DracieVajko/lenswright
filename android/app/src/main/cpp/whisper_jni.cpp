@@ -5,7 +5,7 @@
 //   whisper_init_from_file / whisper_full / whisper_full_n_segments /
 //   whisper_full_get_segment_text / whisper_free
 // No extra logic: decoding/resampling is done by AudioDecoder.kt,
-// threads are clamped by Kotlin (1..4). Errors are returned as "[error] ..."
+// threads are clamped by Kotlin and C++ (1..8). Errors are returned as "[error] ..."
 // text, never by crashing (contract: bad input = text, not a crash).
 #include <jni.h>
 
@@ -141,12 +141,12 @@ Java_eu_dracievajko_lenswright_WhisperLib_fullTranscribeSegments(
         jfloatArray samples, jstring language, jboolean translate, jlong offsetMs) {
     auto * ctx = reinterpret_cast<struct whisper_context *>(contextPtr);
     if (!ctx || samples == nullptr) {
-        return env->NewStringUTF("");
+        return env->NewStringUTF("[error] null context or samples");
     }
     const jsize n = env->GetArrayLength(samples);
     jfloat * data = env->GetFloatArrayElements(samples, nullptr);
     if (!data) {
-        return env->NewStringUTF("");
+        return env->NewStringUTF("[error] cannot pin samples");
     }
     std::string lang = "auto";
     if (language != nullptr) {
@@ -168,7 +168,9 @@ Java_eu_dracievajko_lenswright_WhisperLib_fullTranscribeSegments(
     params.print_timestamps = false;
 
     std::string result;
-    if (whisper_full(ctx, params, data, n) == 0) {
+    if (whisper_full(ctx, params, data, n) != 0) {
+        result = "[error] whisper_full failed";
+    } else {
         result = collect_segments(ctx, static_cast<int64_t>(offsetMs));
     }
     env->ReleaseFloatArrayElements(samples, data, JNI_ABORT);

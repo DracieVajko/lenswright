@@ -51,19 +51,22 @@ object SmolVlmEngine {
         return try {
             modelDir = dir
             if (!dir.exists()) {
-                Log.w(TAG, "model dir missing: ${dir.absolutePath}")
+                lastError = "model dir missing: ${dir.absolutePath}"
+                Log.w(TAG, lastError)
                 return false
             }
             val modelFile = dir.listFiles()?.firstOrNull { it.name.endsWith(".gguf") && !it.name.contains("mmproj") }
             val mmprojFile = dir.listFiles()?.firstOrNull { it.name.contains("mmproj") && it.name.endsWith(".gguf") }
             if (modelFile == null || mmprojFile == null) {
-                Log.w(TAG, "model or mmproj not found in ${dir.absolutePath}")
+                lastError = "model or mmproj not found in ${dir.absolutePath}"
+                Log.w(TAG, lastError)
                 return false
             }
             // Load the native context with multimodal support
             ctxPtr = llamaLoadContext(modelFile.absolutePath, mmprojFile.absolutePath)
             if (ctxPtr == 0L) {
-                Log.e(TAG, "llamaLoadContext failed")
+                lastError = "llamaLoadContext failed"
+                Log.e(TAG, lastError)
                 return false
             }
             isReady = true

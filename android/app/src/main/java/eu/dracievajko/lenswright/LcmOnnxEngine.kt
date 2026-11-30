@@ -343,6 +343,24 @@ object LcmOnnxEngine {
         }
     }
 
+    data class InpaintRequest(
+        val source: Bitmap,
+        val mask: Bitmap,
+        val prompt: String,
+        val negativePrompt: String = "",
+        val guidance: Float = 1.0f,
+        val strength: Float = 0.8f,
+        val steps: Int = DEFAULT_STEPS,
+        val size: Int = DEFAULT_SIZE,
+        val seed: Long = 0L,
+        val mode: String = "add",
+        val color: Int = 0xFF0066FF.toInt(),
+    )
+
+    fun inpaint(req: InpaintRequest): Bitmap? = inpaint(
+        req.source, req.mask, req.prompt, req.negativePrompt, req.guidance,
+        req.strength, req.steps, req.size, req.seed, req.mode, req.color)
+
     fun inpaint(
         source: Bitmap,
         mask: Bitmap,

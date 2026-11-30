@@ -240,7 +240,7 @@ async def _require_token(request, call_next):
     path = request.url.path
     if (not API_TOKEN or request.method == "OPTIONS"
             or path in ("/health", "/healthz")
-            or not path.startswith("/v1/")):
+            or (not path.startswith("/v1/") and path not in ("/transcribe",))):
         return await call_next(request)
     if request.headers.get("authorization", "") != f"Bearer {API_TOKEN}":
         return JSONResponse(status_code=401, content={
@@ -884,10 +884,12 @@ async def edits(
     except Exception as e:
         logger.warning(f"onnx img2img failed: {str(e)[:200]}")
     if not b64:
-        b64, engine = _try_real_generation(model_id, prompt or "edit", size, quality)
-    if not b64:
-        b64 = _placeholder_png_b64(color=(30, 120, 200))
-        engine = "placeholder"
+        # No fallback to txt2img: an edit request that fails should report
+        # failure honestly instead of silently ignoring the uploaded image.
+        return JSONResponse(status_code=503, content={
+            "error": "will not load",
+            "detail": "edit failed on both diffusion and ONNX paths; no image produced",
+        })
     real_size = ""
     try:
         from PIL import Image as _Image

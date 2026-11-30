@@ -26,9 +26,16 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-MAX_CONCURRENT = int(os.environ.get("LENSWRIGHT_LLM_MAX_CONCURRENT", "1") or 1)
-POLL_INTERVAL = int(os.environ.get("LENSWRIGHT_LLM_POLL_INTERVAL", "120") or 120)
-WAIT_TIMEOUT = int(os.environ.get("LENSWRIGHT_LLM_WAIT_TIMEOUT", "3600") or 3600)
+def _max_concurrent() -> int:
+    return int(os.environ.get("LENSWRIGHT_LLM_MAX_CONCURRENT", "1") or 1)
+
+
+def _poll_interval() -> int:
+    return int(os.environ.get("LENSWRIGHT_LLM_POLL_INTERVAL", "120") or 120)
+
+
+def _wait_timeout() -> int:
+    return int(os.environ.get("LENSWRIGHT_LLM_WAIT_TIMEOUT", "3600") or 3600)
 
 
 def _cfg() -> dict:
@@ -131,9 +138,9 @@ def acquire(model: str | None = None, timeout: int | None = None,
     if model is None:
         model = cfg["model"]
     if timeout is None:
-        timeout = WAIT_TIMEOUT
+        timeout = _wait_timeout()
     if poll_interval is None:
-        poll_interval = POLL_INTERVAL
+        poll_interval = _poll_interval()
     if provider in ("none", "", "disabled") or not base:
         return True
 
@@ -143,7 +150,7 @@ def acquire(model: str | None = None, timeout: int | None = None,
         # If our model is already loaded, we have a slot implicitly.
         if model in loaded:
             return True
-        if len(loaded) < MAX_CONCURRENT:
+        if len(loaded) < _max_concurrent():
             # Try to preload so subsequent calls are fast.
             if provider == "ollama":
                 _load_model_ollama(base, model, _headers(cfg))
@@ -153,7 +160,7 @@ def acquire(model: str | None = None, timeout: int | None = None,
                            timeout, len(loaded))
             return False
         logger.info("LLM capacity reached (%d/%d loaded); waiting %ds before retry",
-                    len(loaded), MAX_CONCURRENT, poll_interval)
+                    len(loaded), _max_concurrent(), poll_interval)
         time.sleep(poll_interval)
 
 

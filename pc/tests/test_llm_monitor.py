@@ -59,9 +59,9 @@ def provider_env(monkeypatch):
     monkeypatch.setenv("LENSWRIGHT_LLM_BASE_URL", "http://localhost:11434")
     monkeypatch.setenv("LENSWRIGHT_LLM_API_KEY", "")
     monkeypatch.setenv("LENSWRIGHT_LLM_MODEL", "gemma4:12b")
-    monkeypatch.setattr(llm_monitor, "MAX_CONCURRENT", 1)
-    monkeypatch.setattr(llm_monitor, "POLL_INTERVAL", 120)
-    monkeypatch.setattr(llm_monitor, "WAIT_TIMEOUT", 3600)
+    monkeypatch.setattr(llm_monitor, "_max_concurrent", lambda: 1)
+    monkeypatch.setattr(llm_monitor, "_poll_interval", lambda: 120)
+    monkeypatch.setattr(llm_monitor, "_wait_timeout", lambda: 3600)
 
 
 @pytest.fixture
@@ -160,7 +160,7 @@ def test_acquire_returns_false_after_timeout(monkeypatch, http):
 
 
 def test_acquire_allows_configured_concurrency(monkeypatch, http):
-    monkeypatch.setattr(llm_monitor, "MAX_CONCURRENT", 2)
+    monkeypatch.setattr(llm_monitor, "_max_concurrent", lambda: 2)
     _models_backend(http, [["other:7b"]])
     assert llm_monitor.acquire("gemma4:12b") is True
     assert any(c[0] == "POST" for c in http["calls"])

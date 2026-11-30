@@ -56,7 +56,7 @@ Running local AI should not require cloud accounts, subscriptions, or sending pr
 - **Realtime:** OpenAI transcription WebSocket at `/v1/realtime` (whisper.cpp on commit)
 - **Models:** downloaded lazily into app storage, never in the APK
 - **Server:** foreground Ktor service, keeps running when backgrounded
-- **Modes:** Local only (Local / Remote / Auto were removed by design)
+- **Modes:** Local / Remote (PC server) / Auto (try local, then PC). Non-live requests may be forwarded to a configured PC server; /v1/live/* and /v1/realtime intentionally bypass forwarding.
 
 ### Shared principles
 

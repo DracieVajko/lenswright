@@ -1419,6 +1419,7 @@ class MainActivity : AppCompatActivity() {
         AppConfig.llmMaxContextTokens = prefs.getInt("llm_max_context", 4096)
         AppConfig.llmOutputReserve = prefs.getInt("llm_output_reserve", 1024)
         AppConfig.hfToken = prefs.getString("hf_token", "") ?: ""
+        AppConfig.authToken = prefs.getString("auth_token", "") ?: ""
 
         fun applyTheme(mode: String) {
             val m = when (mode) {
@@ -1465,7 +1466,7 @@ class MainActivity : AppCompatActivity() {
                 val mode = accels[position].first
                 prefs.edit().putString("acceleration", mode).apply()
                 AppConfig.acceleration = mode
-                LcmOnnxEngine.release()
+                EngineRelease.releaseForKind("image")
                 log("acceleration -> $mode (model will reload on next request)")
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
@@ -1517,6 +1518,17 @@ class MainActivity : AppCompatActivity() {
             }
             layout.addView(tvHf)
             layout.addView(etHf)
+            val tvAuth = android.widget.TextView(this).apply {
+                text = "API auth token (optional, protects /v1 routes)"; textSize = 12f
+                setPadding(0, pad, 0, 0)
+            }
+            val etAuth = android.widget.EditText(this).apply {
+                setText(AppConfig.authToken); setHint("leave empty to disable"); textSize = 12f
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            layout.addView(tvAuth)
+            layout.addView(etAuth)
             val etProvider = labeledEdit("Provider (gemma/gemini/openai/mistral/custom/pc)", AppConfig.llmProvider)
             val etBase = labeledEdit("Base URL (OpenAI-compatible)", AppConfig.llmBaseUrl, "https://api.openai.com/v1")
             val etKey = labeledEdit("API key", AppConfig.llmApiKey, "sk-...")
@@ -1528,6 +1540,7 @@ class MainActivity : AppCompatActivity() {
                 .setView(android.widget.ScrollView(this).apply { addView(layout) })
                 .setPositiveButton("Save") { _, _ ->
                     val hf = etHf.text.toString().trim()
+                    val authToken = etAuth.text.toString().trim()
                     val provider = etProvider.text.toString().trim().ifEmpty { "gemma" }
                     val base = etBase.text.toString().trim()
                     val key = etKey.text.toString().trim()
@@ -1535,6 +1548,7 @@ class MainActivity : AppCompatActivity() {
                     val ctx = etCtx.text.toString().toIntOrNull() ?: 4096
                     val reserve = etReserve.text.toString().toIntOrNull() ?: 1024
                     AppConfig.hfToken = hf
+                    AppConfig.authToken = authToken
                     AppConfig.llmProvider = provider
                     AppConfig.llmBaseUrl = base
                     AppConfig.llmApiKey = key
@@ -1543,6 +1557,7 @@ class MainActivity : AppCompatActivity() {
                     AppConfig.llmOutputReserve = reserve
                     prefs.edit()
                         .putString("hf_token", hf)
+                        .putString("auth_token", authToken)
                         .putString("llm_provider", provider)
                         .putString("llm_base_url", base)
                         .putString("llm_api_key", key)
@@ -2119,7 +2134,7 @@ class MainActivity : AppCompatActivity() {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
             try {
                 SmolVlmEngine.release()
-                WhisperLib.release()
+                EngineRelease.releaseForKind("audio")
             } catch (e: Exception) {
                 log("critical trim release failed: ${e.message}")
             }

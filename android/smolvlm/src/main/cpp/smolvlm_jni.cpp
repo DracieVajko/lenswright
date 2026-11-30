@@ -153,8 +153,8 @@ Java_eu_dracievajko_lenswright_SmolVlmEngine_llamaGenerateCaption(
     }
 
     std::vector<unsigned char> rgb;
-    uint32_t w = 0, hgt = 0;
-    if (!bitmap_to_rgb(env, bitmap, rgb, w, hgt) || w == 0 || hgt == 0) {
+    uint32_t w = 0, height = 0;
+    if (!bitmap_to_rgb(env, bitmap, rgb, w, height) || w == 0 || height == 0) {
         VLM_LOGE("generate: bitmap conversion failed");
         return nullptr;
     }
@@ -189,7 +189,7 @@ Java_eu_dracievajko_lenswright_SmolVlmEngine_llamaGenerateCaption(
     }
     VLM_LOGI("prompt: template=%s (%zu chars)", templated ? "yes" : "no", text.size());
 
-    mtmd_bitmap* bmp = mtmd_bitmap_init(w, hgt, rgb.data());
+    mtmd_bitmap* bmp = mtmd_bitmap_init(w, height, rgb.data());
     if (bmp == nullptr) {
         VLM_LOGE("generate: mtmd_bitmap_init failed");
         return nullptr;

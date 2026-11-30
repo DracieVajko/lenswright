@@ -50,7 +50,8 @@ pc/download_models.py             PC model download tasks (snapshot/file/url)
 models/                        PC weights (not committed)
 testdata/                      sample images/audio/video/prompts
 android/
-  app/src/main/java/eu/odysseus/diffusion/
+  app/src/main/java/eu/dracievajko/lenswright/  # applicationId stays eu.odysseus.diffusion by design
+  smolvlm/                    # native VLM module (llama.cpp JNI bridge for SmolVLM2)
     MainActivity.kt            UI (tabs, actions) + DiffusionService
     ApiServer.kt               Ktor routes + request/response contract
     LcmOnnxEngine.kt           ONNX LCM pipeline + inpaint/harmonize
@@ -244,7 +245,7 @@ loop, HF snapshots stop between files (per-file `hf_hub_download`).
   images generations/edits/inpaint/harmonize/upscale/caption, chat, audio
   transcriptions/translations, ffmpeg (503), settings.
 
-No WebUI, no remote/PC mode: every request is served on the phone.
+Local/Remote/Auto modes: non-live requests may be forwarded to a configured PC server (RemoteProxy). /v1/live/* and /v1/realtime intentionally bypass forwarding and are always served on the phone.
 
 ### 5.3 Model management
 
@@ -315,7 +316,7 @@ Returns `engine=cpu-harmonize`.
 - **Transcribe**: file picker (`Recordings`), audio model spinner, language,
   → transcript + Save.
 - **Upscale**: image picker + 2× (engine is experimental; endpoint returns 503).
-- **Caption**: image picker → caption (503 until the VLM runtime lands).
+- **Caption**: image picker -> caption (live via SmolVLM2 on Android, Qwen3-VL-2B on PC).
 - **Inpaint**: image + mask + mode + color + prompt/negative/guidance/strength →
   preview + Save.
 - **Tools**: FFmpeg note (no binary yet).
@@ -447,7 +448,7 @@ Android storage: `/storage/emulated/0/Android/data/eu.odysseus.diffusion/files/m
 | Inpaint | ONNX or diffusers | ONNX |
 | Harmonize | CPU | CPU |
 | Upscale | Real-ESRGAN (torch) / Pillow | stub (1×1 PNG; 503 if the model is not installed) |
-| Caption/chat | Qwen3-VL-2B (shared OCR engine) | 503 (VLM runtime not bundled) |
+| Caption/chat | Qwen3-VL-2B (PC) / SmolVLM2 (Android) | live |
 | Audio | faster-whisper / WhisperApi | whisper.cpp JNI |
 | FFmpeg | full presets | 503 (no binary) |
 | Models | HF snapshots + files + URLs | verified file lists + URLs |
@@ -475,7 +476,7 @@ curl -F "file=@audio.wav" -F "language=en" http://<host>:8101/v1/audio/transcrip
 
 ## 11. Known limitations
 
-- **Android VLM** (caption/chat): runtime not bundled → 503.
+- **Android VLM** (caption/chat): SmolVLM2 runtime (live).
 - **Android upscale**: Real-ESRGAN engine not implemented; the endpoint returns a
   1×1 stub PNG when the model is installed, 503 otherwise.
 - **Android FFmpeg**: no binary → 503.

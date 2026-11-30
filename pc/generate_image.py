@@ -90,7 +90,7 @@ def cmd_doctor(_):
         exists = Path(p).exists() if p else False
         ok &= exists
         print(f"[{'OK' if exists else 'MISSING'}] {mid} -> {p}")
-    for name in ("webui.html", "diffusion_server.py", "download_models.py"):
+    for name in ("webui_unified.html", "diffusion_server.py", "download_models.py"):
         e = (here / name).exists()
         ok &= e
         print(f"[{'OK' if e else 'MISSING'}] {name}")

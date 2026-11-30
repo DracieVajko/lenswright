@@ -72,6 +72,12 @@ Java_eu_dracievajko_lenswright_Mp3Encoder_nativeEncode(
     }
 
     int flushed = lame_encode_flush(gf, buf.data(), static_cast<int>(buf.size()));
+    if (flushed < 0) {
+        MP3_LOGE("encode: lame_encode_flush %d", flushed);
+        lame_close(gf);
+        env->ReleaseShortArrayElements(pcm, samples, JNI_ABORT);
+        return nullptr;
+    }
     if (flushed > 0) out.insert(out.end(), buf.begin(), buf.begin() + flushed);
 
     // ID3v2 header so players show the encoder tag.
@@ -79,6 +85,10 @@ Java_eu_dracievajko_lenswright_Mp3Encoder_nativeEncode(
     int id3_size = lame_get_id3v2_tag(gf, id3, sizeof(id3));
     lame_close(gf);
     env->ReleaseShortArrayElements(pcm, samples, JNI_ABORT);
+    if (id3_size < 0) {
+        MP3_LOGE("encode: lame_get_id3v2_tag %d", id3_size);
+        return nullptr;
+    }
     if (id3_size > 0) out.insert(out.begin(), id3, id3 + id3_size);
 
     if (out.empty()) return nullptr;

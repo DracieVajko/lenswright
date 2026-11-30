@@ -47,6 +47,9 @@ Java_eu_dracievajko_lenswright_RealEsrganNcnnEngine_ncnnLoadNet(
     env->ReleaseStringUTFChars(param_path, param);
     env->ReleaseStringUTFChars(bin_path, bin);
     if (rc_param != 0 || rc_model != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, "realesrgan_jni",
+                            "ncnnLoadNet failed: rc_param=%d rc_model=%d param=%s bin=%s",
+                            rc_param, rc_model, param, bin);
         delete net;
         return 0;
     }
@@ -90,7 +93,7 @@ Java_eu_dracievajko_lenswright_RealEsrganNcnnEngine_ncnnUpscaleTile(
                             "tile %dx%d: input rc=%d extract rc=%d", in.w, in.h,
                             rc_in, rc_out);
     }
-    if (rc_out != 0 || out.empty()) {
+    if (rc_in != 0 || rc_out != 0 || out.empty()) {
         return nullptr;
     }
     const int ow = out.w;

@@ -18,7 +18,6 @@ MODULES = [
     "unified.silero_vad",
     "unified.tts_engine",
     "tools.download_gemma4",
-    "tools.download_nemotron_asr",
     "legacy.run_diffusion_menu",
     "scripts.transcribe_income",
 ]
