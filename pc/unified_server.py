@@ -240,7 +240,7 @@ async def _require_token(request, call_next):
     path = request.url.path
     if (not API_TOKEN or request.method == "OPTIONS"
             or path in ("/health", "/healthz")
-            or (not path.startswith("/v1/") and path not in ("/transcribe",))):
+            or (not path.startswith("/v1/") and path not in ("/transcribe", "/docs", "/openapi.json", "/redoc"))):
         return await call_next(request)
     if request.headers.get("authorization", "") != f"Bearer {API_TOKEN}":
         return JSONResponse(status_code=401, content={
