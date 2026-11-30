@@ -199,6 +199,26 @@ object ModelCatalog {
             ),
             note = "On-device caption/chat needs the llama.cpp VLM runtime (libsmolvlm_jni), not bundled yet.",
         ),
+        ModelAsset(
+            id = "moondream2-gguf", kind = "vlm", engine = "llama.cpp",
+            label = "Moondream2 1.8B Q4_K_M — 1.1 GB, vision+text",
+            files = listOf(
+                ModelFile("moondream2-text-model-f16.gguf",
+                    "https://huggingface.co/vikhyatk/moondream2/resolve/main/text-model-f16.gguf", 1100),
+                ModelFile("moondream2-mmproj-f16.gguf",
+                    "https://huggingface.co/vikhyatk/moondream2/resolve/main/mmproj-f16.gguf", 400),
+            ),
+            note = "Moondream2 vision-language model. Image captioning + VQA. ~1.5 GB total.",
+        ),
+        ModelAsset(
+            id = "phi3.5-vision-gguf", kind = "vlm", engine = "llama.cpp",
+            label = "Phi-3.5 Vision 4.2B Q4_K_M — 2.5 GB, multimodal",
+            files = listOf(
+                ModelFile("Phi-3.5-vision-instruct-Q4_K_M.gguf",
+                    "https://huggingface.co/microsoft/Phi-3.5-vision-instruct-gguf/resolve/main/Phi-3.5-vision-instruct-Q4_K_M.gguf", 2500),
+            ),
+            note = "Microsoft Phi-3.5 Vision. Strong multimodal reasoning. ~2.5 GB.",
+        ),
         // moondream2-text-v1 removed: URL 404 + redundant (smolvlm2 covers captioning).
     )
 
@@ -215,6 +235,17 @@ private val ocr: List<ModelAsset> = listOf(
         note = "Official Google conversion (litert-community, min runtime 0.19.0). " +
                "Runs on CPU: ~10-60 s per page, peak RAM ~3-4 GB — the server " +
                "refuses OCR with an honest 503 when memory is short.",
+    ),
+    ModelAsset(
+        id = "paddleocr-v4", kind = "ocr", engine = "onnxruntime",
+        label = "PaddleOCR v4 — 12 MB, fast text detection+recognition",
+        files = listOf(
+            ModelFile("paddleocr_det.onnx",
+                "https://huggingface.co/PaddlePaddle/PaddleOCR/resolve/main/det/det.onnx", 5),
+            ModelFile("paddleocr_rec.onnx",
+                "https://huggingface.co/PaddlePaddle/PaddleOCR/resolve/main/rec/rec.onnx", 7),
+        ),
+        note = "PaddleOCR v4: fast text detection + recognition. ~12 MB total.",
     ),
 )
 
