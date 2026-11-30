@@ -88,8 +88,37 @@ def has_nvidia_vfx_sdk() -> bool:
     return False
 
 
+def _find_ffmpeg_nvvfx() -> Optional[str]:
+    """Find the ffmpeg-nvvfx binary if installed."""
+    for name in ["ffmpeg-nvvfx", "ffmpeg-nvvfx.exe"]:
+        p = shutil.which(name)
+        if p:
+            return p
+    # Check common install locations
+    for path in [
+        r"C:\ffmpeg-nvvfx\ffmpeg.exe",
+        r"C:\ffmpeg-nvvfx\ffmpeg-nvvfx.exe",
+        os.path.join(os.environ.get("PROGRAMFILES", ""), "ffmpeg-nvvfx", "ffmpeg.exe"),
+    ]:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
 def has_ffmpeg_filter(filter_name: str, ffmpeg_path: str = "ffmpeg") -> bool:
     """Check if a specific filter is available in the installed FFmpeg."""
+    # For nvvfx, also check ffmpeg-nvvfx binary
+    if filter_name == "nvvfx":
+        nvvfx_bin = _find_ffmpeg_nvvfx()
+        if nvvfx_bin:
+            try:
+                r = subprocess.run(
+                    [nvvfx_bin, "-filters"],
+                    capture_output=True, text=True, timeout=10)
+                if filter_name in r.stdout:
+                    return True
+            except (FileNotFoundError, subprocess.TimeoutExpired):
+                pass
     try:
         r = subprocess.run(
             [ffmpeg_path, "-filters"],
@@ -164,15 +193,22 @@ def get_best_upscaler(ffmpeg_path: str = "ffmpeg") -> str:
     """Return the best available upscaler name for this system.
 
     Priority: vendor-specific AI upscalers > Real-ESRGAN > bicubic
+
+    Only returns a vendor upscaler if the required FFmpeg filter is actually
+    available in the installed FFmpeg binary.
     """
     avail = detect_available_upscalers(ffmpeg_path)
     vendor = avail["vendor"]
 
     if vendor == "nvidia" and avail["nvidia_vsr"]:
-        return "nvidia_rtx_vsr"
-    if vendor == "amd" and avail["amd_fsr"]:
+        # Check if nvvfx filter is available in FFmpeg
+        if has_ffmpeg_filter("nvvfx", ffmpeg_path):
+            return "nvidia_rtx_vsr"
+
+    if vendor == "amd" and avail["amd_fsr"] and avail["ffmpeg_sr_amf"]:
         return "amd_fsr"
-    if vendor == "intel" and avail["intel_ai_sr"]:
+
+    if vendor == "intel" and avail["intel_ai_sr"] and avail["ffmpeg_vpp_qsv_ai_sr"]:
         return "intel_ai_sr"
 
     # Fallback to Real-ESRGAN (cross-platform)
@@ -202,9 +238,10 @@ def build_upscale_ffmpeg_cmd(
 
     if upscaler == "nvidia_rtx_vsr":
         # Requires ffmpeg-nvvfx fork
+        nvvfx_bin = _find_ffmpeg_nvvfx() or ffmpeg_path
         quality = "ultra"
         return [
-            ffmpeg_path, "-y", "-v", "error",
+            nvvfx_bin, "-y", "-v", "error",
             "-hwaccel", "d3d11va", "-hwaccel_output_format", "d3d11",
             "-i", input_path,
             "-vf", f"nvvfx=mode=superres:quality={quality}:scale={scale}",
