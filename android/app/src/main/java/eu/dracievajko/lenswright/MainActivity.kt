@@ -842,6 +842,28 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun pollPcInstallProgress(modelId: String) {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            var done = false
+            while (!done) {
+                kotlinx.coroutines.delay(2000)
+                try {
+                    val progress = PcModelClient.progress(modelId)
+                    val json = org.json.JSONObject(progress)
+                    val state = json.optString("state", "idle")
+                    val pct = json.optInt("percent", 0)
+                    pcModelsStatus.text = "$modelId: $state $pct%"
+                    if (state == "done" || state == "error" || state == "cancelled") {
+                        done = true
+                        refreshPcModels()
+                    }
+                } catch (e: Exception) {
+                    done = true
+                }
+            }
+        }
+    }
+
     private fun refreshPcModels() {
         val host = AppConfig.remoteHost.trim()
         if (host.isBlank()) {
@@ -858,8 +880,15 @@ class MainActivity : AppCompatActivity() {
                 pcModelsStatus.text = "${models.size} models on PC"
                 for (m in models) {
                     val row = LinearLayout(this@MainActivity).apply {
-                        orientation = LinearLayout.HORIZONTAL
+                        orientation = LinearLayout.VERTICAL
                         setPadding(0, 8, 0, 8)
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                    }
+                    val topRow = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -883,7 +912,11 @@ class MainActivity : AppCompatActivity() {
                             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
                                 try {
                                     if (m.installed) PcModelClient.uninstall(m.id)
-                                    else PcModelClient.install(m.id)
+                                    else {
+                                        PcModelClient.install(m.id)
+                                        // Poll progress
+                                        pollPcInstallProgress(m.id)
+                                    }
                                     refreshPcModels()
                                 } catch (e: Exception) {
                                     pcModelsStatus.text = "Error: ${e.message}"
@@ -891,8 +924,32 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     }
-                    row.addView(label)
-                    row.addView(btn)
+                    topRow.addView(label)
+                    topRow.addView(btn)
+                    row.addView(topRow)
+
+                    // Progress bar (shown for downloading models)
+                    if (m.installState == "downloading" || m.installState == "preparing") {
+                        val progress = android.widget.ProgressBar(this@MainActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                            isIndeterminate = false
+                            max = 100
+                            progress = m.installProgress
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            ).apply { topMargin = 4 }
+                        }
+                        row.addView(progress)
+                        val progressText = TextView(this@MainActivity).apply {
+                            text = "${m.installProgress}%  ${m.installState}"
+                            textSize = 10f
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            )
+                        }
+                        row.addView(progressText)
+                    }
                     pcModelsContainer.addView(row)
                 }
             } catch (e: Exception) {
