@@ -100,6 +100,49 @@ object PcModelClient {
         resp.bodyAsText()
     }
 
+    /** Search HuggingFace for models. */
+    suspend fun searchHf(query: String, limit: Int = 20, task: String = ""): String = withContext(Dispatchers.IO) {
+        val url = "${baseUrl()}/v1/models/find?q=${java.net.URLEncoder.encode(query, "UTF-8")}&limit=$limit&task=$task"
+        client.get(url).bodyAsText()
+    }
+
+    /** Add a model from URL on PC. */
+    suspend fun addModelUrl(url: String, name: String = "", kind: String = "custom"): String = withContext(Dispatchers.IO) {
+        val resp = client.post("${baseUrl()}/v1/models/add") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"url":"$url","name":"$name","kind":"$kind"}""")
+        }
+        resp.bodyAsText()
+    }
+
+    /** Add a model from HuggingFace repo on PC. */
+    suspend fun addModelRepo(repoId: String, name: String = ""): String = withContext(Dispatchers.IO) {
+        val resp = client.post("${baseUrl()}/v1/models/add") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"repo_id":"$repoId","name":"$name"}""")
+        }
+        resp.bodyAsText()
+    }
+
+    /** List custom models on PC. */
+    suspend fun customModels(): String = withContext(Dispatchers.IO) {
+        client.get("${baseUrl()}/v1/models/custom").bodyAsText()
+    }
+
+    /** Delete a custom model on PC. */
+    suspend fun deleteCustom(name: String): String = withContext(Dispatchers.IO) {
+        val resp = client.post("${baseUrl()}/v1/models/delete") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"$name"}""")
+        }
+        resp.bodyAsText()
+    }
+
+    /** Get add status for a model on PC. */
+    suspend fun addStatus(name: String): String = withContext(Dispatchers.IO) {
+        client.get("${baseUrl()}/v1/models/add/status/$name").bodyAsText()
+    }
+
     /** Get install progress for a model on PC. */
     suspend fun progress(modelId: String): String = withContext(Dispatchers.IO) {
         val url = "${baseUrl()}/v1/models/progress/$modelId"
