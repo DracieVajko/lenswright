@@ -8,6 +8,9 @@
     <string name="tab_caption">Caption</string>
     <string name="tab_inpaint">Edit</string>
     <string name="tab_tools">Tools</string>
+    <string name="tab_outputs">Outputs</string>
+    <string name="tab_models">Models</string>
+    <string name="tab_settings">Settings</string>
     <string name="title_generate">Generate image</string>
     <string name="title_transcribe">Transcribe audio</string>
     <string name="title_upscale">Upscale image</string>
@@ -16,19 +19,19 @@
     <string name="title_tools">Tools</string>
     <string name="btn_generate">Generate</string>
     <string name="btn_transcribe">Transcribe</string>
-    <string name="btn_upscale">Upscale 2x</string>
+    <string name="btn_upscale">Upscale</string>
     <string name="btn_colorize">Colorize (DeOldify)</string>
     <string name="btn_caption">Caption</string>
     <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
-    <string name="btn_inpaint">Run inpaint</string>
+    <string name="btn_inpaint">Inpaint masked area</string>
     <string name="btn_save_image">Save image</string>
     <string name="btn_save_transcript">Save transcript</string>
     <string name="btn_open_audio">Open audio file</string>
     <string name="btn_open_image">Open image file</string>
     <string name="btn_open_mask">Open mask file (white = repaint)</string>
     <string name="btn_add_model">+ Add model by URL</string>
-    <string name="btn_start">START</string>
-    <string name="btn_stop">STOP</string>
+    <string name="btn_start">Start</string>
+    <string name="btn_stop">Stop</string>
     <string name="server_stopped">Server stopped</string>
     <string name="server_running">Server running</string>
     <string name="server_starting">Server starting…</string>

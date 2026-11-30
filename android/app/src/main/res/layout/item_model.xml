@@ -59,7 +59,7 @@
         android:layout_marginTop="6dp"
         android:max="100"
         android:progress="0"
-        android:progressTint="#2F81F7"
+        android:progressTint="@color/lenswright_accent"
         android:visibility="gone" />
 
 </LinearLayout>
