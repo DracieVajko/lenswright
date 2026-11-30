@@ -1,5 +1,7 @@
 package eu.dracievajko.lenswright
 
+import kotlinx.coroutines.*
+
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -129,13 +131,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var screenTranscribe: View
     private lateinit var screenUpscale: View
     private lateinit var screenCaption: View
-
+    private lateinit var screenOutputs: View
+    private lateinit var screenModels: View
+    private lateinit var screenSettings: View
 
     private lateinit var spinnerTheme: android.widget.Spinner
     private lateinit var spinnerLanguage: android.widget.Spinner
     private lateinit var spinnerAcceleration: android.widget.Spinner
     private lateinit var spinnerConnectionMode: android.widget.Spinner
     private lateinit var editRemoteHost: EditText
+    private lateinit var cardPcModels: com.google.android.material.card.MaterialCardView
+    private lateinit var pcModelsStatus: TextView
+    private lateinit var pcModelsContainer: LinearLayout
+    private lateinit var btnRefreshPcModels: com.google.android.material.button.MaterialButton
     private lateinit var btnLlmSettings: android.widget.Button
     private lateinit var textRemoteStatus: TextView
     private var settingsReady = false
@@ -193,6 +201,41 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun moveViewTo(viewId: Int, hostId: Int) {
+        val v = findViewById<View>(viewId)
+        val host = findViewById<android.view.ViewGroup>(hostId)
+        (v.parent as? android.view.ViewGroup)?.removeView(v)
+        host.addView(v)
+    }
+
+    private fun relocateOverviewCards() {
+        moveViewTo(R.id.cardModels, R.id.modelsHost)
+        moveViewTo(R.id.cardSettings, R.id.settingsHost)
+        moveViewTo(R.id.cardActivity, R.id.activityHost)
+        moveViewTo(R.id.btnOutputs, R.id.outputsHost)
+    }
+
+    private fun refreshOutputsNative() {
+        Thread {
+            val json = httpGet("http://127.0.0.1:8101/v1/outputs?limit=200")
+            val text = if (json.isNullOrBlank()) {
+                "Server unreachable — outputs are unavailable while the phone server is stopped."
+            } else try {
+                val j = org.json.JSONObject(json)
+                val files = j.optJSONArray("files")
+                val n = files?.length() ?: 0
+                val shown = (0 until minOf(n, 12)).map { i ->
+                    val f = files!!.getJSONObject(i)
+                    "• " + f.optString("name") + "  (" + fmtBytes(f.optLong("size")) + ")"
+                }
+                "Count: $n\n" + shown.joinToString("\n") + if (n > 12) "\n… and ${n - 12} more" else ""
+            } catch (e: Exception) {
+                "Could not read outputs: ${e.message}"
+            }
+            runOnUiThread { findViewById<TextView>(R.id.outputsListNative).text = text }
+        }.start()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -214,6 +257,10 @@ class MainActivity : AppCompatActivity() {
         spinnerAcceleration = findViewById(R.id.spinnerAcceleration)
         spinnerConnectionMode = findViewById(R.id.spinnerConnectionMode)
         editRemoteHost = findViewById(R.id.editRemoteHost)
+        cardPcModels = findViewById(R.id.cardPcModels)
+        pcModelsStatus = findViewById(R.id.pcModelsStatus)
+        pcModelsContainer = findViewById(R.id.pcModelsContainer)
+        btnRefreshPcModels = findViewById(R.id.btnRefreshPcModels)
         btnLlmSettings = findViewById(R.id.btnLlmSettings)
         textRemoteStatus = findViewById(R.id.textRemoteStatus)
 
@@ -268,6 +315,9 @@ class MainActivity : AppCompatActivity() {
         screenTranscribe = findViewById(R.id.screenTranscribe)
         screenUpscale = findViewById(R.id.screenUpscale)
         screenCaption = findViewById(R.id.screenCaption)
+        screenOutputs = findViewById(R.id.screenOutputs)
+        screenModels = findViewById(R.id.screenModels)
+        screenSettings = findViewById(R.id.screenSettings)
         screenTools = findViewById(R.id.screenTools)
         screenInpaint = findViewById(R.id.screenInpaint)
         btnPickInpaint = findViewById(R.id.btnPickInpaint)
@@ -295,6 +345,9 @@ class MainActivity : AppCompatActivity() {
         btnClearLog = findViewById(R.id.btnClearLog)
         btnCleanup = findViewById(R.id.btnCleanup)
 
+        relocateOverviewCards()
+        refreshOutputsNative()
+        findViewById<View>(R.id.btnRefreshOutputs).setOnClickListener { refreshOutputsNative() }
         btnToggle.setOnClickListener { toggleServer() }
         btnAddModel.setOnClickListener { showAddModelDialog() }
         btnClearLog.setOnClickListener { logLines.clear(); renderLog() }
@@ -352,10 +405,12 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.tab_server), getString(R.string.tab_generate),
             getString(R.string.tab_transcribe), getString(R.string.tab_upscale),
             getString(R.string.tab_caption), getString(R.string.tab_inpaint),
-            getString(R.string.tab_tools))
+            getString(R.string.tab_tools), getString(R.string.tab_outputs),
+            getString(R.string.tab_models), getString(R.string.tab_settings))
         screenList = listOf(
             screenServer, screenGenerate, screenTranscribe,
             screenUpscale, screenCaption, screenInpaint, screenTools,
+            screenOutputs, screenModels, screenSettings,
         )
         val tabWidth = (96 * resources.displayMetrics.density).toInt()
         for ((index, label) in tabLabels.withIndex()) {
@@ -787,6 +842,65 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun refreshPcModels() {
+        val host = AppConfig.remoteHost.trim()
+        if (host.isBlank()) {
+            pcModelsStatus.text = "No PC URL set. Configure in Settings."
+            cardPcModels.visibility = View.GONE
+            return
+        }
+        cardPcModels.visibility = View.VISIBLE
+        pcModelsStatus.text = "Loading PC models..."
+        pcModelsContainer.removeAllViews()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            try {
+                val models = PcModelClient.listModels()
+                pcModelsStatus.text = "${models.size} models on PC"
+                for (m in models) {
+                    val row = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        setPadding(0, 8, 0, 8)
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                    }
+                    val label = TextView(this@MainActivity).apply {
+                        text = "${m.label}  ${if (m.installed) "[installed]" else "[not installed]"}"
+                        textSize = 13f
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                    val btn = com.google.android.material.button.MaterialButton(this@MainActivity).apply {
+                        text = if (m.installed) "Uninstall" else "Install"
+                        textSize = 11f
+                        isAllCaps = false
+                        setPadding(12, 4, 12, 4)
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        setOnClickListener {
+                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                                try {
+                                    if (m.installed) PcModelClient.uninstall(m.id)
+                                    else PcModelClient.install(m.id)
+                                    refreshPcModels()
+                                } catch (e: Exception) {
+                                    pcModelsStatus.text = "Error: ${e.message}"
+                                }
+                            }
+                        }
+                    }
+                    row.addView(label)
+                    row.addView(btn)
+                    pcModelsContainer.addView(row)
+                }
+            } catch (e: Exception) {
+                pcModelsStatus.text = "Failed to load PC models: ${e.message}"
+            }
+        }
+    }
+
     private fun updateRemoteStatusText() {
         val host = AppConfig.remoteHost.trim()
         val mode = AppConfig.connectionMode
@@ -948,8 +1062,8 @@ class MainActivity : AppCompatActivity() {
                 progress.progress = p!!.percent
                 action.text = "Stop ${p.percent}%"
                 action.isEnabled = true
-                action.setBackgroundColor(0xFFDA3633.toInt())
-                action.setTextColor(0xFFE8EAF0.toInt())
+                action.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_red))
+                action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
                 action.setOnClickListener {
                     downloader.cancel(asset.id)
                     log("cancelled ${asset.id}")
@@ -962,8 +1076,8 @@ class MainActivity : AppCompatActivity() {
                 val mb = downloader.installedSizeMb(asset.id)
                 action.text = "Uninstall"
                 action.isEnabled = true
-                action.setBackgroundColor(0xFFDA3633.toInt())
-                action.setTextColor(0xFFFFFFFF.toInt())
+                action.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_red))
+                action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
                 action.setOnClickListener { confirmUninstall(asset) }
                 progress.visibility = ProgressBar.GONE
                 meta.text = "${asset.sizeMb} MB · ${asset.engine} · installed ($mb MB)"
@@ -1232,6 +1346,7 @@ class MainActivity : AppCompatActivity() {
         spinnerConnectionMode.setSelection(connModes.indexOfFirst { it.first == savedMode }.coerceAtLeast(0))
         editRemoteHost.setText(savedHost)
         updateRemoteStatusText()
+        btnRefreshPcModels.setOnClickListener { refreshPcModels() }
 
         // ---------- LLM provider settings ----------
         AppConfig.llmProvider = prefs.getString("llm_provider", "gemma") ?: "gemma"
@@ -2123,8 +2238,12 @@ class MainActivity : AppCompatActivity() {
             4 -> "Caption images"
             5 -> "Edit and inpaint"
             6 -> "Tools"
+            7 -> "Generated files"
+            8 -> "Installed and available models"
+            9 -> "Server role and runtime"
             else -> ""
         }
+        if (safe == 7) refreshOutputsNative()
         for ((i, b) in tabButtons.withIndex()) {
             val selected = i == safe
             val bg = androidx.core.content.ContextCompat.getColor(

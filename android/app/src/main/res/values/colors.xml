@@ -14,4 +14,7 @@
     <color name="lenswright_chrome">#010120</color>
     <color name="lenswright_white">#FFFFFF</color>
     <color name="lenswright_accent_on">#FFFFFF</color>
+    <color name="lenswright_chip_bg">#1F6FEB33</color>
+    <color name="lenswright_chip_border">#1F6FEB66</color>
+    <color name="lenswright_dot_ok">#3FB950</color>
 </resources>
