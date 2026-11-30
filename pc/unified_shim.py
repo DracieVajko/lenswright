@@ -18,6 +18,9 @@ def run_shim(target: str):
             length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(length) if length else None
             headers = {"Content-Type": self.headers.get("Content-Type", "application/json")}
+            auth = self.headers.get("Authorization")
+            if auth:
+                headers["Authorization"] = auth
             url = base + self.path
             try:
                 req = urllib.request.Request(url, data=body, headers=headers,
