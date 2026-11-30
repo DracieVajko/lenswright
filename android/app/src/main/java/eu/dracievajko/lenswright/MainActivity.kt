@@ -1346,6 +1346,12 @@ class MainActivity : AppCompatActivity() {
         spinnerConnectionMode.setSelection(connModes.indexOfFirst { it.first == savedMode }.coerceAtLeast(0))
         editRemoteHost.setText(savedHost)
         updateRemoteStatusText()
+        if (AppConfig.remoteHost.trim().isNotBlank()) {
+            cardPcModels.visibility = View.VISIBLE
+            refreshPcModels()
+        } else {
+            cardPcModels.visibility = View.GONE
+        }
         btnRefreshPcModels.setOnClickListener { refreshPcModels() }
 
         // ---------- LLM provider settings ----------
