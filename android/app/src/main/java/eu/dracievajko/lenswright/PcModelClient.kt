@@ -143,6 +143,11 @@ object PcModelClient {
         client.get("${baseUrl()}/v1/models/add/status/$name").bodyAsText()
     }
 
+    /** Get available GPU vendor upscalers on PC. */
+    suspend fun upscaleVendors(): String = withContext(Dispatchers.IO) {
+        client.get("${baseUrl()}/v1/upscale/vendors").bodyAsText()
+    }
+
     /** Get install progress for a model on PC. */
     suspend fun progress(modelId: String): String = withContext(Dispatchers.IO) {
         val url = "${baseUrl()}/v1/models/progress/$modelId"

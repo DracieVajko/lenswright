@@ -274,6 +274,16 @@ async def video_upscale(
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
+@router.get("/v1/upscale/vendors")
+def upscale_vendors():
+    """Detect available GPU vendor upscalers (NVIDIA RTX VSR, AMD FSR, Intel AI SR)."""
+    try:
+        from unified.vendor_upscale import get_upscaler_info
+        return get_upscaler_info()
+    except Exception as e:
+        return {"error": str(e)[:200], "best": "realesrgan", "vendor": "unknown"}
+
+
 @router.post("/v1/images/colorize")
 def colorize(req: ColorizeRequest):
     rid = req.request_id or f"req-{uuid.uuid4().hex[:8]}"
