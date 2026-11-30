@@ -367,8 +367,60 @@ class ModelDownloader(private val ctx: Context) {
         val actual = sha256(target)
         if (!actual.equals(expected, ignoreCase = true)) {
             target.delete()
-            throw IOException("sha256 mismatch for ${file.path}")
+            throw IOException("sha256 mismatch for ${file.path}: expected $expected, got $actual")
         }
+    }
+
+    /**
+     * Compute SHA-256 of a file and store it in the manifest for future verification.
+     * Called after a successful download when no SHA-256 was provided in the catalog.
+     */
+    private fun computeAndStoreSha(file: ModelFile, target: File): String {
+        val actual = sha256(target)
+        Log.i(TAG, "computed sha256 for ${file.path}: $actual")
+        return actual
+    }
+
+    /**
+     * Verify a file against a stored SHA-256 from the manifest.
+     * Returns true if verified or no hash available, false if mismatch.
+     */
+    fun verifyStoredSha(assetId: String, relativePath: String): Boolean {
+        val man = manifest(assetId)
+        if (!man.exists()) return true
+        return try {
+            val json = JSONObject(man.readText())
+            val files = json.optJSONArray("files") ?: return true
+            for (i in 0 until files.length()) {
+                val o = files.getJSONObject(i)
+                if (o.optString("path") == relativePath) {
+                    val stored = o.optString("sha256", "")
+                    if (stored.isBlank()) return true
+                    val actual = sha256(File(modelDir(assetId), relativePath))
+                    if (!actual.equals(stored, ignoreCase = true)) {
+                        Log.w(TAG, "sha256 mismatch for $assetId/$relativePath: stored=$stored actual=$actual")
+                        return false
+                    }
+                    return true
+                }
+            }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "verifyStoredSha failed: ${e.message}")
+            true
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            var read: Int
+            while (input.read(buffer).also { read = it } != -1) {
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun writeManifest(asset: ModelAsset, dir: File) {
@@ -377,7 +429,15 @@ class ModelDownloader(private val ctx: Context) {
         // made isReady() false forever, so upscale answered 503 "not downloaded"
         // even though the download had finished.
         unzipArchives(dir)
-        val shaByName = asset.files.associate { it.path to it.sha256 }
+        val shaByName = asset.files.associate { f ->
+            val sha = if (f.sha256.isNotBlank() && !f.sha256.startsWith("TODO")) {
+                f.sha256
+            } else {
+                // Compute SHA-256 on first successful download
+                try { computeAndStoreSha(f, File(dir, f.path)) } catch (_: Exception) { "" }
+            }
+            f.path to sha
+        }
         val files = JSONArray()
         dir.walkTopDown()
             .filter { it.isFile && it.length() > 0 }
@@ -484,16 +544,6 @@ class ModelDownloader(private val ctx: Context) {
                 Log.w(TAG, "unzip failed for ${zipFile.name}: ${e.message}")
             }
         }
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(256 * 1024)
-            var read: Int
-            while (input.read(buffer).also { read = it } != -1) digest.update(buffer, 0, read)
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     companion object {
