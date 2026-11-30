@@ -159,6 +159,7 @@ async def video_upscale(
     file: UploadFile = File(default=None),
     scale: int = Form(default=2),
     model: str = Form(default="RealESRGAN_x4v3"),
+    method: str = Form(default="auto"),
     fps: float = Form(default=0.0),
     prompt: str = Form(default=""),
     strength: float = Form(default=0.33),
@@ -195,6 +196,40 @@ async def video_upscale(
     try:
         src = tmpdir / f"input{suffix}"
         src.write_bytes(raw)
+
+        # Try vendor-specific GPU upscaler first (NVIDIA RTX VSR, AMD FSR, Intel AI SR)
+        vendor_method = (method or "auto").strip().lower()
+        if vendor_method in ("auto", "vendor"):
+            try:
+                from unified.vendor_upscale import get_best_upscaler, build_upscale_ffmpeg_cmd
+                best = get_best_upscaler()
+                if best not in ("realesrgan", "bicubic"):
+                    logger.info("video %s: trying vendor upscaler %s (scale=%d)", rid, best, scale)
+                    cmd = build_upscale_ffmpeg_cmd(str(src), str(tmpdir / "out_vendor.mp4"), scale, best)
+                    if cmd is not None:
+                        vendor_out = tmpdir / "out_vendor.mp4"
+                        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+                        if proc.returncode == 0 and vendor_out.exists() and vendor_out.stat().st_size > 1000:
+                            meta = _store_output("video", ".mp4", vendor_out.read_bytes(), rid)
+                            logger.info("video %s: vendor upscale (%s) succeeded", rid, best)
+                            shutil.rmtree(tmpdir, ignore_errors=True)
+                            return {
+                                "request_id": rid,
+                                "frames": 0,
+                                "fps": 0.0,
+                                "scale": scale,
+                                "model": best,
+                                "engine": best,
+                                "elapsed": round(time.time() - t0, 1),
+                                "outputs": [meta] if meta else [],
+                                "url": meta.get("url", ""),
+                                "method": "vendor",
+                            }
+                        else:
+                            logger.warning("video %s: vendor upscale failed: %s", rid, (proc.stderr or "")[:200])
+            except Exception as e:
+                logger.warning("video %s: vendor upscale error: %s", rid, str(e)[:200])
+
         try:
             info = _probe_video(src)
         except Exception as e:
