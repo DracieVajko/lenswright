@@ -300,6 +300,7 @@ async def video_upscale(
             "elapsed": round(time.time() - t0, 1),
             "outputs": [meta] if meta else [],
             "url": meta.get("url", ""),
+            "method": "frame",
         }
     except Exception as e:
         logger.warning("video upscale failed: %s", str(e)[:200])
