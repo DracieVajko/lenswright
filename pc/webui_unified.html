@@ -504,10 +504,16 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <option value="extract-audio">Extract Audio</option>
 <option value="trim">Trim</option>
 <option value="compress">Compress</option>
+<option value="video-upscale">Video AI Upscale (GPU)</option>
 <option value="info">Media Info</option>
 </select></div>
 </div>
 <div id="toolPresetWrap" class="row" style="margin-top:8px"><div><label>Preset</label><select id="toolpreset"></select></div></div>
+<div id="toolUpscaleWrap" class="row" style="margin-top:8px;display:none">
+<div><label>Scale</label><select id="vupscale"><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></div>
+<div><label>Method</label><select id="vupmethod"><option value="auto">Auto (best available)</option><option value="vendor">Vendor GPU only</option><option value="realesrgan">Real-ESRGAN (frame-by-frame)</option></select></div>
+</div>
+<div id="vupVendorInfo" class="hint" style="margin-top:6px;display:none"></div>
 <div id="toolOpts"></div>
 <label>Custom flags (optional — overrides preset)</label>
 <textarea id="toolflags" rows="2" placeholder="-c:v libx264 -crf 23 -preset medium"></textarea>
@@ -963,6 +969,23 @@ async function refreshToolPresets(){
   let p;
   try { p = await loadFfPresets(); }
   catch(e){ log('presets error: '+e); if (wrap) wrap.style.display='none'; return; }
+  const vupWrap = document.getElementById('toolUpscaleWrap');
+  const vupInfo = document.getElementById('vupVendorInfo');
+  if (op === 'video-upscale') {
+    wrap.style.display = 'none';
+    if (vupWrap) vupWrap.style.display = 'flex';
+    if (vupInfo) {
+      vupInfo.style.display = 'block';
+      vupInfo.textContent = 'Detecting GPU upscalers...';
+      fetch('/v1/upscale/vendors').then(r=>r.json()).then(v=>{
+        const avail = Object.entries(v.available||{}).filter(([k,val])=>val).map(([k])=>k);
+        vupInfo.textContent = 'GPU: '+(v.vendor||'?')+' | Best: '+(v.best||'?')+' | Available: '+avail.join(', ');
+      }).catch(()=>{ vupInfo.textContent='GPU upscaler detection unavailable'; });
+    }
+    return;
+  }
+  if (vupWrap) vupWrap.style.display = 'none';
+  if (vupInfo) vupInfo.style.display = 'none';
   let map = null;
   if (op === 'convert-video' || op === 'compress') map = p.video;
   else if (op === 'convert-audio') map = p.audio;
@@ -1776,6 +1799,7 @@ async function runTool(){
   const f = document.getElementById('toolfile').files[0];
   if(!f){ alert('Pick a file'); return; }
   const op = document.getElementById('toolop').value;
+  if (op === 'video-upscale') { return runVideoUpscale(f, btn); }
   const fd = new FormData();
   fd.append('file', f);
   if(op==='convert-video' || op==='convert-audio' || op==='convert-image'){
@@ -1800,6 +1824,28 @@ async function runTool(){
     } else if(j.info){
       document.getElementById('toolout').textContent = JSON.stringify(j.info,null,2);
       log('info fetched in '+secs+'s');
+    }
+  } catch(e){ log('ERROR: '+e); } finally { btn.disabled=false; btn.textContent='Run'; refresh(); }
+}
+
+async function runVideoUpscale(f, btn){
+  const fd = new FormData();
+  fd.append('file', f);
+  fd.append('scale', document.getElementById('vupscale').value);
+  fd.append('method', document.getElementById('vupmethod').value);
+  btn.disabled = true; btn.textContent = 'Upscaling...';
+  const t0 = Date.now();
+  try {
+    const r = await fetch('/v1/videos/upscale',{method:'POST',body:fd});
+    const j = await r.json();
+    if(!r.ok){ log('ERROR '+r.status+': '+JSON.stringify(j).slice(0,500)); alert('Error '+r.status+': '+(j.error||j.detail||'')); return; }
+    const secs = ((Date.now()-t0)/1000).toFixed(1);
+    const url = j.url || (j.outputs && j.outputs[0] && j.outputs[0].url);
+    if(url){
+      const a = document.createElement('a');
+      a.href = url; a.download = ''; a.click();
+      log('video upscale done in '+secs+'s via '+(j.engine||j.method||'?')+' -> '+url);
+      document.getElementById('toolout').textContent = 'Upscaled: '+j.scale+'x via '+(j.engine||'?')+' in '+secs+'s\n'+(j.frames||0)+' frames';
     }
   } catch(e){ log('ERROR: '+e); } finally { btn.disabled=false; btn.textContent='Run'; refresh(); }
 }
