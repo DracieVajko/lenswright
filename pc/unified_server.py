@@ -62,6 +62,7 @@ API_TOKEN = os.environ.get("LENSWRIGHT_API_TOKEN", "").strip()
 
 HERE = Path(__file__).resolve().parent
 OUTPUT_DIR = HERE / "output"
+_task_scheduler = None
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 WHISPER_SERVICE_URL = os.getenv("UNIFIED_WHISPER_URL", "http://127.0.0.1:4444")
 _manager = ResidentModelGate()
@@ -185,9 +186,21 @@ async def lifespan(application):
             os.getenv("PORT", "8101"),
         )
     task = asyncio.create_task(_idle_unloader())
+    # Start the task scheduler for recurring automated workflows
+    try:
+        from unified.task_scheduler import TaskScheduler
+        _task_scheduler = TaskScheduler(output_dir=OUTPUT_DIR)
+        _task_scheduler.start()
+        logger.info("task scheduler started")
+    except Exception as e:
+        logger.warning(f"task scheduler failed to start: {e}")
     try:
         yield
     finally:
+        try:
+            _task_scheduler.stop()
+        except Exception:
+            pass
         task.cancel()
         try:
             await task

@@ -322,6 +322,64 @@ def upscale_vendors():
         return {"error": str(e)[:200], "best": "realesrgan", "vendor": "unknown"}
 
 
+@router.get("/v1/tasks")
+def list_tasks():
+    try:
+        from unified.task_scheduler import TaskScheduler
+        sched = TaskScheduler()
+        return {"tasks": sched.list_tasks()}
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)[:200]})
+
+
+@router.post("/v1/tasks")
+def create_task(req: dict):
+    try:
+        from unified.task_scheduler import TaskScheduler
+        sched = TaskScheduler()
+        return sched.add_task(req)
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)[:200]})
+
+
+@router.put("/v1/tasks/{task_id}")
+def update_task(task_id: str, req: dict):
+    try:
+        from unified.task_scheduler import TaskScheduler
+        sched = TaskScheduler()
+        result = sched.update_task(task_id, req)
+        if result is None:
+            return JSONResponse(status_code=404, content={"error": f"task not found: {task_id}"})
+        return result
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)[:200]})
+
+
+@router.delete("/v1/tasks/{task_id}")
+def delete_task(task_id: str):
+    try:
+        from unified.task_scheduler import TaskScheduler
+        sched = TaskScheduler()
+        if not sched.delete_task(task_id):
+            return JSONResponse(status_code=404, content={"error": f"task not found: {task_id}"})
+        return {"id": task_id, "removed": True}
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)[:200]})
+
+
+@router.post("/v1/tasks/{task_id}/run")
+def run_task(task_id: str):
+    try:
+        from unified.task_scheduler import TaskScheduler
+        sched = TaskScheduler()
+        result = sched.run_now(task_id)
+        if result is None:
+            return JSONResponse(status_code=404, content={"error": f"task not found: {task_id}"})
+        return result
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)[:200]})
+
+
 @router.post("/v1/images/colorize")
 def colorize(req: ColorizeRequest):
     rid = req.request_id or f"req-{uuid.uuid4().hex[:8]}"
