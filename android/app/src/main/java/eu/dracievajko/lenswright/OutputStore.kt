@@ -52,6 +52,7 @@ object OutputStore {
         target.writeBytes(data)
         // Auto-publish to the public Download/Lenswright folder so the user can
         // open the result from any file manager without a separate "Save".
+        var savedToDownloads = false
         try {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, target.name)
@@ -64,6 +65,7 @@ object OutputStore {
                 ctx.contentResolver.openOutputStream(uri)?.use { out ->
                     target.inputStream().use { it.copyTo(out) }
                 }
+                savedToDownloads = true
             }
         } catch (e: Exception) {
             Log.w(TAG, "auto-save to Downloads failed for ${target.name}: ${e.message}")
@@ -74,6 +76,7 @@ object OutputStore {
             "size" to data.size,
             "path" to "$safeKind/${target.name}",
             "url" to "/v1/outputs/$safeKind/${target.name}",
+            "saved_to_downloads" to savedToDownloads,
         )
     }
 
