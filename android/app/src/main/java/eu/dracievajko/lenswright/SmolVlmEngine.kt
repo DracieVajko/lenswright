@@ -99,7 +99,7 @@ object SmolVlmEngine {
      * @param maxTokens Maximum tokens to generate.
      * @return Caption text, or null on error (check lastError).
      */
-    fun caption(image: Bitmap, prompt: String?, maxTokens: Int): String? {
+    fun caption(image: Bitmap, prompt: String, maxTokens: Int): String? {
         if (!nativeAvailable) {
             lastError = "libsmolvlm_jni.so is not bundled in this build (llama.cpp mtmd)"
             return null
