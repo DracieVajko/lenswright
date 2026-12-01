@@ -734,8 +734,8 @@ def _try_real_generation(model_id, prompt, size, quality, negative_prompt="", gu
         try:
             w, h = size.lower().split("x")
             pixels = int(w) * int(h)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"release failed: {e}")
         ds.ensure_model_loaded(model_id, pixels)
         out = ds._generate_locked(req)
         imgs = out.get("data", [])
@@ -1277,8 +1277,8 @@ def _warm_payload(model_id: str) -> dict:
             from unified.ocr_engine import ocr_ready
             if not ocr_ready(model_id):
                 entry["state"] = "unloaded"
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"release failed: {e}")
     return entry
 
 
