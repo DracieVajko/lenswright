@@ -144,6 +144,9 @@ Java_eu_dracievajko_lenswright_WhisperLib_fullTranscribeSegments(
         return env->NewStringUTF("[error] null context or samples");
     }
     const jsize n = env->GetArrayLength(samples);
+    if (n <= 0) {
+        return env->NewStringUTF("");
+    }
     jfloat * data = env->GetFloatArrayElements(samples, nullptr);
     if (!data) {
         return env->NewStringUTF("[error] cannot pin samples");

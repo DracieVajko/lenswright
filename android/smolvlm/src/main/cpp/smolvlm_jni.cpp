@@ -246,7 +246,8 @@ Java_eu_dracievajko_lenswright_SmolVlmEngine_llamaGenerateCaption(
         if (llama_decode(h->ctx, batch) != 0) {
             llama_batch_free(batch);
             VLM_LOGE("generate: decode failed at token %d", i);
-            break;
+            llama_sampler_free(smpl);
+            return nullptr;
         }
         llama_batch_free(batch);
         ++n_past;
