@@ -297,6 +297,7 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <button id="tabOutputs" role="tab" aria-selected="false" onclick="showTab('outputs')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Outputs</button>
 <button id="tabModels" role="tab" aria-selected="false" onclick="showTab('models')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/></svg>Models</button>
 <button id="tabSettings" role="tab" aria-selected="false" onclick="showTab('settings')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.5A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.7a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.5A7 7 0 0 0 19 12Z"/></svg>Settings</button>
+<button id="tabTasks" role="tab" aria-selected="false" onclick="showTab('tasks')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Tasks</button>
 </div>
 <div class="sidebar-foot"><span class="eyebrow">10 tools · one local API</span><div class="engine-state" style="margin-top:var(--space-2)"><span class="dot" id="sidebar-dot"></span><span id="sidebar-status">Checking server…</span></div></div>
 </aside>
@@ -565,6 +566,26 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <div id="customList"></div>
 </div>
 
+<div id="formTasks" style="display:none">
+<label>Automated tasks — recurring workflows</label>
+<div id="tasksList" class="status-block" style="margin-top:var(--space-4)">Loading tasks...</div>
+<div class="row" style="margin-top:var(--space-4)">
+<div><button class="go" onclick="refreshTasks()">Refresh</button></div>
+<div><button class="go" onclick="showNewTaskForm()">+ New task</button></div>
+</div>
+<div id="newTaskForm" style="display:none;margin-top:var(--space-4)">
+<label>Task name</label><input type="text" id="taskName" placeholder="Daily transcription">
+<label>Folder to scan</label><input type="text" id="taskFolder" placeholder="C:/recordings">
+<label>Schedule</label><select id="taskSchedule"><option value="manual">Manual only</option><option value="interval">Every N minutes</option><option value="daily">Daily at time</option><option value="hourly">Hourly</option></select>
+<div id="taskScheduleOpts" style="margin-top:8px"></div>
+<label>Steps (comma-separated: check_folder,transcribe,llm_process,delete_source,save_output)</label><input type="text" id="taskSteps" value="check_folder,transcribe,delete_source,save_output">
+<label>Transcription model</label><select id="taskModel"><option value="turbo">turbo</option><option value="small">small</option><option value="medium">medium</option></select>
+<label>LLM provider (optional)</label><select id="taskLlm"><option value="none">none</option><option value="gemma">gemma</option><option value="pc">pc</option></select>
+<button class="go" onclick="createTask()" style="margin-top:8px">Create task</button>
+</div>
+<div id="taskResult" style="margin-top:var(--space-4)"></div>
+</div>
+
 <div id="formSettings" style="display:none">
 <label>Server</label>
 <div data-od-id="server-status" style="margin-bottom:var(--space-4)">
@@ -674,10 +695,88 @@ async function copyLog(){
   catch(e){ log('clipboard unavailable: '+e+' — select the console text and copy manually'); }
 }
 function clearLog(){ document.getElementById('log').textContent = LOG_EMPTY; }
+
+async function refreshTasks(){
+  try {
+    const r = await fetch('/v1/tasks');
+    const j = await r.json();
+    const el = document.getElementById('tasksList');
+    const tasks = j.tasks || [];
+    if (!tasks.length) { el.innerHTML = '<div class="empty">No tasks yet. Click + New task to create one.</div>'; return; }
+    el.innerHTML = tasks.map(t => {
+      const lastRun = t.last_run ? new Date(t.last_run*1000).toLocaleString() : 'never';
+      const result = t.last_result ? (t.last_result.ok ? 'OK' : 'FAILED') : '';
+      return '<div class="row-between" style="padding:8px 0;border-bottom:1px solid var(--border)">' +
+        '<div><b>'+t.name+'</b> <span class="hint">('+t.id+')</span><br><span class="hint">'+t.schedule.type+' | runs: '+t.run_count+' | last: '+lastRun+' '+result+'</span></div>' +
+        '<div style="display:flex;gap:4px">' +
+        '<button class="dl" onclick="runTask(\''+t.id+'\')">Run now</button>' +
+        '<button class="dl" onclick="toggleTask(\''+t.id+'\','+!t.enabled+')">'+(t.enabled?'Disable':'Enable')+'</button>' +
+        '<button class="dl" onclick="deleteTask(\''+t.id+'\')" style="color:var(--danger)">Delete</button>' +
+        '</div></div>';
+    }).join('');
+  } catch(e){ log('ERROR: '+e); }
+}
+
+function showNewTaskForm(){
+  const el = document.getElementById('newTaskForm');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+async function createTask(){
+  const name = document.getElementById('taskName').value.trim();
+  const folder = document.getElementById('taskFolder').value.trim();
+  const schedType = document.getElementById('taskSchedule').value;
+  const stepsStr = document.getElementById('taskSteps').value.trim();
+  const model = document.getElementById('taskModel').value;
+  const llm = document.getElementById('taskLlm').value;
+  const steps = stepsStr.split(',').map(s => s.trim()).filter(Boolean).map(s => {
+    if (s === 'check_folder') return {type:'check_folder', folder: folder};
+    if (s === 'transcribe') return {type:'transcribe', model: model};
+    if (s === 'llm_process') return {type:'llm_process', prompt: 'Clean up this transcript.', provider: llm};
+    if (s === 'delete_source') return {type:'delete_source'};
+    if (s === 'save_output') return {type:'save_output', folder: 'output/text'};
+    return {type: s};
+  });
+  const schedule = {type: schedType};
+  if (schedType === 'interval') schedule.minutes = 60;
+  if (schedType === 'daily') { schedule.hour = 2; schedule.minute = 0; }
+  if (schedType === 'hourly') schedule.minute = 0;
+  try {
+    const r = await fetch('/v1/tasks', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name, schedule, steps, enabled: true})});
+    const j = await r.json();
+    if (r.ok) { log('Task created: '+j.id); refreshTasks(); document.getElementById('newTaskForm').style.display='none'; }
+    else log('ERROR: '+JSON.stringify(j));
+  } catch(e){ log('ERROR: '+e); }
+}
+
+async function runTask(id){
+  try {
+    const r = await fetch('/v1/tasks/'+id+'/run', {method:'POST'});
+    const j = await r.json();
+    document.getElementById('taskResult').textContent = JSON.stringify(j, null, 2);
+    log('Task '+id+' ran: '+(j.ok?'OK':'FAILED'));
+    refreshTasks();
+  } catch(e){ log('ERROR: '+e); }
+}
+
+async function toggleTask(id, enabled){
+  try {
+    await fetch('/v1/tasks/'+id, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({enabled: enabled})});
+    refreshTasks();
+  } catch(e){ log('ERROR: '+e); }
+}
+
+async function deleteTask(id){
+  if (!confirm('Delete task '+id+'?')) return;
+  try {
+    await fetch('/v1/tasks/'+id, {method:'DELETE'});
+    refreshTasks();
+  } catch(e){ log('ERROR: '+e); }
+}
 async function cancelModel(id){ try { await fetch('/v1/models/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}); log('stop requested: '+id); setTimeout(loadCatalog, 800); } catch(e){ log('cancel error: '+e); } }
 function saveTranscript(){ const t=document.getElementById('txtout').textContent||''; const blob=new Blob([t],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='transcript_'+Date.now()+'.txt'; a.click(); }
 const TABS = ['overview','txt','img','up','tr','cap','tools','outputs','models','settings'];
-function showTab(t){ if(t==='models'){ loadCatalog(); loadCustom(); } if(t==='settings') loadSettings(); if(t==='tools') refreshToolPresets(); if(t==='outputs') loadOutputs(); if(t==='batch') loadBatch();
+function showTab(t){ if(t==='tasks') refreshTasks(); if(t==='models'){ loadCatalog(); loadCustom(); } if(t==='settings') loadSettings(); if(t==='tools') refreshToolPresets(); if(t==='outputs') loadOutputs(); if(t==='batch') loadBatch();
   // The image model selector only applies to the image tabs; showing it on
   // Transcribe/Upscale/Caption made those tabs look like they used image models.
   const imw = document.getElementById('imagemodelwrap');
