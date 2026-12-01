@@ -26,6 +26,9 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_eu_dracievajko_lenswright_RealEsrganNcnnEngine_ncnnLoadNet(
         JNIEnv* env, jobject /*thiz*/, jstring param_path, jstring bin_path,
         jboolean use_vulkan) {
+    if (param_path == nullptr || bin_path == nullptr) {
+        return 0;
+    }
     const char* param = env->GetStringUTFChars(param_path, nullptr);
     const char* bin = env->GetStringUTFChars(bin_path, nullptr);
     if (param == nullptr || bin == nullptr) {
