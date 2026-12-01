@@ -158,7 +158,6 @@ implementation("io.ktor:ktor-server-websockets:$ktor")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
 
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     // SmolVLM native runtime (llama.cpp + libmtmd) in its own CMake project
