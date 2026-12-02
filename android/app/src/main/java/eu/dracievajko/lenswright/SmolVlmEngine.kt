@@ -100,6 +100,7 @@ object SmolVlmEngine {
      * @return Caption text, or null on error (check lastError).
      */
     fun caption(image: Bitmap, prompt: String, maxTokens: Int): String? {
+        lastError = ""
         if (!nativeAvailable) {
             lastError = "libsmolvlm_jni.so is not bundled in this build (llama.cpp mtmd)"
             return null
@@ -108,14 +109,18 @@ object SmolVlmEngine {
             lastError = "engine not ready"
             return null
         }
-        val p = prompt?.ifEmpty { null } ?: "Describe the image in detail."
+        val p = prompt.ifEmpty { "Describe the image in detail." }
         val tokens = maxTokens.coerceIn(16, 512)
         // Resize image if needed (llama.cpp mtmd handles preprocessing)
         val resized = if (image.width > MAX_SIDE || image.height > MAX_SIDE) {
             Bitmap.createScaledBitmap(image, MAX_SIDE, MAX_SIDE, true)
         } else image
         return try {
-            llamaGenerateCaption(ctxPtr, resized, p, tokens)
+            val result = llamaGenerateCaption(ctxPtr, resized, p, tokens)
+            if (result == null) {
+                lastError = "native caption generation returned no text"
+            }
+            result
         } catch (e: Throwable) {
             // UnsatisfiedLinkError is an Error, not an Exception: catching
             // Throwable keeps the request alive and reports a real reason.

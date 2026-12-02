@@ -25,6 +25,10 @@ import java.io.ByteArrayOutputStream
  * Used when AppConfig.connectionMode is "remote" or "auto" (fallback).
  */
 object RemoteProxy {
+    enum class ForwardStatus { NOT_CONFIGURED, FORWARDED, FAILED }
+
+    data class ForwardOutcome(val status: ForwardStatus, val error: String? = null)
+
     private const val TAG = "RemoteProxy"
     private val client = HttpClient(OkHttp) {
         engine {
@@ -60,12 +64,15 @@ object RemoteProxy {
         return buffer.toByteArray()
     }
 
-    /** Forward a request to the remote PC server. Returns true if forwarded. */
-    suspend fun forward(call: ApplicationCall): Boolean {
+    /** Forward a request to the remote PC server. */
+    suspend fun forward(call: ApplicationCall): ForwardOutcome {
         val host = AppConfig.remoteHost.trim().trimEnd('/')
-        if (host.isBlank()) return false
+        if (host.isBlank()) return ForwardOutcome(ForwardStatus.NOT_CONFIGURED)
         if (!host.startsWith("http://") && !host.startsWith("https://")) {
-            return false
+            return ForwardOutcome(
+                ForwardStatus.FAILED,
+                "remote host must start with http:// or https://",
+            )
         }
         val url = host + call.request.uri
         return try {
@@ -99,10 +106,13 @@ object RemoteProxy {
             call.respondBytes(respBytes, contentType = contentType?.let {
                 ContentType.parse(it)
             }, status = resp.status)
-            true
+            ForwardOutcome(ForwardStatus.FORWARDED)
         } catch (e: Exception) {
             Log.w(TAG, "forward failed: ${e.message}", e)
-            false
+            ForwardOutcome(
+                ForwardStatus.FAILED,
+                e.message ?: e.javaClass.simpleName,
+            )
         }
     }
 }

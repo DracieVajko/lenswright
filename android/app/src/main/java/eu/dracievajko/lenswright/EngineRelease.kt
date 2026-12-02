@@ -13,23 +13,35 @@ package eu.dracievajko.lenswright
  */
 object EngineRelease {
 
-    /** Release every loaded engine. Used by watchdog/idle unload and settings reset. */
-    fun releaseAll() {
-        LcmOnnxEngine.release()
+    fun releaseLcm() = LcmOnnxEngine.release()
+
+    fun releaseUpscalers() {
         RealEsrganNcnnEngine.release()
         RealEsrganOnnxEngine.release()
-        SmolVlmEngine.release()
-        WhisperLib.release()
-        ColorizeEngine.release()
+    }
+
+    fun releaseWhisper() = WhisperLib.release()
+
+    fun releaseVlm() = SmolVlmEngine.release()
+
+    fun releaseColorize() = ColorizeEngine.release()
+
+    /** Release every loaded engine. Used by watchdog/idle unload and settings reset. */
+    fun releaseAll() {
+        releaseLcm()
+        releaseUpscalers()
+        releaseVlm()
+        releaseWhisper()
+        releaseColorize()
     }
 
     /** Release engines for a specific kind, keeping others loaded. */
     fun releaseForKind(kind: String) {
         when (kind) {
-            "image" -> { LcmOnnxEngine.release(); RealEsrganNcnnEngine.release(); RealEsrganOnnxEngine.release() }
-            "audio" -> WhisperLib.release()
-            "vlm" -> { SmolVlmEngine.release() }
-            "colorize" -> ColorizeEngine.release()
+            "image" -> { releaseLcm(); releaseUpscalers() }
+            "audio" -> releaseWhisper()
+            "vlm" -> releaseVlm()
+            "colorize" -> releaseColorize()
             else -> { /* no-op */ }
         }
     }

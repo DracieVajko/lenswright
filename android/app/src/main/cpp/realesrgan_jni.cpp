@@ -47,15 +47,19 @@ Java_eu_dracievajko_lenswright_RealEsrganNcnnEngine_ncnnLoadNet(
     }
     const int rc_param = net->load_param(param);
     const int rc_model = net->load_model(bin);
-    env->ReleaseStringUTFChars(param_path, param);
-    env->ReleaseStringUTFChars(bin_path, bin);
     if (rc_param != 0 || rc_model != 0) {
+        // Log before releasing the JNI UTF pointers; they are invalid after
+        // ReleaseStringUTFChars and must never be read again.
         __android_log_print(ANDROID_LOG_ERROR, "realesrgan_jni",
                             "ncnnLoadNet failed: rc_param=%d rc_model=%d param=%s bin=%s",
                             rc_param, rc_model, param, bin);
+        env->ReleaseStringUTFChars(param_path, param);
+        env->ReleaseStringUTFChars(bin_path, bin);
         delete net;
         return 0;
     }
+    env->ReleaseStringUTFChars(param_path, param);
+    env->ReleaseStringUTFChars(bin_path, bin);
     return reinterpret_cast<jlong>(net);
 }
 

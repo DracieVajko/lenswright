@@ -2,7 +2,8 @@
 
 Local inference server on the phone. Same contract as `docs/ODYSSEUS-CONTRACT.md`
 + `POST /v1/images/upscale` + `POST /v1/audio/*` (see `contract-compat.md`).
-Base: `http://<phone>:8101`, no authentication on the LAN.
+Base: `http://<phone>:8101`. The Android server has no token gate; keep it on a
+trusted LAN. The PC server supports optional `LENSWRIGHT_API_TOKEN` bearer auth.
 
 ## Research verdicts (binding, from the 2026-10-15 plan)
 
@@ -14,7 +15,7 @@ Base: `http://<phone>:8101`, no authentication on the LAN.
 | Audio model: **whisper small q5_1 minimum for SK** (whisper.cpp JNI, PIN in `ModelCatalog`) | tiny/base have unusable WER for Slovak; q5_0 for small does not exist |
 | ffmpeg-kit: **REMOVED** (ruling 2026-10-16) | Min artifacts pulled from Central (404), JitPack 401; decoding is handled by `AudioDecoder` (MediaCodec), zero license risk |
 | SD-Turbo: non-commercial license — NOT default | Only as an opt-in experiment |
-| SSD-1B / SDXL / PaliGemma-3B / SmolVLM / Moondream2: **PC-only / V2 at the earliest** | They do not fit into the ~3–4 GB mobile budget |
+| SSD-1B / SDXL / PaliGemma-3B / Moondream2: **PC-only / V2 at the earliest** | They do not fit into the ~3–4 GB mobile budget; SmolVLM2 is the Android caption/chat runtime |
 
 ## RAM budget (why single-resident even on mobile)
 
@@ -89,12 +90,14 @@ The app can optionally connect to a PC server for heavy features (FLUX
 restoration, large models) that don't fit on the phone. Configure in
 **Settings**:
 
-- **Connection mode**: Local (offline, default) / Remote (forward to PC) / Auto (try local, then PC)
+- **Connection mode**: Local (offline, default) / Remote (forward to PC) / Auto (forward to PC, fall back to local if unreachable)
 - **PC server URL**: e.g. `http://192.168.1.100:8101` or `http://100.x.y.z:8101` (Tailscale)
 
-In Remote mode, all requests are forwarded to the PC server. In Auto mode,
-the app tries local first and falls back to the PC on `503 will-not-load`.
-Offline mode (Local) works without any network connection.
+In Remote mode, all non-live requests are forwarded to the PC server; an
+unreachable PC returns 502 instead of silently running on the phone. In Auto
+mode the app forwards first and falls back to local only when the PC is
+unreachable. Local mode never leaves the phone. `/v1/live/*` and `/v1/realtime`
+always stay local.
 
 ## Ktor routes (full match with the server)
 
