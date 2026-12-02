@@ -42,6 +42,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from unified.engine import init_diffusion_engine, try_real_inpaint
 from unified import catalogue as catalogue_mod
+from unified.compatibility import evaluate as evaluate_compatibility
+from unified.device_profile import device_profile
 from unified.registry import build_registry
 from unified.resident_model import ModelLoadingError, ResidentModelGate
 from unified.runtime_registry import get_runtime_registry
@@ -854,6 +856,21 @@ def catalogue_model(model_id: str, platform: str = ""):
     return row
 
 
+@app.post("/v1/catalogue/models/{model_id}/compatibility")
+def catalogue_compatibility(model_id: str, platform: str = ""):
+    """Evaluate one catalogue record against the current host profile."""
+    selected = platform.strip().lower() or None
+    if selected and selected not in catalogue_mod.PLATFORMS:
+        return JSONResponse(status_code=400, content={
+            "error": f"unknown platform: {platform}"})
+    row = catalogue_mod.get_model(model_id, selected)
+    if row is None:
+        return JSONResponse(status_code=404, content={
+            "error": f"unknown catalogue model: {model_id}"})
+    profile = device_profile()
+    return evaluate_compatibility(row, profile, profile.get("runtimes"))
+
+
 @app.get("/v1/catalogue/categories")
 def catalogue_categories(platform: str = ""):
     selected = platform.strip().lower() or None
@@ -861,6 +878,12 @@ def catalogue_categories(platform: str = ""):
         return JSONResponse(status_code=400, content={
             "error": f"unknown platform: {platform}"})
     return {"categories": catalogue_mod.categories(selected)}
+
+
+@app.get("/v1/device/profile")
+def get_device_profile():
+    """Best-effort host profile; never loads a model or initializes an engine."""
+    return device_profile()
 
 
 @app.get("/v1/images/progress/{request_id}")

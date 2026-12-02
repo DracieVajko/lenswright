@@ -46,14 +46,14 @@ test or measured artifact exists.
 
 ### PC
 
-- [ ] OS/version and CPU architecture/instruction sets.
-- [ ] Total/available RAM.
-- [ ] Every GPU, dedicated VRAM and shared memory separately.
-- [ ] Driver/runtime versions where available.
-- [ ] CUDA, ROCm, Vulkan, Metal, OpenVINO, WinML, DirectML availability.
+- [x] OS/version and CPU architecture/instruction sets.
+- [x] Total/available RAM.
+- [x] Every GPU, dedicated VRAM and shared memory separately.
+- [x] Driver/runtime versions where available.
+- [x] CUDA, ROCm, Vulkan, Metal, OpenVINO, WinML, DirectML availability.
 - [ ] NPU availability where exposed.
-- [ ] Free storage.
-- [ ] Installed runtimes.
+- [x] Free storage.
+- [x] Installed runtimes.
 
 ### Android
 
@@ -84,14 +84,14 @@ test or measured artifact exists.
 
 ## Phase 4 — Compatibility engine
 
-- [ ] Evaluate model + variant + quantization + runtime + backend + device + config.
-- [ ] Format/backend/operator/disk/memory/thermal checks.
+- [x] Evaluate model + variant + quantization + runtime + backend + device + config.
+- [x] Format/backend/operator/disk/memory/thermal checks.
 - [ ] `SAFE_REDUCED` only for a tested reduced profile.
 - [ ] `TOO_SMALL_OR_INEFFICIENT` for devices that can run a model but shouldn't.
-- [ ] Evidence list and warnings in every compatibility response.
-- [ ] Compatibility API endpoint.
+- [x] Evidence list and warnings in every compatibility response.
+- [x] Compatibility API endpoint.
 - [ ] UI chips expose the exact status, never a generic “compatible”.
-- [ ] Unknown requirements default to `UNKNOWN_REQUIREMENTS`, not `SAFE`.
+- [x] Unknown requirements default to `UNKNOWN_REQUIREMENTS`, not `SAFE`.
 
 ## Phase 5 — PC host, package manager and workers
 
