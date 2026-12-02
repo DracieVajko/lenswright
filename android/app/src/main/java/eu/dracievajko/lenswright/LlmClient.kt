@@ -92,7 +92,7 @@ object LlmClient {
         val results = mutableListOf<String>()
         for (chunk in chunks) {
             val result = transform(chunk)
-            results.add(result ?: chunk)
+            results.add(result)
         }
         return results.joinToString("\n\n")
     }

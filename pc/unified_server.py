@@ -196,6 +196,9 @@ def _release_idle_asr(limit: int) -> None:
 
 @asynccontextmanager
 async def lifespan(application):
+    # The old @app.on_event("startup") hook is dead when a lifespan is set;
+    # apply settings.local.json here so HF/LLM credentials are loaded first.
+    _load_local_settings()
     # Best effort: registry without weights; real inference only with torch + weights.
     try:
         if os.getenv("UNIFIED_NO_ENGINE", "") != "1":
@@ -1255,17 +1258,6 @@ VIDEO_MAX_FRAMES = {"z-image-turbo": 24, "zimage": 24, "z-image": 24,
                     "zimage-turbo": 24}
 
 
-def _rate_to_float(value: str) -> float:
-    try:
-        if "/" in value:
-            num, den = value.split("/", 1)
-            return float(num) / float(den or 1)
-        return float(value)
-    except (TypeError, ValueError, ZeroDivisionError):
-        return 0.0
-
-
-
 # --- media routes moved to unified.media_routes ---
 @app.get("/v1/models/catalog")
 def models_catalog():
@@ -1566,7 +1558,6 @@ transcribe_alias = transcribe_alias
 InstallRequest = InstallRequest
 
 
-@app.on_event("startup")
 def _load_local_settings():
     """Apply settings.local.json (HF token, LLM provider) before any request."""
     try:
