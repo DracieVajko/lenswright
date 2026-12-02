@@ -45,7 +45,7 @@ object ColorizeEngine {
     fun isInstalled(ctx: Context): Boolean = installedIds(ctx).isNotEmpty()
 
     fun installedIds(ctx: Context): List<String> = MODEL_DIRS.keys.filter { id ->
-        val f = File(modelsRoot(ctx), MODEL_DIRS[id])
+        val f = File(modelsRoot(ctx), MODEL_DIRS[id] ?: id)
         f.isDirectory && f.walkTopDown().any { it.isFile && it.extension.equals("onnx", true) }
     }
 
@@ -58,8 +58,7 @@ object ColorizeEngine {
     /** Load (or reuse) the ONNX session for [id]. */
     fun init(ctx: Context, id: String = DEFAULT_MODEL): Boolean {
         val resolved = if (MODEL_DIRS.containsKey(id)) id else DEFAULT_MODEL
-        if (session != null && modelId == resolved) 
-        release()
+        if (session != null && modelId == resolved) return true
         root = File(ctx.getExternalFilesDir(null), "models")
         val dir = File(modelsRoot(ctx), MODEL_DIRS[resolved] ?: resolved)
         val file = findOnnx(dir)
@@ -91,7 +90,6 @@ object ColorizeEngine {
     }
 
     fun release() {
-        val had = session != null
         try { session?.close() } catch (_: Throwable) { }
         session = null
         modelDir = null

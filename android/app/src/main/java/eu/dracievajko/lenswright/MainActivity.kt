@@ -2648,6 +2648,7 @@ class MainActivity : AppCompatActivity() {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
             try {
                 EngineRelease.releaseVlm()
+                EngineRelease.releaseColorize()
                 EngineRelease.releaseForKind("audio")
             } catch (e: Exception) {
                 log("critical trim release failed: ${e.message}")
