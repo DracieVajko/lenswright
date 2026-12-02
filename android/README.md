@@ -2,8 +2,9 @@
 
 Local inference server on the phone. Same contract as `docs/ODYSSEUS-CONTRACT.md`
 + `POST /v1/images/upscale` + `POST /v1/audio/*` (see `contract-compat.md`).
-Base: `http://<phone>:8101`. The Android server has no token gate; keep it on a
-trusted LAN. The PC server supports optional `LENSWRIGHT_API_TOKEN` bearer auth.
+Base: `http://<phone>:8101`. Authentication is off by default; the Settings
+token gates `/v1/*` with `Authorization: Bearer <token>` (`/health` stays
+open). Keep the phone on a trusted LAN or tailnet.
 
 ## Research verdicts (binding, from the 2026-10-15 plan)
 

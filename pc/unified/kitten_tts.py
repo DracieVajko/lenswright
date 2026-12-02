@@ -4,7 +4,6 @@ Runs on CPU via ONNX (no PyTorch needed at inference). English only.
 Wraps the `kittenml` package; auto-downloads on first use.
 """
 import logging
-import os
 import threading
 from pathlib import Path
 
@@ -63,12 +62,14 @@ def synthesize(text: str, voice: str = "Jasper", speed: float = 1.0):
     tts = get_tts()
     if tts is None:
         raise RuntimeError(_last_error or "kitten-tts unavailable")
-    audio = tts.generate(text, voice=voice)
+    rate = max(0.25, min(4.0, float(speed or 1.0)))
+    audio = tts.generate(text, voice=voice, speed=rate)
     return list(audio), 24000
 
 
-def synthesize_bytes(text: str, voice: str = "Jasper", speed: float = 1.0,
-                     fmt: str = "wav") -> bytes:
+def synthesize_bytes(text: str, voice: str = "Jasper",
+                     speed: float = 1.0) -> bytes:
+    """Return 16-bit mono WAV bytes. KittenTTS always emits WAV."""
     samples, sr = synthesize(text, voice, speed)
     import array, io, wave
     buf = io.BytesIO()

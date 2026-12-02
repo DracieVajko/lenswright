@@ -503,36 +503,6 @@ class UpscaleRequest(BaseModel):
     seed: int = 0
     request_id: str | None = ""
 
-class ColorizeRequest(BaseModel):
-    image: str = ""
-    model: str | None = "ddcolor-full"
-    request_id: str | None = ""
-
-class RestoreRequest(BaseModel):
-    image: str = ""
-    prompt: str | None = "restore and colorize this old photo, remove damage, enhance clarity, natural daylight colors, preserve original faces and clothing"
-    strength: float = 0.5
-    steps: int = 20
-    guidance: float = 7.5
-    image_guidance: float = 1.5
-    request_id: str | None = ""
-
-class FaceRestoreRequest(BaseModel):
-    image: str = ""
-    request_id: str | None = ""
-
-class SwinIRRequest(BaseModel):
-    image: str = ""
-    request_id: str | None = ""
-
-
-class CaptionRequest(BaseModel):
-    image: str = ""
-    prompt: str | None = "Describe the image in detail."
-    max_tokens: int = 256
-    model: str | None = ""
-    request_id: str | None = ""
-
 class InstallRequest(BaseModel):
     id: str = ""
 

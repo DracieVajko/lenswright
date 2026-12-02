@@ -53,8 +53,10 @@ file path, get a file path back, and poll long jobs.
   checklist updated after every meaningful change.
 - One resident heavy model. An agent must not silently evict the model a user
   is using in the WebUI.
-- LAN-only, no authentication today. Anything an agent can reach over the
-  network must be gated before LAN or Tailscale exposure.
+- Authentication is off by default. `LENSWRIGHT_API_TOKEN` on the PC and the
+  Android Settings token gate `/v1/*` with `Authorization: Bearer`; `/health`
+  stays open. Anything an agent can reach over the network must still be gated
+  before LAN or Tailscale exposure.
 - Python 3.12 venv at `pc/.venv` (or repo `.venv`); `mcp` is not installed yet.
 
 ## Verified facts

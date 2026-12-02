@@ -28,16 +28,6 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 
-class UpscaleRequest(BaseModel):
-    image: str = ""
-    scale: int = 2
-    model: str | None = "RealESRGAN_x4v3"
-    prompt: str | None = ""
-    strength: float = 0.33
-    seed: int = 0
-    request_id: str | None = ""
-
-
 class ColorizeRequest(BaseModel):
     image: str = ""
     model: str | None = "deoldify-artistic"
@@ -2176,7 +2166,6 @@ async def audio_speech(req: SpeechRequest):
             data = _kt.synthesize_bytes(
                 req.input, voice=req.voice or "Jasper",
                 speed=req.speed or 1.0,
-                fmt="wav",
             )
             return Response(content=data, media_type="audio/wav",
                            headers={"Content-Disposition": 'attachment; filename="speech.wav"'})
