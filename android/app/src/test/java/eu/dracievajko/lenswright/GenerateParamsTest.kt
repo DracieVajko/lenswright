@@ -50,6 +50,7 @@ class GenerateParamsTest {
         assertEquals(listOf(42L, 43L, 44L), GenerateMath.seeds(42L, 3))
         val nearMax = GenerateMath.MAX_SEED - 1
         assertEquals(listOf(nearMax, GenerateMath.MAX_SEED), GenerateMath.seeds(nearMax, 2))
+        assertEquals(listOf(GenerateMath.MAX_SEED, 0L), GenerateMath.seeds(GenerateMath.MAX_SEED, 2))
         assertTrue(GenerateMath.randomSeed() in 0..GenerateMath.MAX_SEED)
     }
 

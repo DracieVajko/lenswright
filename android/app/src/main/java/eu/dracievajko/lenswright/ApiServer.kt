@@ -1271,8 +1271,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 lastImageUse = System.currentTimeMillis()
                 lastHeavyUse = lastImageUse
                 val startedAt = System.currentTimeMillis()
-                val baseSeed = ((req.seed ?: (System.nanoTime() and 0x7FFFFFFF)) and 0x7FFFFFFF)
-                val seeds = (0 until req.n).map { (baseSeed + it) and 0x7FFFFFFF }
+                val baseSeed = ((req.seed ?: (System.nanoTime() and GenerateMath.MAX_SEED)) and GenerateMath.MAX_SEED)
+                val seeds = GenerateMath.seeds(baseSeed, req.n)
                 // Serialize the heavy path: init + UNet steps.
                 val generated = withContext(heavyDispatcher) {
                     WhisperLib.release()
