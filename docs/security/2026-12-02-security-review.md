@@ -39,6 +39,26 @@ No untrusted skill, plugin, or MCP server was executed during the audit.
 | Medium | `unified_server.py` and `media_routes.py` kept duplicate request models whose defaults had drifted. | Deleted the five unused copies; one definition per request body remains. |
 | Low | Auth docs still claimed the servers had no token gate, and the WebUI had low-contrast status text and images without alt text. | Auth docs describe the optional bearer gate; the WebUI now passes Lighthouse accessibility/SEO at 100. |
 
+## Second pass (API/contract hardening)
+
+- Inpaint and harmonize no longer return the unchanged image on engine failure;
+  they return an honest `400` for bad input and `503` when no engine can run.
+- The default transcription JSON stores a real output descriptor; batch
+  transcription stores each file and the combined result.
+- Chunk failures raise instead of embedding `[ERROR: ...]` inside a successful
+  transcript; document extraction returns `422` when no text was extracted.
+- Android local GET/POST/multipart and live WebSocket/HTTP clients send the
+  bearer token. The WebUI uses a `SameSite=Strict` cookie so `<img>`, download
+  links and the realtime socket pass the gate without a token in the URL.
+- The autostart runner defaults to loopback and records the installer's host
+  choice; `-Remote` remains an explicit opt-in.
+- Scheduled transcription enters the single-resident gate, and the gate's
+  loading state is now set around the real cold load.
+- Real-ESRGAN rejects non-4x weights and validates every tile's byte count.
+- `LENSWRIGHT_LLM_*` is registered as an `AIClient` provider so action
+  extraction sees the same settings as post-processing; the missing `time`
+  import in `ai_client.py` is fixed.
+
 ## Reviewed false positives
 
 - **Hardcoded-secret hits** in README/docs and the `prism`/`lenswright` skills are
