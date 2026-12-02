@@ -227,17 +227,17 @@ cd android
 
 ## Roadmap
 
-- Android: edits (img2img), inpaint, harmonize, upscale (CPU fallback first, then ONNX), FFmpeg tools, caption/chat via SmolVLM ONNX
-- PC: QNN / Hexagon NPU EP for the LCM UNet on Android, Silero VAD before whisper.cpp, text-embedding LRU cache, LAN auth token
+- Android: OCR/VLM polish, batch queue, richer library filters
+- PC: QNN / Hexagon NPU EP for the LCM UNet on Android, text-embedding LRU cache
 - Research-only: MobileDiffusion / SnapGen (sub-second mobile), Sherpa-ONNX as Whisper backend, Moondream2 as caption alternative
 
 See `docs/ONDEVICE-PLAN.md` and `docs/RESEARCH-IMPROVEMENTS.md` for the full plan.
 
 ## Known limitations
 
-- Android VLM (caption/chat): runtime not bundled → `503`
-- Android upscale: Real-ESRGAN engine not implemented; endpoint returns a stub or `503`
-- Android FFmpeg: no binary → `503`
+- Android VLM (caption/chat): SmolVLM2 is optional; without the GGUF/mmproj it returns `503`
+- Android upscale: Real-ESRGAN ncnn/ONNX when weights are installed; otherwise `503`
+- Android FFmpeg: MediaCodec/MediaMuxer tools cover convert/trim/compress; advanced filters return `503`
 - PC without torch: SDXL / AbsoluteReality / Animagine / Juggernaut cannot run; only LCM ONNX is available
 - PC CPU-only onnxruntime: image generation is CPU-bound; install `onnxruntime-gpu` or `onnxruntime-directml` for GPU
 - MP3 192/320 on a 16 kHz mono source are capped by libmp3lame (~160 kbps)

@@ -42,10 +42,14 @@ android/
   app/build.gradle.kts        # Min/LGPL deps, abiFilters
   app/src/main/AndroidManifest.xml
   app/src/main/java/eu/dracievajko/lenswright/
-    MainActivity.kt           # UI: tabs, actions, Start/Stop, download status
+    MainActivity.kt           # UI: 11 tabs, actions, live capture, library
     ApiServer.kt              # Ktor routes, same paths as server :8101
-    ModelManager.kt           # single-resident gate (mirror of pc/unified/model_manager.py)
-    ModelDownloader.kt        # lazy download stub (DownloadManager)
+    EngineRelease.kt          # single release owner for native engines
+    LiveCapture.kt            # mic/device capture + realtime sockets
+    ModelCatalog.kt           # verified model URLs and file lists
+    ModelDownloader.kt        # resumable downloads + install state
+    ModelManager.kt           # single-resident gate (mirrors pc/unified/resident_model.py)
+    # 35 Kotlin files total; this list shows the entry points
   contract-compat.md          # curl compatibility checklist
   README.md                   # this file
 ```

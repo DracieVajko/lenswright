@@ -30,6 +30,8 @@ over LAN, but the Android app never depends on the PC.
 | `pc/` | PC product: server, `unified/`, WebUI, models, tests, scripts, docs |
 | `android/` | Android product: Gradle app, native engines, tests, tools |
 | `docs/` | shared project docs (architecture, checklist, checkpoints, plan) |
+| `skills/` | local skill sources and third-party links |
+| `tools/` | developer utilities and launchers |
 | `testdata/` | shared fixtures used by the PC/Android test drivers |
 
 A user only needs `pc/` for the PC server or `android/` for the app. Shared
