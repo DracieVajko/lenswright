@@ -108,9 +108,39 @@ object CatalogueParser {
     }
 }
 
+data class AliasEntry(
+    val localId: String,
+    val catalogueId: String,
+    val platform: String,
+    val relation: String,
+)
+
+object AliasParser {
+    fun parse(json: String): List<AliasEntry> {
+        val root = JSONObject(json)
+        val rows = root.optJSONArray("aliases") ?: JSONArray()
+        val out = ArrayList<AliasEntry>(rows.length())
+        val seen = HashSet<String>()
+        for (i in 0 until rows.length()) {
+            val o = rows.optJSONObject(i) ?: continue
+            val local = o.optString("local_id", "").trim()
+            val catalog = o.optString("catalogue_id", "").trim()
+            val platform = o.optString("platform", "").trim()
+            if (local.isEmpty() || catalog.isEmpty() || platform.isEmpty()) continue
+            val key = "$platform/$local"
+            if (!seen.add(key)) continue
+            out.add(AliasEntry(local, catalog, platform,
+                o.optString("relation", "unknown")))
+        }
+        return out
+    }
+}
+
 object Catalogue {
     private const val ASSET = "catalogue/android_catalogue.json"
+    private const val ALIAS_ASSET = "catalogue/aliases.json"
     @Volatile private var cache: List<CatalogueModel>? = null
+    @Volatile private var aliasCache: List<AliasEntry>? = null
 
     fun load(ctx: Context): List<CatalogueModel> {
         cache?.let { return it }
@@ -125,6 +155,26 @@ object Catalogue {
 
     fun find(ctx: Context, id: String): CatalogueModel? =
         load(ctx).firstOrNull { it.id == id }
+
+    fun loadAliases(ctx: Context): List<AliasEntry> {
+        aliasCache?.let { return it }
+        synchronized(this) {
+            aliasCache?.let { return it }
+            val text = ctx.assets.open(ALIAS_ASSET).bufferedReader().use { it.readText() }
+            val parsed = AliasParser.parse(text)
+            aliasCache = parsed
+            return parsed
+        }
+    }
+
+    /** Product packaging id -> catalogue record and the reason for the link. */
+    fun resolveLocal(ctx: Context, localId: String): Pair<CatalogueModel, String>? {
+        val alias = loadAliases(ctx).firstOrNull {
+            it.platform == "android" && it.localId == localId
+        } ?: return null
+        val model = find(ctx, alias.catalogueId) ?: return null
+        return model to alias.relation
+    }
 
     fun filter(
         ctx: Context,

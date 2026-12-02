@@ -702,6 +702,21 @@ def _asr_health() -> dict:
         return {"audio_in_flight": 0, "audio_idle_seconds": None}
 
 
+def _catalogue_link(local_id: str) -> dict:
+    try:
+        row = catalogue_mod.resolve(local_id, "pc")
+    except Exception:
+        return {}
+    if row is None:
+        return {}
+    return {
+        "catalogue_id": row.get("model_id"),
+        "catalogue_relation": row.get("relation"),
+        "license": row.get("license"),
+        "catalogue_verified": row.get("verified"),
+    }
+
+
 @app.get("/v1/models")
 def list_models():
     reg = _image_registry()
@@ -734,6 +749,7 @@ def list_models():
             "install_progress": c.get("install_progress", 0),
             "downloadable": bool(c),
             "has_source": bool(c),
+            **_catalogue_link(k),
         })
     # Audio: faster-whisper names. The installable manager is the single source
     # of truth (exact model.bin size + valid config.json), so an incomplete
@@ -759,6 +775,7 @@ def list_models():
             "install_progress": entry.get("install_progress", 0),
             "downloadable": bool(entry),
             "has_source": bool(entry),
+            **_catalogue_link(a),
         })
     # Nemotron ASR is intentionally not advertised: the 0.6B RNNT path is broken
     # in transformers 5.x. Keep the module importable for tests only.
@@ -926,6 +943,19 @@ def catalogue_model(model_id: str, platform: str = ""):
     if row is None:
         return JSONResponse(status_code=404, content={
             "error": f"unknown catalogue model: {model_id}"})
+    return row
+
+
+@app.get("/v1/catalogue/resolve/{local_id}")
+def catalogue_resolve(local_id: str, platform: str = "pc"):
+    selected = platform.strip().lower() or "pc"
+    if selected not in catalogue_mod.PLATFORMS:
+        return JSONResponse(status_code=400, content={
+            "error": f"unknown platform: {platform}"})
+    row = catalogue_mod.resolve(local_id, selected)
+    if row is None:
+        return JSONResponse(status_code=404, content={
+            "error": f"no catalogue record linked to {local_id}"})
     return row
 
 

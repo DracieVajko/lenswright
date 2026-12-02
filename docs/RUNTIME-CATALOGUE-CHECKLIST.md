@@ -166,7 +166,7 @@ test or measured artifact exists.
 - [x] Search by name/task/style/language.
 - [x] Separate download size from inference memory.
 - [x] Unknown values rendered as unknown, never zero.
-- [ ] Installed models link to catalogue records without duplicating IDs.
+- [x] Installed models link to catalogue records without duplicating IDs.
 - [ ] Model variants/quantizations and compatible LoRA families recorded.
 - [x] Official source/runtime links and snapshot date.
 - [ ] Commercial-use/licence warnings.

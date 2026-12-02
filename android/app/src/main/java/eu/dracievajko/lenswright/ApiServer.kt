@@ -766,6 +766,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val all = downloader.allAssets()
                 val data = all.map { a ->
                     val p = downloader.progress(a.id)
+                    val link = appContext?.let { Catalogue.resolveLocal(it, a.id) }
                     jsonOf(
                         "id" to a.id,
                         "object" to "model",
@@ -777,6 +778,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         "available" to downloader.isReady(a.id),
                         "has_source" to a.hasSource,
                         "runs_on_device" to a.runsOnDevice,
+                        "catalogue_id" to link?.first?.id,
+                        "catalogue_relation" to link?.second,
                         "installed_mb" to downloader.installedSizeMb(a.id),
                         // PC-compatible vocabulary so PcModelClient can read
                         // either server without reinterpreting the payload.

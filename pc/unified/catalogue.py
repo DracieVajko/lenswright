@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 PLATFORMS = ("pc", "android")
 ROOT = Path(__file__).resolve().parents[2] / "data" / "catalogue"
+_ALIAS_CACHE: list[dict[str, Any]] | None = None
 
 
 class CatalogueError(ValueError):
@@ -118,6 +119,46 @@ def get_model(model_id: str, platform: str | None = None) -> dict[str, Any] | No
     for row in all_models(platform):
         if row.get("model_id") == model_id:
             return row
+    return None
+
+
+def aliases(platform: str | None = None) -> list[dict[str, Any]]:
+    global _ALIAS_CACHE
+    if _ALIAS_CACHE is None:
+        path = ROOT / "aliases.json"
+        if not path.is_file():
+            _ALIAS_CACHE = []
+        else:
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except Exception as exc:
+                raise CatalogueError(f"aliases.json: invalid JSON: {exc}") from exc
+            rows = data.get("aliases") if isinstance(data, dict) else None
+            if not isinstance(rows, list):
+                raise CatalogueError("aliases.json: aliases must be a list")
+            _ALIAS_CACHE = [dict(row) for row in rows if isinstance(row, dict)]
+    rows = _ALIAS_CACHE
+    if platform:
+        rows = [row for row in rows if row.get("platform") == platform]
+    return [dict(row) for row in rows]
+
+
+def resolve(local_id: str, platform: str | None = None) -> dict[str, Any] | None:
+    """Resolve a product packaging id to its curated record, if linked."""
+    for alias in aliases(platform):
+        if alias.get("local_id") != local_id:
+            continue
+        row = get_model(str(alias.get("catalogue_id") or ""), platform)
+        if row is None:
+            return None
+        return {
+            **row,
+            "local_model_id": local_id,
+            "relation": alias.get("relation") or "unknown",
+        }
+    exact = get_model(local_id, platform)
+    if exact is not None:
+        return {**exact, "local_model_id": local_id, "relation": "exact"}
     return None
 
 
