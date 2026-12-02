@@ -601,7 +601,6 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <label style="margin-top:14px">Installed / available models</label>
 <div class="row" style="margin-bottom:8px">
 <div><button class="go" style="margin-top:0" onclick="loadCatalog()">Refresh catalog</button></div>
-<div><button class="go" style="margin-top:0;background:var(--accent)" onclick="installMissing()">Download all missing</button></div>
 </div>
 <div id="modelList"></div>
 
@@ -2744,14 +2743,6 @@ async function uninstallModel(id){
     log('removed '+id);
     loadCatalog();
   } catch(e){ log('uninstall error: '+e); }
-}
-async function installMissing(){
-  const missing = CATALOG.filter(m => !m.installed && m.install_state !== 'downloading' && m.has_source !== false);
-  if (!missing.length) { alert('Every catalog model is already installed.'); return; }
-  const total = missing.reduce((s,m) => s + (m.size_gb||0), 0);
-  const names = missing.map(m => '• '+m.id+' ('+(m.size_mb ? m.size_mb+' MB' : fmtGb(m.size_gb))+')').join('\n');
-  if (!confirm('Download '+missing.length+' model(s), about '+total.toFixed(1)+' GB?\n\n'+names)) return;
-  for (const m of missing) await installModel(m.id);
 }
 let catalogTimer = null;
 function pollCatalog(){

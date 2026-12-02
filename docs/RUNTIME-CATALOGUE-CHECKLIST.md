@@ -195,7 +195,7 @@ test or measured artifact exists.
 ### Model priorities
 
 - [ ] First-wave catalogue badges/priority for Z-Image, FLUX.2 Klein, NoobAI, Animagine, Juggernaut, Qwen-Image, Ming, Real-ESRGAN, BiRefNet, SAM, ControlNet, IP-Adapter, Trellis 2, Hunyuan3D.
-- [ ] Do not auto-download all models; mark optional packages and sizes.
+- [x] Do not auto-download all models; mark optional packages and sizes.
 - [ ] Video/animation as a separate optional package with clear memory/storage warnings.
 
 ## Verification gates
