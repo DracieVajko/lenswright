@@ -4,6 +4,7 @@ Source specification: `docs/specs/2026-12-02-lenswright-runtime-and-catalogue.md
 Runtime package contract: `docs/RUNTIME-PACKAGES.md`
 Creative Studios: `docs/CREATIVE-STUDIOS.md`
 Pipeline validation: `docs/IMAGE-PIPELINE-VALIDATION.md`
+Benchmark records: `docs/BENCHMARK-RECORDS.md`
 Curated model data: `data/catalogue/`
 Status: in progress. Every box is evidence-gated: only checked after the linked
 test or measured artifact exists.
@@ -111,7 +112,7 @@ test or measured artifact exists.
 - [ ] Worker HELLO/CAPABILITIES/LOAD/INFER/CANCEL/METRICS/UNLOAD/SHUTDOWN protocol.
 - [ ] Worker crash keeps Core alive and marks runtime unhealthy.
 - [ ] No pickle across a trust boundary.
-- [ ] Base install starts without Torch/Diffusers.
+- [x] Base install starts without Torch/Diffusers.
 
 ## Phase 6 — Android modular runtimes
 
@@ -195,10 +196,10 @@ test or measured artifact exists.
 
 ## Verification gates
 
-- [ ] PC pytest suite green.
+- [x] PC pytest suite green.
 - [x] Android unit tests + debug APK build green (after catalogue/profiler/compatibility).
-- [ ] Contract tests for manifest/compatibility/status invariants.
+- [x] Contract tests for manifest/compatibility/status invariants.
 - [ ] Android lint/unit tests green after runtime changes.
-- [ ] No model weights committed.
-- [ ] No fabricated benchmark or device-support claims.
-- [ ] Documentation updated with actual commands and evidence.
+- [x] No model weights committed.
+- [x] No fabricated benchmark or device-support claims.
+- [x] Documentation updated with actual commands and evidence.

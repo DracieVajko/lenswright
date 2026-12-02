@@ -18,6 +18,7 @@ run/
 .hf-test/
 .hf_cache/
 runtime_packages/
+pc/benchmarks/
 
 # Test outputs
 warmtest*.png
