@@ -9,6 +9,8 @@
     <color name="lenswright_border">#EBEBEB</color>
     <color name="lenswright_accent">#010120</color>
     <color name="lenswright_green">#1A7F37</color>
+    <color name="lenswright_sage">#D8E8C6</color>
+    <color name="lenswright_sage_ink">#1C2A16</color>
     <color name="lenswright_red">#DC2626</color>
     <color name="lenswright_warn">#EAB308</color>
     <color name="lenswright_chrome">#010120</color>

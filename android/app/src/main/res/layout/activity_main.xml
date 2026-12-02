@@ -541,56 +541,115 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
-        <!-- ============ OUTPUTS ============ -->
-        <androidx.core.widget.NestedScrollView
+        <!-- ============ OUTPUTS / LIBRARY ============ -->
+        <LinearLayout
             android:id="@+id/screenOutputs"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fillViewport="true"
+            android:orientation="vertical"
+            android:padding="16dp"
             android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:fontFamily="monospace"
-                    android:text="OUTPUT FILES"
+                    android:text="LIBRARY"
                     android:textColor="@color/lenswright_muted"
                     android:textSize="11sp" />
 
-                <LinearLayout
-                    android:id="@+id/outputsHost"
-                    android:layout_width="match_parent"
+                <TextView
+                    android:id="@+id/outputsCount"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:orientation="vertical" />
+                    android:fontFamily="monospace"
+                    android:text="0 files"
+                    android:textColor="@color/lenswright_muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <EditText
+                android:id="@+id/outputsSearch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Search prompt, seed or filename"
+                android:inputType="text"
+                android:singleLine="true"
+                android:textColor="@color/lenswright_text"
+                android:textColorHint="@color/lenswright_muted"
+                android:textSize="13sp" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/outputsFilters"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                app:chipSpacingHorizontal="4dp"
+                app:selectionRequired="true"
+                app:singleSelection="true" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:layout_weight="1">
+
+                <ListView
+                    android:id="@+id/outputsList"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:divider="@color/lenswright_border"
+                    android:dividerHeight="1dp" />
+
+                <TextView
+                    android:id="@+id/outputsEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="No outputs yet."
+                    android:textColor="@color/lenswright_muted"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRefreshOutputs"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="Refresh outputs"
-                    app:cornerRadius="4dp" />
+                    android:layout_weight="1"
+                    android:text="Refresh"
+                    android:textSize="12sp"
+                    app:cornerRadius="4dp"
+                    app:strokeColor="@color/lenswright_border" />
 
-                <TextView
-                    android:id="@+id/outputsListNative"
-                    android:layout_width="match_parent"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSaveAllOutputs"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:fontFamily="monospace"
-                    android:text="Loading outputs…"
-                    android:textColor="@color/lenswright_muted"
-                    android:textIsSelectable="true"
-                    android:textSize="11sp" />
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="Save all"
+                    android:textSize="12sp"
+                    app:cornerRadius="4dp"
+                    app:strokeColor="@color/lenswright_border" />
             </LinearLayout>
-        </androidx.core.widget.NestedScrollView>
+        </LinearLayout>
 
         <!-- ============ MODELS ============ -->
         <androidx.core.widget.NestedScrollView
@@ -770,10 +829,11 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_generate"
-                            app:backgroundTint="@color/lenswright_accent"
+                            android:textColor="@color/lenswright_sage_ink"
+                            app:backgroundTint="@color/lenswright_sage"
                             app:icon="@drawable/ic_play"
-                            app:iconTint="@color/lenswright_accent_on"
-                            app:cornerRadius="8dp" />
+                            app:iconTint="@color/lenswright_sage_ink"
+                            app:cornerRadius="24dp" />
 
                         <TextView
                             android:id="@+id/genStatus"
@@ -793,6 +853,21 @@
                             android:adjustViewBounds="true"
                             android:scaleType="fitCenter"
                             android:visibility="gone" />
+
+                        <HorizontalScrollView
+                            android:id="@+id/genThumbsScroll"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:scrollbars="none"
+                            android:visibility="gone">
+
+                            <LinearLayout
+                                android:id="@+id/genThumbs"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal" />
+                        </HorizontalScrollView>
 
                         <LinearLayout
                             android:id="@+id/genMetaRow"

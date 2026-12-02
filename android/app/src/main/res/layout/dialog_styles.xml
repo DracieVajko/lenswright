@@ -71,6 +71,8 @@
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:text="Apply"
-            app:cornerRadius="4dp" />
+            android:textColor="@color/lenswright_sage_ink"
+            app:backgroundTint="@color/lenswright_sage"
+            app:cornerRadius="8dp" />
     </LinearLayout>
 </LinearLayout>

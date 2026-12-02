@@ -70,6 +70,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnParameters: MaterialButton
     private lateinit var genParamsSummary: TextView
     private lateinit var genMetaRow: View
+    private lateinit var genThumbsScroll: View
+    private lateinit var genThumbs: LinearLayout
     private lateinit var genMetaSize: TextView
     private lateinit var genMetaSeed: TextView
     private lateinit var genMetaTime: TextView
@@ -144,6 +146,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var screenOutputs: View
     private lateinit var screenModels: View
     private lateinit var screenSettings: View
+    private lateinit var outputsList: android.widget.ListView
+    private lateinit var outputsSearch: EditText
+    private lateinit var outputsFilters: com.google.android.material.chip.ChipGroup
+    private lateinit var outputsCount: TextView
+    private lateinit var outputsEmpty: TextView
+    private lateinit var btnSaveAllOutputs: MaterialButton
+    private var outputsAdapter: OutputsAdapter? = null
+    private var outputsAll: List<OutputFile> = emptyList()
+    private var outputsKind: String? = null
 
     private lateinit var spinnerTheme: android.widget.Spinner
     private lateinit var spinnerLanguage: android.widget.Spinner
@@ -222,28 +233,85 @@ class MainActivity : AppCompatActivity() {
         moveViewTo(R.id.cardModels, R.id.modelsHost)
         moveViewTo(R.id.cardSettings, R.id.settingsHost)
         moveViewTo(R.id.cardActivity, R.id.activityHost)
-        moveViewTo(R.id.btnOutputs, R.id.outputsHost)
+    }
+
+    private fun setupOutputsLibrary() {
+        outputsList = findViewById(R.id.outputsList)
+        outputsSearch = findViewById(R.id.outputsSearch)
+        outputsFilters = findViewById(R.id.outputsFilters)
+        outputsCount = findViewById(R.id.outputsCount)
+        outputsEmpty = findViewById(R.id.outputsEmpty)
+        btnSaveAllOutputs = findViewById(R.id.btnSaveAllOutputs)
+
+        outputsAdapter = OutputsAdapter(
+            this,
+            mutableListOf(),
+            { item -> openOutputFile(item) },
+            { item -> if (deleteOutputFile(item)) refreshOutputsNative() },
+            selectable = false,
+        )
+        outputsList.adapter = outputsAdapter
+        outputsList.emptyView = outputsEmpty
+        outputsSearch.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { applyOutputsFilter() }
+        })
+
+        val filters = listOf(
+            null to "All",
+            "image" to "Images",
+            "audio" to "Audio",
+            "text" to "Text",
+            "video" to "Video",
+        )
+        for ((kind, label) in filters) {
+            val chip = com.google.android.material.chip.Chip(this).apply {
+                text = label
+                isCheckable = true
+                isChecked = kind == null
+                tag = kind
+                textSize = 11f
+                chipMinHeight = dp(30).toFloat()
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) {
+                        outputsKind = kind
+                        applyOutputsFilter()
+                    }
+                }
+            }
+            outputsFilters.addView(chip)
+        }
+
+        findViewById<MaterialButton>(R.id.btnRefreshOutputs).setOnClickListener {
+            refreshOutputsNative()
+        }
+        btnSaveAllOutputs.setOnClickListener {
+            Thread {
+                val n = OutputStore.saveAllToDownloads(this)
+                handler.post { toast("Saved $n file(s) to Download/Lenswright") }
+            }.start()
+        }
     }
 
     private fun refreshOutputsNative() {
         Thread {
-            val json = httpGet("http://127.0.0.1:8101/v1/outputs?limit=200")
-            val text = if (json.isNullOrBlank()) {
-                "Server unreachable — outputs are unavailable while the phone server is stopped."
-            } else try {
-                val j = org.json.JSONObject(json)
-                val files = j.optJSONArray("files")
-                val n = files?.length() ?: 0
-                val shown = (0 until minOf(n, 12)).map { i ->
-                    val f = files!!.getJSONObject(i)
-                    "• " + f.optString("name") + "  (" + fmtBytes(f.optLong("size")) + ")"
-                }
-                "Count: $n\n" + shown.joinToString("\n") + if (n > 12) "\n… and ${n - 12} more" else ""
-            } catch (e: Exception) {
-                "Could not read outputs: ${e.message}"
+            val items = OutputStore.list(this, limit = 500)
+            val count = items.size
+            val bytes = items.sumOf { it.size }
+            handler.post {
+                outputsAll = items
+                outputsCount.text = "$count files · ${bytes / 1048576} MB"
+                applyOutputsFilter()
             }
-            runOnUiThread { findViewById<TextView>(R.id.outputsListNative).text = text }
         }.start()
+    }
+
+    private fun applyOutputsFilter() {
+        val byKind = if (outputsKind == null) outputsAll
+        else outputsAll.filter { it.kind == outputsKind }
+        val filtered = OutputSearch.filter(byKind, outputsSearch.text.toString())
+        outputsAdapter?.setItems(filtered)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -282,6 +350,8 @@ class MainActivity : AppCompatActivity() {
         btnParameters = findViewById(R.id.btnParameters)
         genParamsSummary = findViewById(R.id.genParamsSummary)
         genMetaRow = findViewById(R.id.genMetaRow)
+        genThumbsScroll = findViewById(R.id.genThumbsScroll)
+        genThumbs = findViewById(R.id.genThumbs)
         genMetaSize = findViewById(R.id.genMetaSize)
         genMetaSeed = findViewById(R.id.genMetaSeed)
         genMetaTime = findViewById(R.id.genMetaTime)
@@ -362,8 +432,6 @@ class MainActivity : AppCompatActivity() {
         btnCleanup = findViewById(R.id.btnCleanup)
 
         relocateOverviewCards()
-        refreshOutputsNative()
-        findViewById<View>(R.id.btnRefreshOutputs).setOnClickListener { refreshOutputsNative() }
         btnToggle.setOnClickListener { toggleServer() }
         btnAddModel.setOnClickListener { showAddModelDialog() }
         btnAddTask.setOnClickListener { showAddTaskDialog() }
@@ -422,26 +490,40 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.tab_server), getString(R.string.tab_generate),
             getString(R.string.tab_transcribe), getString(R.string.tab_upscale),
             getString(R.string.tab_caption), getString(R.string.tab_inpaint),
-            getString(R.string.tab_tools), getString(R.string.tab_tasks),
-            getString(R.string.tab_outputs),
-            getString(R.string.tab_models), getString(R.string.tab_settings))
+            getString(R.string.tab_tools), getString(R.string.tab_outputs),
+            getString(R.string.tab_models), getString(R.string.tab_settings),
+            getString(R.string.tab_tasks))
         screenList = listOf(
             screenServer, screenGenerate, screenTranscribe,
             screenUpscale, screenCaption, screenInpaint, screenTools,
-            screenTasks, screenOutputs, screenModels, screenSettings,
+            screenOutputs, screenModels, screenSettings, screenTasks,
         )
-        val tabWidth = (96 * resources.displayMetrics.density).toInt()
+        val tabIcons = listOf(
+            R.drawable.ic_tab_overview, R.drawable.ic_tab_generate,
+            R.drawable.ic_tab_transcribe, R.drawable.ic_tab_upscale,
+            R.drawable.ic_tab_caption, R.drawable.ic_tab_edit,
+            R.drawable.ic_tab_tools, R.drawable.ic_tab_outputs,
+            R.drawable.ic_tab_models, R.drawable.ic_tab_settings,
+            R.drawable.ic_tab_tasks)
+        val tabWidth = (100 * resources.displayMetrics.density).toInt()
         for ((index, label) in tabLabels.withIndex()) {
             val btn = MaterialButton(this).apply {
                 text = label
-                textSize = 12f
+                textSize = 10f
                 isAllCaps = false
                 isSingleLine = true
                 cornerRadius = 4
                 minWidth = tabWidth
                 minimumWidth = tabWidth
-                setPadding(8, 12, 8, 12)
+                setPadding(8, 8, 8, 8)
                 minHeight = 72
+                insetTop = 0
+                insetBottom = 0
+                iconGravity = MaterialButton.ICON_GRAVITY_TOP
+                iconSize = dp(20)
+                iconPadding = dp(2)
+                setIconResource(tabIcons[index])
+                iconTint = android.content.res.ColorStateList.valueOf(getColor(R.color.lenswright_text))
                 gravity = android.view.Gravity.CENTER
                 textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER
                 layoutParams = android.widget.LinearLayout.LayoutParams(tabWidth, 72)
@@ -463,6 +545,8 @@ class MainActivity : AppCompatActivity() {
         log("app started")
         refreshServerState()
         refreshTasks()
+        setupOutputsLibrary()
+        refreshOutputsNative()
         handler.postDelayed(ticker, 1500)
     }
 
@@ -1764,20 +1848,30 @@ class MainActivity : AppCompatActivity() {
                 if (resp == null) { genStatus.text = "error: no response"; return@post }
                 try {
                     val j = org.json.JSONObject(resp)
-                    val b64 = j.optJSONArray("data")?.optJSONObject(0)?.optString("b64_json") ?: ""
-                    if (b64.isEmpty()) {
+                    val data = j.optJSONArray("data")
+                    val bitmaps = ArrayList<android.graphics.Bitmap>()
+                    if (data != null) {
+                        for (i in 0 until data.length()) {
+                            val b64 = data.optJSONObject(i)?.optString("b64_json") ?: continue
+                            if (b64.isEmpty()) continue
+                            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                            val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: continue
+                            bitmaps.add(bmp)
+                        }
+                    }
+                    if (bitmaps.isEmpty()) {
                         genStatus.text = "error: " + j.optString("error", "no image")
                         return@post
                     }
-                    val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
-                    val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    lastBitmap = bmp
-                    genImage.setImageBitmap(bmp)
+                    val first = bitmaps.first()
+                    lastBitmap = first
+                    genImage.setImageBitmap(first)
                     genImage.visibility = View.VISIBLE
                     btnSaveImage.visibility = View.VISIBLE
                     val actualSize = j.optString("size", size)
                     val actualSteps = j.optInt("steps", p.steps)
                     val actualSeed = if (j.has("seed")) j.optLong("seed") else p.seed
+                    val seeds = j.optJSONArray("seeds")
                     val elapsed = j.optDouble("elapsed", 0.0)
                     genMetaSize.text = actualSize.replace("x", "×")
                     genMetaSeed.text = "# SEED $actualSeed"
@@ -1786,13 +1880,35 @@ class MainActivity : AppCompatActivity() {
                     genMetaRow.visibility = View.VISIBLE
                     genPromptCaption.text = prompt
                     genPromptCaption.visibility = View.VISIBLE
+                    genThumbs.removeAllViews()
+                    if (bitmaps.size > 1) {
+                        genThumbsScroll.visibility = View.VISIBLE
+                        bitmaps.forEachIndexed { index, bitmap ->
+                            val thumb = ImageView(this).apply {
+                                setImageBitmap(bitmap)
+                                scaleType = ImageView.ScaleType.CENTER_CROP
+                                layoutParams = LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+                                    marginEnd = dp(6)
+                                }
+                                setOnClickListener {
+                                    lastBitmap = bitmap
+                                    genImage.setImageBitmap(bitmap)
+                                    val seed = seeds?.optLong(index, actualSeed) ?: actualSeed
+                                    genMetaSeed.text = "# SEED $seed"
+                                }
+                            }
+                            genThumbs.addView(thumb)
+                        }
+                    } else {
+                        genThumbsScroll.visibility = View.GONE
+                    }
                     if (!p.lockSeed && j.has("seed")) {
                         genParams = p.copy(seed = actualSeed)
                         saveGenerateParams()
                         updateParamsSummary()
                     }
                     rememberPrompt(prompt)
-                    genStatus.text = "done ($actualSize, $actualSteps steps, x${p.repeats})"
+                    genStatus.text = "done ($actualSize, $actualSteps steps, ${bitmaps.size} image(s))"
                 } catch (e: Exception) {
                     genStatus.text = "error: ${e.message}"
                 }
@@ -2712,14 +2828,14 @@ class MainActivity : AppCompatActivity() {
             4 -> "Caption images"
             5 -> "Edit and inpaint"
             6 -> "Tools"
-            7 -> "Scheduled folder transcription"
-            8 -> "Generated files"
-            9 -> "Installed and available models"
-            10 -> "Server role and runtime"
+            7 -> "Generated files"
+            8 -> "Installed and available models"
+            9 -> "Server role and runtime"
+            10 -> "Scheduled folder transcription"
             else -> ""
         }
-        if (safe == 7) refreshTasks()
-        if (safe == 8) refreshOutputsNative()
+        if (next === screenTasks) refreshTasks()
+        if (next === screenOutputs) refreshOutputsNative()
         for ((i, b) in tabButtons.withIndex()) {
             val selected = i == safe
             val bg = androidx.core.content.ContextCompat.getColor(
@@ -2728,6 +2844,7 @@ class MainActivity : AppCompatActivity() {
                 this, if (selected) R.color.lenswright_accent_on else R.color.lenswright_text)
             b.backgroundTintList = android.content.res.ColorStateList.valueOf(bg)
             b.setTextColor(fg)
+            b.iconTint = android.content.res.ColorStateList.valueOf(fg)
             b.strokeWidth = 0
             b.cornerRadius = 4
             b.animate().scaleX(if (selected) 1.03f else 1f).scaleY(if (selected) 1.03f else 1f)

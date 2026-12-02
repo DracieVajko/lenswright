@@ -6,7 +6,7 @@
     <string name="tab_transcribe">Transcribe</string>
     <string name="tab_upscale">Upscale</string>
     <string name="tab_caption">Caption</string>
-    <string name="tab_inpaint">Edit</string>
+    <string name="tab_inpaint">Edit &amp; Inpaint</string>
     <string name="tab_tools">Tools</string>
     <string name="tab_tasks">Tasks</string>
     <string name="tab_outputs">Outputs</string>
