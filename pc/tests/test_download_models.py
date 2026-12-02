@@ -45,7 +45,23 @@ def test_presets_reference_known_tasks():
 
 
 def test_odysseus_default_covers_all_sd_tasks():
-    assert dm.PRESETS["odysseus-default"] == [t["id"] for t in dm.TASKS]
+    assert dm.PRESETS["odysseus-default"] == [
+        t["id"] for t in dm.TASKS if t["id"] != "flux2-klein-4b"
+    ]
+
+
+def test_flux2_klein_catalog_entry():
+    task = next(t for t in dm.TASKS if t["id"] == "flux2-klein-4b")
+    assert task["repo"] == "black-forest-labs/FLUX.2-klein-4B"
+    assert task["kind"] == "snapshot"
+    assert task["min_gb"] >= 15
+    assert "transformer/*" in task["allow"]
+    assert "text_encoder/*" in task["allow"]
+    # The repo has a duplicate single-file transformer at the root; the
+    # diffusers layout must not pull both copies.
+    assert "*.safetensors" not in task["allow"]
+    assert dm.PRESETS["flux2-klein"] == ["flux2-klein-4b"]
+    assert "flux2-klein-4b" not in dm.PRESETS["odysseus-default"]
 
 
 def test_dir_size_gb_sums_files(tmp_path):

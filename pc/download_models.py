@@ -74,10 +74,27 @@ TASKS = [
                "safety_checker/config.json", "safety_checker/pytorch_model.bin"],
      "note": "SD1.5 fine-tuned on 200k logos, 512px, prompt format: 'Simple elegant logo for X'",
      "license": "CreativeML Open RAIL-M (see repo card)"},
+    # FLUX.2 [klein] 4B: Apache-2.0 distilled FLUX with a Qwen3-4B text
+    # encoder. ~16 GB bf16. The official card targets ~13 GB VRAM; smaller
+    # cards stream layers with sequential CPU offload (slow but correct).
+    {"id": "flux2-klein-4b", "kind": "snapshot",
+     "repo": "black-forest-labs/FLUX.2-klein-4B",
+     "target": "flux2-klein-4b", "min_gb": 15.0,
+     # The repo also carries a 7.75 GB single-file copy of the transformer;
+     # `*.safetensors` would download it twice. Only the diffusers layout is
+     # wanted, and the nested directories cover their own weights.
+     "allow": ["*.json", "*.txt", "tokenizer/*",
+               "scheduler/*", "text_encoder/*", "transformer/*", "vae/*"],
+     "license": "Apache-2.0 (Black Forest Labs, commercial use allowed)",
+     "note": "FLUX.2 [klein] 4B, distilled 4-step model (~16 GB bf16): "
+             "Qwen3-4B text encoder + FLUX.2 VAE. Needs ~13 GB VRAM at "
+             "bf16, or sequential CPU offload on smaller cards."},
 ]
 
 PRESETS = {
-    "odysseus-default": [t["id"] for t in TASKS],
+    # The default install stays SD1.5/SDXL-sized. FLUX.2 klein is opt-in:
+    # it adds ~16 GB and needs offload on consumer cards.
+    "odysseus-default": [t["id"] for t in TASKS if t["id"] != "flux2-klein-4b"],
     "sd15": ["DreamShaper_8", "AbsoluteReality_1.8"],
     "sdxl": ["AnimagineXL_3.1", "JuggernautXL_v9"],
     "anime": ["AnimagineXL_3.1", "NoobAI-XL-Vpred"],
@@ -90,6 +107,7 @@ PRESETS = {
     "colorize": ["ddcolor-full", "ddcolor-artistic", "deoldify-artistic"],
     "flux-kontext": ["flux-kontext-dev"],
     "flux-kontext-fp8": ["flux-kontext-dev-fp8"],
+    "flux2-klein": ["flux2-klein-4b"],
     "ocr": ["nemotron-ocr-0", "granite-docling-258m", "qwen3-vl-2b"],
     "vlm": ["qwen3-vl-2b"],
 }
