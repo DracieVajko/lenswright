@@ -242,9 +242,6 @@ def build_upscale_ffmpeg_cmd(
     if upscaler == "auto":
         upscaler = get_best_upscaler(ffmpeg_path)
 
-    w = None  # Will be set based on input dimensions
-    h = None
-
     if upscaler == "nvidia_rtx_vsr":
         # Requires ffmpeg-nvvfx fork
         nvvfx_bin = _find_ffmpeg_nvvfx() or ffmpeg_path

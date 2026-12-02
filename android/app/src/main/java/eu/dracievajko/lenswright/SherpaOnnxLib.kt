@@ -30,28 +30,14 @@ object SherpaOnnxLib {
      * @return true if initialization succeeded
      */
     fun init(ctx: Context, dir: File): Boolean {
-        return try {
-            // Note: Actual Sherpa-ONNX Android API integration goes here.
-            // The sherpa-onnx-android AAR provides OnlineRecognizer/OfflineRecognizer
-            // classes that wrap the C++ runtime via JNI.
-            //
-            // Example (API may vary by version):
-            //   val config = OnlineRecognizerConfig()
-            //   config.modelConfig = OnlineRecognizerConfig.ModelConfig()
-            //   config.modelConfig.tokens = "${dir.absolutePath}/tokens.txt"
-            //   config.modelConfig.encoder = "${dir.absolutePath}/encoder.onnx"
-            //   config.modelConfig.decoder = "${dir.absolutePath}/decoder.onnx"
-            //   config.modelConfig.joiner = "${dir.absolutePath}/joiner.onnx"
-            //   recognizer = OnlineRecognizer(config)
-            modelDir = dir
-            isAvailable = true
-            Log.i(TAG, "Sherpa-ONNX ready (modelDir=$dir)")
-            true
-        } catch (e: Exception) {
-            lastError = "init: ${e.message}"
-            Log.e(TAG, lastError, e)
-            false
-        }
+        // The wrapper is a placeholder: no recognizer is created and every
+        // transcription returns null. Do not advertise readiness until the
+        // Sherpa-ONNX Android API is actually integrated.
+        modelDir = dir
+        isAvailable = false
+        lastError = "Sherpa-ONNX transcription is not implemented in this build"
+        Log.w(TAG, lastError)
+        return false
     }
 
     fun release() {

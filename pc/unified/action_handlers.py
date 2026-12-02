@@ -343,7 +343,7 @@ class NoteHandler(ActionHandler):
 
     def __init__(self, name: str = "note", notes_file: str | None = None):
         super().__init__(name)
-        self.notes_file = str(
+        self.notes_file = str(notes_file) if notes_file else str(
             Path.home() / ".lenswright" / "notes.txt"
         )
         Path(self.notes_file).parent.mkdir(parents=True, exist_ok=True)
