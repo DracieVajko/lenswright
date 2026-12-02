@@ -113,6 +113,9 @@ object RealEsrganNcnnEngine {
 
     fun isReady(): Boolean = isReady
 
+    fun isReadyFor(dir: File): Boolean =
+        isReady && modelDir?.absolutePath == dir.absolutePath
+
     /**
      * Upscale a bitmap (2x/3x/4x). The network is native 4x; 2x/3x downsample.
      */

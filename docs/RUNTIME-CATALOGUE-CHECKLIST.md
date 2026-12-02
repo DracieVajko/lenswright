@@ -3,6 +3,7 @@
 Source specification: `docs/specs/2026-12-02-lenswright-runtime-and-catalogue.md`
 Runtime package contract: `docs/RUNTIME-PACKAGES.md`
 Creative Studios: `docs/CREATIVE-STUDIOS.md`
+Pipeline validation: `docs/IMAGE-PIPELINE-VALIDATION.md`
 Curated model data: `data/catalogue/`
 Status: in progress. Every box is evidence-gated: only checked after the linked
 test or measured artifact exists.
