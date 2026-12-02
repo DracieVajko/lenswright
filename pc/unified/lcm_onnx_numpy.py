@@ -60,6 +60,16 @@ def _to_pil(arr: np.ndarray) -> Image.Image:
     return Image.fromarray(arr, "RGB")
 
 
+def validate_decoded(arr) -> None:
+    """A decoded VAE frame must be a real image before it is returned."""
+    from unified.pipeline_trace import validate_image
+
+    report = validate_image(arr, value_range=(0.0, 1.0))
+    if not report["ok"]:
+        raise RuntimeError(
+            "invalid VAE decode: " + "; ".join(report["reasons"]))
+
+
 class LcmOnnxNumpy:
     def __init__(self, model_dir: Path, use_gpu: bool | None = None):
         import os
@@ -264,6 +274,7 @@ class LcmOnnxNumpy:
     def _decode(self, latents) -> Image.Image:
         out = self.vae.run(None, {"latent_sample": latents / VAE_SCALE})[0]
         out = (out / 2 + 0.5).clip(0, 1)
+        validate_decoded(out)
         return _to_pil(out)
 
     def _encode_latents(self, img: Image.Image, size: int):

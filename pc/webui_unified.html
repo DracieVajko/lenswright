@@ -2544,6 +2544,13 @@ function catalogueCard(m){
     'verified: ' + (m.verified || 'unknown') +
     (m.verified_date ? ' (' + m.verified_date + ')' : '');
   card.appendChild(head); card.appendChild(meta); card.appendChild(extra);
+  const licence = String(m.license || '').toLowerCase();
+  if (!licence || /non-commercial|research|community|bria|gemma terms|check|verify/.test(licence)) {
+    const warn = document.createElement('div');
+    warn.className = 'hint';
+    warn.textContent = '⚠ Check licence terms before commercial use';
+    card.appendChild(warn);
+  }
   card.appendChild(out);
   return card;
 }

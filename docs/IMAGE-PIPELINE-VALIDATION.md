@@ -36,8 +36,11 @@ difference and PSNR for fixed-seed regression tests.
 ## Status
 
 - Pure checks and trace serialisation: tested (9 tests).
-- Wired into the live PC/Android engines: **not yet**. That needs a real model
-  run and is the next step for the MediaTek investigation.
+- Wired into the PC ONNX LCM VAE decode: a NaN, Inf, constant or mostly-flat
+  frame raises instead of being returned as success.
+- Wired into the Torch/Diffusers pipeline and the Android engines: **not yet**.
+  That needs a real model run and is the next step for the MediaTek
+  investigation.
 - Golden images from a fixed model revision: **not recorded**.
 
 ## Commands

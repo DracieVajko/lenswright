@@ -62,6 +62,17 @@ def test_to_pil_inverts_to_nchw():
     assert abs(int(px[0]) - 10) <= 2 and abs(int(px[2]) - 30) <= 2
 
 
+def test_validate_decoded_rejects_invalid_frames():
+    good = np.random.default_rng(0).random((1, 3, 8, 8)).astype(np.float32)
+    lcm.validate_decoded(good)
+    bad = good.copy()
+    bad[0, 0, 0, 0] = np.nan
+    with pytest.raises(RuntimeError, match="NaN"):
+        lcm.validate_decoded(bad)
+    with pytest.raises(RuntimeError, match="constant"):
+        lcm.validate_decoded(np.zeros((1, 3, 8, 8), dtype=np.float32))
+
+
 def test_colorize_changes_only_masked_region():
     src = Image.new("RGB", (16, 16), (128, 128, 128))
     mask = Image.new("L", (16, 16), 0)

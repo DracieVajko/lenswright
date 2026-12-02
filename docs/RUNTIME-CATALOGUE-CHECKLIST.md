@@ -169,7 +169,7 @@ test or measured artifact exists.
 - [x] Installed models link to catalogue records without duplicating IDs.
 - [ ] Model variants/quantizations and compatible LoRA families recorded.
 - [x] Official source/runtime links and snapshot date.
-- [ ] Commercial-use/licence warnings.
+- [x] Commercial-use/licence warnings.
 
 ### Creative Studios
 
