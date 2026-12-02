@@ -227,6 +227,12 @@ Java_eu_dracievajko_lenswright_SmolVlmEngine_llamaGenerateCaption(
 
     const int limit = max_tokens <= 0 ? 256 : (max_tokens > 512 ? 512 : max_tokens);
     std::string out;
+    llama_batch batch = llama_batch_init(1, 0, 1);
+    if (batch.token == nullptr) {
+        VLM_LOGE("generate: batch init failed");
+        llama_sampler_free(smpl);
+        return nullptr;
+    }
     for (int i = 0; i < limit && n_past < kCtxSize - 4; ++i) {
         const llama_token tok = llama_sampler_sample(smpl, h->ctx, -1);
         if (llama_vocab_is_eog(h->vocab, tok)) {
@@ -236,7 +242,6 @@ Java_eu_dracievajko_lenswright_SmolVlmEngine_llamaGenerateCaption(
         const int n = llama_token_to_piece(h->vocab, tok, buf, sizeof(buf), 0, true);
         if (n > 0) out.append(buf, n);
 
-        llama_batch batch = llama_batch_init(1, 0, 1);
         batch.token[0] = tok;
         batch.pos[0] = n_past;
         batch.n_seq_id[0] = 1;
@@ -244,14 +249,14 @@ Java_eu_dracievajko_lenswright_SmolVlmEngine_llamaGenerateCaption(
         batch.logits[0] = 1;
         batch.n_tokens = 1;
         if (llama_decode(h->ctx, batch) != 0) {
-            llama_batch_free(batch);
             VLM_LOGE("generate: decode failed at token %d", i);
+            llama_batch_free(batch);
             llama_sampler_free(smpl);
             return nullptr;
         }
-        llama_batch_free(batch);
         ++n_past;
     }
+    llama_batch_free(batch);
     llama_sampler_free(smpl);
 
     VLM_LOGI("generate: %zu chars", out.size());
