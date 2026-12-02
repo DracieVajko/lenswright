@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from dataclasses import dataclass
 from enum import Enum
 
@@ -115,10 +116,38 @@ class AIClient:
                 model=os.getenv("CUSTOM_AI_MODEL", "default"),
             ))
 
-        # Set default provider: prefer explicit LENSWRIGHT_AI_PROVIDER, else first configured
+        # Lenswright settings namespace (LENSWRIGHT_LLM_*): the WebUI/Android
+        # settings and action extraction must see the same provider.
+        ls_provider = os.getenv("LENSWRIGHT_LLM_PROVIDER", "").strip().lower()
+        if ls_provider and ls_provider not in ("none", "disabled"):
+            mapping = {
+                "openai": AIProvider.OPENAI,
+                "anthropic": AIProvider.ANTHROPIC,
+                "gemini": AIProvider.GOOGLE,
+                "google": AIProvider.GOOGLE,
+                "ollama": AIProvider.OLLAMA,
+                "lmstudio": AIProvider.LM_STUDIO,
+                "lm_studio": AIProvider.LM_STUDIO,
+                "custom": AIProvider.CUSTOM,
+                "mistral": AIProvider.CUSTOM,
+                "llamacpp": AIProvider.CUSTOM,
+            }
+            prov = mapping.get(ls_provider)
+            if prov is not None:
+                self.add_provider("lenswright", AIProviderConfig(
+                    provider=prov,
+                    api_key=os.getenv("LENSWRIGHT_LLM_API_KEY", "").strip() or None,
+                    base_url=os.getenv("LENSWRIGHT_LLM_BASE_URL", "").strip().rstrip("/") or None,
+                    model=os.getenv("LENSWRIGHT_LLM_MODEL", "").strip() or "default",
+                ))
+
+        # Set default provider: prefer explicit LENSWRIGHT_AI_PROVIDER, else the
+        # settings namespace, else first configured.
         env_provider = os.getenv("LENSWRIGHT_AI_PROVIDER")
         if env_provider and env_provider in self._providers:
             self._default_provider = env_provider
+        elif "lenswright" in self._providers:
+            self._default_provider = "lenswright"
         elif self._providers:
             self._default_provider = next(iter(self._providers))
 
