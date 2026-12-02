@@ -22,7 +22,10 @@ object AudioDecoder {
 
 /** Decode audio bytes to a 16 kHz mono FloatArray in the range [-1.0f, 1.0f]. */
     fun decodeToPcmFloats(audioBytes: ByteArray, tempDir: File): FloatArray {
-        if (audioBytes.isEmpty()) lastError = "decode failed"; return FloatArray(0)
+        if (audioBytes.isEmpty()) {
+            lastError = "decode failed"
+            return FloatArray(0)
+        }
 
 // Try the fast WAV parser first
         if (isWavFormat(audioBytes)) {
@@ -37,7 +40,8 @@ object AudioDecoder {
             return decodeFileWithMediaCodec(tempFile)
         } catch (e: Exception) {
             e.printStackTrace()
-            lastError = "decode failed"; return FloatArray(0)
+            lastError = "decode failed"
+            return FloatArray(0)
         } finally {
             tempFile.delete()
         }
@@ -137,7 +141,10 @@ return null // Unsupported WAV shape, fall back to MediaCodec
                     break
                 }
             }
-            if (audioTrackIndex == -1) lastError = "decode failed"; return FloatArray(0)
+            if (audioTrackIndex == -1) {
+                lastError = "decode failed"
+                return FloatArray(0)
+            }
 
             extractor.selectTrack(audioTrackIndex)
             val format = extractor.getTrackFormat(audioTrackIndex)
@@ -186,7 +193,10 @@ return null // Unsupported WAV shape, fall back to MediaCodec
             extractor.release()
         }
 
-        if (pcmBytes.isEmpty()) lastError = "decode failed"; return FloatArray(0)
+        if (pcmBytes.isEmpty()) {
+            lastError = "decode failed"
+            return FloatArray(0)
+        }
 
 // Convert decoded 16-bit PCM bytes to shorts
         val byteArr = pcmBytes.toByteArray()
