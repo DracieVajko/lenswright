@@ -1,6 +1,7 @@
 # Lenswright Runtime & Catalogue Checklist
 
 Source specification: `docs/specs/2026-12-02-lenswright-runtime-and-catalogue.md`
+Runtime package contract: `docs/RUNTIME-PACKAGES.md`
 Curated model data: `data/catalogue/`
 Status: in progress. Every box is evidence-gated: only checked after the linked
 test or measured artifact exists.
@@ -76,7 +77,7 @@ test or measured artifact exists.
 - [x] Peak memory estimator for diffusion (encoders, denoiser, VAE, latents, attention workspace, resolution/batch).
 - [x] Peak memory estimator for VLM and audio.
 - [x] Download size separate from peak inference memory.
-- [ ] Disk-space check before install.
+- [x] Disk-space check before install.
 - [ ] Single heavy-job reservation and conflict prevention.
 - [ ] Cancellation and release on failure.
 - [ ] No same-OOM automatic retry.
@@ -95,10 +96,10 @@ test or measured artifact exists.
 
 ## Phase 5 — PC host, package manager and workers
 
-- [ ] PC WebUI never owns hardware inference.
-- [ ] FastAPI Core exposes local API/WebSocket.
-- [ ] Runtime catalogue and dependency resolution.
-- [ ] OS/architecture/device validation.
+- [x] PC WebUI never owns hardware inference.
+- [x] FastAPI Core exposes local API/WebSocket.
+- [x] Runtime catalogue and dependency resolution.
+- [x] OS/architecture/device validation.
 - [ ] Download size, installed size, resume, cancel.
 - [ ] SHA-256 and signature verification before activation.
 - [ ] Staged install, atomic activation, version pinning, rollback, uninstall.
@@ -139,8 +140,8 @@ test or measured artifact exists.
 ## Phase 8 — Doctor, benchmark and compatibility database
 
 - [ ] Lenswright Doctor checks profile, runtimes, hashes, drivers, initialization, model integrity, disk, memory, operators, workers, permissions, crashes.
-- [ ] Doctor results `PASS`/`WARNING`/`FAIL`/`NOT_CHECKED`/`NOT_APPLICABLE` with evidence and timestamp.
-- [ ] No destructive repair without explicit confirmation.
+- [x] Doctor results `PASS`/`WARNING`/`FAIL`/`NOT_CHECKED`/`NOT_APPLICABLE` with evidence and timestamp.
+- [x] No destructive repair without explicit confirmation.
 - [ ] Benchmark Lab records load time, TTFT, tokens/s, peak RAM/VRAM, context, thermal change and stability.
 - [ ] Image benchmark records first-image latency, images/min, resolution, peak memory and validity.
 - [ ] Audio benchmark records RTF, latency, memory and accuracy where ground truth exists.

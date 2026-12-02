@@ -44,9 +44,11 @@ from unified.engine import init_diffusion_engine, try_real_inpaint
 from unified import catalogue as catalogue_mod
 from unified.compatibility import evaluate as evaluate_compatibility
 from unified.device_profile import device_profile
+from unified import doctor as doctor_mod
+from unified import runtime_packages as runtime_packages_mod
 from unified.registry import build_registry
 from unified.resident_model import ModelLoadingError, ResidentModelGate
-from unified.runtime_registry import get_runtime_registry
+from unified.runtime_registry import get_manifest, get_runtime_registry
 from unified.upscale import (
     upscale_image_b64,
 )
@@ -822,6 +824,68 @@ def get_runtime(runtime_id: str):
     return row
 
 
+RUNTIME_PACKAGES_DIR = Path(__file__).resolve().parent / "runtime_packages"
+
+
+@app.get("/v1/runtime-packages")
+def list_runtime_packages():
+    return {"packages": runtime_packages_mod.installed_packages(
+        RUNTIME_PACKAGES_DIR), "path": str(RUNTIME_PACKAGES_DIR)}
+
+
+@app.post("/v1/runtime-packages/{runtime_id}/install")
+def install_runtime_package(runtime_id: str, confirm: bool = False):
+    """Install one declared artifact. Requires explicit confirmation."""
+    if not confirm:
+        return JSONResponse(status_code=400, content={
+            "error": "install requires confirm=true"})
+    registry = get_runtime_registry()
+    row = registry.get(runtime_id)
+    if row is None:
+        return JSONResponse(status_code=404, content={
+            "error": f"unknown runtime: {runtime_id}"})
+    if not row.get("platform_compatible"):
+        return JSONResponse(status_code=400, content={
+            "error": "runtime does not support this platform/architecture",
+            "platforms": row.get("platforms"),
+            "architectures": row.get("architectures")})
+    manifests = {r["runtime_id"]: r for r in registry.list()}
+    try:
+        order = runtime_packages_mod.resolve_order(runtime_id, manifests)
+    except runtime_packages_mod.PackageError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+    missing = [dep for dep in order[:-1] if not manifests[dep]["installed"]]
+    if missing:
+        return JSONResponse(status_code=409, content={
+            "error": "dependencies are not installed",
+            "dependencies": missing})
+    manifest = get_manifest(runtime_id)
+    if manifest is None:
+        return JSONResponse(status_code=404, content={
+            "error": f"unknown runtime: {runtime_id}"})
+    artifact = dict(manifest.artifact)
+    artifact.setdefault("version", row.get("version"))
+    try:
+        record = runtime_packages_mod.install_package(
+            runtime_id, artifact, RUNTIME_PACKAGES_DIR)
+    except runtime_packages_mod.PackageError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+    return {"installed": record, "order": order}
+
+
+@app.delete("/v1/runtime-packages/{runtime_id}")
+def uninstall_runtime_package(runtime_id: str):
+    try:
+        removed = runtime_packages_mod.uninstall_package(
+            runtime_id, RUNTIME_PACKAGES_DIR)
+    except runtime_packages_mod.PackageError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+    if not removed:
+        return JSONResponse(status_code=404, content={
+            "error": f"runtime package not installed: {runtime_id}"})
+    return {"runtime_id": runtime_id, "removed": True}
+
+
 @app.get("/v1/catalogue/models")
 def catalogue_models(platform: str = "", category: str = "", tier: str = "",
                      q: str = "", license: str = "", runtime: str = "",
@@ -886,6 +950,12 @@ def catalogue_categories(platform: str = ""):
 def get_device_profile():
     """Best-effort host profile; never loads a model or initializes an engine."""
     return device_profile()
+
+
+@app.get("/v1/doctor")
+def get_doctor():
+    """Read-only diagnostics; never repairs, downloads or loads a model."""
+    return doctor_mod.run_doctor()
 
 
 @app.get("/v1/images/progress/{request_id}")
@@ -1354,6 +1424,10 @@ def models_install(req: InstallRequest):
         return _mm.start_install(req.id)
     except KeyError as e:
         return JSONResponse(status_code=404, content={"error": str(e).strip("'")})
+    except _mm.InsufficientDiskError as e:
+        return JSONResponse(status_code=409, content={
+            "error": str(e), "required_gb": e.required_gb,
+            "free_gb": e.free_gb})
 
 
 @app.post("/v1/models/uninstall")

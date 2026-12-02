@@ -1,6 +1,7 @@
 package eu.dracievajko.lenswright
 
 import android.content.Context
+import android.os.StatFs
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -258,6 +259,19 @@ class ModelDownloader(private val ctx: Context) {
         val staging = stagingDir(asset.id)
         var completed = 0L
         try {
+            val available = runCatching {
+                modelsDir().mkdirs()
+                StatFs(modelsDir().absolutePath).availableBytes
+            }.getOrNull()
+            if (available != null) {
+                spaceRefusal(st.bytesTotal * 2 + 512L * 1024 * 1024, available)
+                    ?.let { reason ->
+                        st.state = InstallState.FAILED
+                        st.error = reason
+                        Log.w(TAG, "download ${asset.id} refused: $reason")
+                        return
+                    }
+            }
             asset.files.forEachIndexed { index, file ->
                 currentCoroutineContext().ensureActive()
                 st.state = InstallState.DOWNLOADING
@@ -549,5 +563,13 @@ class ModelDownloader(private val ctx: Context) {
     companion object {
         private const val TAG = "ModelDownloader"
         private const val KEY_CUSTOM = "custom_models"
+
+        /** Null when the download+staging copy fits; otherwise a human reason. */
+        fun spaceRefusal(requiredBytes: Long, availableBytes: Long): String? {
+            if (availableBytes >= requiredBytes) return null
+            val needMb = requiredBytes / 1048576
+            val freeMb = availableBytes / 1048576
+            return "insufficient disk: need about ${needMb} MB, free ${freeMb} MB"
+        }
     }
 }
