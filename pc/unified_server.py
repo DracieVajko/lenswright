@@ -46,6 +46,7 @@ from unified.compatibility import evaluate as evaluate_compatibility
 from unified.device_profile import device_profile
 from unified import doctor as doctor_mod
 from unified import runtime_packages as runtime_packages_mod
+from unified import studios as studios_mod
 from unified.registry import build_registry
 from unified.resident_model import ModelLoadingError, ResidentModelGate
 from unified.runtime_registry import get_manifest, get_runtime_registry
@@ -519,7 +520,12 @@ class UpscaleRequest(BaseModel):
     request_id: str | None = ""
 
 class InstallRequest(BaseModel):
-    id: str = ""
+    id: str
+
+
+class StudioRecommendRequest(BaseModel):
+    brief: str
+    platform: str = "pc"
 
 
 class WarmRequest(BaseModel):
@@ -944,6 +950,41 @@ def catalogue_categories(platform: str = ""):
         return JSONResponse(status_code=400, content={
             "error": f"unknown platform: {platform}"})
     return {"categories": catalogue_mod.categories(selected)}
+
+
+@app.get("/v1/studios")
+def list_studios(platform: str = "pc"):
+    selected = platform.strip().lower() or "pc"
+    if selected not in catalogue_mod.PLATFORMS:
+        return JSONResponse(status_code=400, content={
+            "error": f"unknown platform: {platform}"})
+    return {"studios": studios_mod.list_studios(selected),
+            "platform": selected}
+
+
+@app.get("/v1/studios/{studio_id}")
+def studio_detail(studio_id: str, platform: str = "pc"):
+    selected = platform.strip().lower() or "pc"
+    if selected not in catalogue_mod.PLATFORMS:
+        return JSONResponse(status_code=400, content={
+            "error": f"unknown platform: {platform}"})
+    row = studios_mod.studio_detail(studio_id, selected)
+    if row is None:
+        return JSONResponse(status_code=404, content={
+            "error": f"unknown studio: {studio_id}"})
+    return row
+
+
+@app.post("/v1/studios/recommend")
+def studio_recommend(req: StudioRecommendRequest):
+    selected = req.platform.strip().lower() or "pc"
+    if selected not in catalogue_mod.PLATFORMS:
+        return JSONResponse(status_code=400, content={
+            "error": f"unknown platform: {req.platform}"})
+    try:
+        return studios_mod.recommend(req.brief, selected, device_profile())
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
 
 
 @app.get("/v1/device/profile")
