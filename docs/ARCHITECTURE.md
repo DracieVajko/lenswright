@@ -26,6 +26,14 @@ Core principles:
 - **Honest errors**: unavailable features return `503 will-not-load` with a reason.
 - **Lazy models**: weights are never bundled; they are downloaded on demand.
 
+### API security
+
+- Default bind is `127.0.0.1`; no auth is required for local-only use.
+- Set `LENSWRIGHT_API_TOKEN` to require `Authorization: Bearer <token>` on every
+  `/v1/*` route except `/health`.
+- CORS is default-deny; browser origins opt in with `LENSWRIGHT_CORS_ORIGINS`.
+- Host headers are allowlisted; add LAN names with `LENSWRIGHT_ALLOWED_HOSTS`.
+
 ---
 
 ## 2. Repository map
@@ -213,8 +221,8 @@ loop, HF snapshots stop between files (per-file `hf_hub_download`).
 ### 4.9 WebUI
 
 `pc/webui_unified.html`:
-- Tabs: Text-to-image, Image-to-image, Inpaint (canvas mask), Upscale,
-  Transcribe, Caption, Tools, Models, Settings.
+- Tabs: Overview, Generate, Transcribe, Upscale, Caption, Edit & Inpaint,
+  Tools, Outputs, Models, Settings, Tasks.
 - Positive + negative prompt, guidance, resolution (256/512/768/custom), quality.
 - Console: scrollable, selectable, copy/clear.
 - Models: catalog grouped by kind, install/uninstall, **Stop** for downloads.
@@ -227,7 +235,8 @@ loop, HF snapshots stop between files (per-file `hf_hub_download`).
 ### 5.1 Process model
 
 - `MainActivity` hosts a native UI with a horizontal tab bar:
-  **Server / Generate / Transcribe / Upscale / Caption / Inpaint / Tools**.
+  **Overview / Generate / Transcribe / Upscale / Caption / Edit & Inpaint /
+  Tools / Outputs / Models / Settings / Tasks**.
 - Tabs can be tapped or swiped (slide + fade).
 - `DiffusionService` is a **foreground service** that owns the Ktor server, so it
   keeps running when the app is backgrounded.
@@ -316,7 +325,8 @@ Returns `engine=cpu-harmonize`.
   badges + Save. Results are indexed for the searchable library.
 - **Transcribe**: file picker (`Recordings`), audio model spinner, language,
   → transcript + Save.
-- **Upscale**: image picker + 2× (engine is experimental; endpoint returns 503).
+- **Upscale**: image picker + 2x/3x/4x via Real-ESRGAN NCNN (Vulkan, CPU
+  fallback); 503 only when the model/engine is unavailable.
 - **Caption**: image picker -> caption (live via SmolVLM2 on Android, Qwen3-VL-2B on PC).
 - **Inpaint**: image + mask + mode + color + prompt/negative/guidance/strength →
   preview + Save.
@@ -448,7 +458,7 @@ Android storage: `/storage/emulated/0/Android/data/eu.odysseus.diffusion/files/m
 | Image backend | torch/diffusers, ONNX fallback | ONNX only (QDQ) |
 | Inpaint | ONNX or diffusers | ONNX |
 | Harmonize | CPU | CPU |
-| Upscale | Real-ESRGAN (torch) / Pillow | stub (1×1 PNG; 503 if the model is not installed) |
+| Upscale | Real-ESRGAN (torch) / Pillow | Real-ESRGAN NCNN (Vulkan/CPU) |
 | Caption/chat | Qwen3-VL-2B (PC) / SmolVLM2 (Android) | live |
 | Audio | faster-whisper / WhisperApi | whisper.cpp JNI |
 | FFmpeg | full presets | 503 (no binary) |
@@ -478,8 +488,8 @@ curl -F "file=@audio.wav" -F "language=en" http://<host>:8101/v1/audio/transcrip
 ## 11. Known limitations
 
 - **Android VLM** (caption/chat): SmolVLM2 runtime (live).
-- **Android upscale**: Real-ESRGAN engine not implemented; the endpoint returns a
-  1×1 stub PNG when the model is installed, 503 otherwise.
+- **Android upscale**: Real-ESRGAN NCNN engine (Vulkan/CPU), live when the model
+  is installed; 503 otherwise.
 - **Android FFmpeg**: no binary → 503.
 - **PC with CPU-only onnxruntime**: image generation is CPU-bound; install
   `onnxruntime-gpu` (CUDA) or `onnxruntime-directml` for GPU.

@@ -32,6 +32,10 @@ from unified.llm_monitor import acquire, loaded_models, release_model
 
 logger = logging.getLogger(__name__)
 
+
+class ProviderUnavailable(RuntimeError):
+    """A strict external-LLM call could not produce a response."""
+
 # ---------------------------------------------------------------------------
 # Default prompts per operation. Override with LENSWRIGHT_PROMPT_<OPERATION> env var.
 # ---------------------------------------------------------------------------
@@ -163,6 +167,7 @@ def process_with_external_llm(
     instruction: str = "cleanup",
     target_lang: str = "en",
     operation: str | None = None,
+    strict: bool = False,
 ) -> str:
     """Send text to an external LLM provider and return the processed result.
 
@@ -182,10 +187,14 @@ def process_with_external_llm(
 
     if provider in ("none", "", "disabled"):
         logger.info("No external LLM provider configured; skipping post-processing")
+        if strict:
+            raise ProviderUnavailable("no external LLM provider configured")
         return text
 
     if not cfg["base_url"]:
         logger.warning("LLM provider %s configured but no base URL set", provider)
+        if strict:
+            raise ProviderUnavailable(f"LLM provider {provider} has no base URL")
         return text
 
     # Local AI resource gate: respect the configured concurrent-model limit.
@@ -197,6 +206,8 @@ def process_with_external_llm(
     acquired = acquire(model)
     if not acquired:
         logger.warning("Could not acquire an LLM slot in time; skipping post-processing")
+        if strict:
+            raise ProviderUnavailable("could not acquire an LLM slot in time")
         return text
 
     resolved_instruction = _resolve_instruction(instruction, operation, target_lang)
@@ -221,10 +232,14 @@ def process_with_external_llm(
         if result:
             return result.strip()
         logger.warning("External LLM returned empty response")
+        if strict:
+            raise ProviderUnavailable("external LLM returned an empty response")
         return text
 
     except Exception as e:
         logger.warning("External LLM call failed: %s", str(e)[:200])
+        if strict:
+            raise ProviderUnavailable(str(e)[:300]) from e
         return text
     finally:
         if acquired and not before_loaded:

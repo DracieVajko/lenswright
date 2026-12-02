@@ -18,3 +18,14 @@ def test_wrong_token_is_401(monkeypatch):
     r = c.get("/v1/models", headers={"Authorization": "Bearer wrong"})
     assert r.status_code == 401
     assert r.json()["error"] == "unauthorized"
+
+
+def test_untrusted_host_is_rejected():
+    c = TestClient(us.app, base_url="http://evil.example")
+    assert c.get("/health").status_code == 400
+
+
+def test_cors_is_not_wildcard():
+    c = TestClient(us.app, base_url="http://localhost")
+    r = c.get("/health", headers={"Origin": "https://evil.example"})
+    assert r.headers.get("access-control-allow-origin") is None
