@@ -74,7 +74,7 @@ object GenerateMath {
     fun randomSeed(): Long =
         (System.nanoTime() and MAX_SEED).takeIf { it != 0L } ?: 42L
 
-    /** Seeds for n images; a locked base seed increments per image. */
+    /** Seeds for n images; a locked base seed increments and wraps per image. */
     fun seeds(base: Long, n: Int): List<Long> =
-        (0 until n.coerceAtLeast(1)).map { clampSeed(base + it) }
+        (0 until n.coerceAtLeast(1)).map { (base + it) and MAX_SEED }
 }
