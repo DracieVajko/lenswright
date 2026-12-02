@@ -492,7 +492,7 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <div><label><input type="checkbox" id="trvad"> Silero VAD (skip silence; falls back to full audio)</label></div>
 </div>
 <div class="row">
-<div><label>Post-process (Gemma4 E2B, loads on first use)</label><select id="trpp"><option value="" selected>none</option><option value="cleanup">cleanup (fix spelling/punctuation)</option><option value="translate">translate</option><option value="summarize">summarize</option><option value="rewrite">rewrite</option></select></div>
+<div><label>Post-process (configured LLM provider)</label><select id="trpp"><option value="" selected>none</option><option value="cleanup">cleanup (fix spelling/punctuation)</option><option value="translate">translate</option><option value="summarize">summarize</option><option value="rewrite">rewrite</option></select></div>
 <div><label>Post-process target language</label><select id="trpplang"><option value="sk" selected>sk</option><option value="cs">cs</option><option value="en">en</option><option value="de">de</option><option value="pl">pl</option><option value="uk">uk</option><option value="hu">hu</option></select></div>
 </div>
 <button class="go ico-btn" id="btnTr" onclick="generateTr()" style="justify-content:center"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Transcribe</button>
@@ -623,7 +623,7 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <div id="taskScheduleOpts" style="margin-top:8px"></div>
 <label>Steps (comma-separated: check_folder,transcribe,llm_process,delete_source,save_output)</label><input type="text" id="taskSteps" value="check_folder,transcribe,delete_source,save_output">
 <label>Transcription model</label><select id="taskModel"><option value="turbo">turbo</option><option value="small">small</option><option value="medium">medium</option></select>
-<label>LLM provider (optional)</label><select id="taskLlm"><option value="none">none</option><option value="gemma">gemma</option><option value="pc">pc</option></select>
+<label>LLM provider (optional)</label><select id="taskLlm"><option value="none">none</option><option value="configured">configured (Settings)</option></select>
 <button class="go" onclick="createTask()" style="margin-top:8px">Create task</button>
 </div>
 <div id="taskResult" style="margin-top:var(--space-4)"></div>
@@ -1525,7 +1525,7 @@ async function generateTr(){
     fd.append('post_process_operation', pp);
     fd.append('post_process_lang', document.getElementById('trpplang').value || 'sk');
   }
-  btn.disabled = true; btn.textContent = pp ? 'Transcribing + Gemma4…' : 'Transcribing…';
+  btn.disabled = true; btn.textContent = pp ? 'Transcribing + LLM…' : 'Transcribing…';
   log('POST /v1/audio/transcriptions model='+model+' file='+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB) split='+split);
   const t0 = Date.now();
   try {

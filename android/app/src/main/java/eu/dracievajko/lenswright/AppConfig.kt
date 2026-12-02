@@ -25,7 +25,7 @@ object AppConfig {
 
     /** LLM provider for post-processing: "gemma" (on-device), "gemini" (Gemini Nano),
      *  "openai", "mistral", "custom" (OpenAI-compatible), "pc" (forward to PC server). */
-    @Volatile var llmProvider: String = "gemma"
+    @Volatile var llmProvider: String = "none"
 
     /** Base URL for the LLM provider (OpenAI-compatible). Empty = provider default. */
     @Volatile var llmBaseUrl: String = ""

@@ -941,6 +941,9 @@ async def edits(
     request_id: str = Form(default=""),
 ):
     rid = request_id or f"req-{uuid.uuid4().hex[:8]}"
+    if n != 1:
+        return JSONResponse(status_code=400, content={
+            "error": "edits supports n=1; use /v1/images/generations for variations"})
     model_id = _resolve_image_model(model)
     try:
         _manager.ensure("image", model_id)
@@ -1514,7 +1517,9 @@ def models_delete(req: DeleteModelRequest):
 
 
 from unified.media_routes import (
+    _output_path,  # noqa: F401  (test/API compatibility)
     _store_b64,
+    _transcribe_with_vad,  # noqa: F401  (test/API compatibility)
     ALLOWED_WHISPER,
 )
 from unified.media_routes import router as media_router

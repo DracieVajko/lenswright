@@ -1402,7 +1402,6 @@ async def transcriptions(
             return JSONResponse(status_code=400, content={"error": "download failed",
                                                          "detail": str(e)[:200]})
         content = Path(tmp_wav).read_bytes()
-        Path(tmp_wav).name
         suffix = ".wav"
         up = None
     if up is None and not url:
@@ -1417,7 +1416,10 @@ async def transcriptions(
     if device and device.strip().lower() not in ("cuda", "cpu", ""):
         return JSONResponse(status_code=400, content={"error": "Unknown device"})
     # Validate file extension - support audio and video
-    suffix = os.path.splitext(up.filename or "")[1].lower() or ".wav"
+    if up is not None:
+        suffix = os.path.splitext(up.filename or "")[1].lower() or ".wav"
+    else:
+        suffix = ".wav"
     VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".flv", ".wmv", ".mpeg", ".mpg", ".3gp", ".ts"}
     AUDIO_EXTS = {".wav", ".mp3", ".m4a", ".flac", ".ogg", ".opus", ".webm", ".aac", ".wma"}
     all_exts = VIDEO_EXTS | AUDIO_EXTS
@@ -1524,8 +1526,14 @@ async def transcriptions(
                         "detail": str(e)[:200]})
                 logger.warning("local whisper missing (%s), proxy %s",
                                  str(e)[:120], _us().WHISPER_SERVICE_URL)
+                service = _us().WHISPER_SERVICE_URL.rstrip("/")
+                if service in ("http://127.0.0.1:4444", "http://localhost:4444"):
+                    return JSONResponse(status_code=503, content={
+                        "error": "no local Whisper; :4444 is the legacy shim back to this server",
+                        "detail": "Install faster-whisper or set UNIFIED_WHISPER_URL to a real ASR service."})
                 proxied = transcribe_via_service(
-                    _us().WHISPER_SERVICE_URL, content, up.filename or "audio.wav",
+                    service, content,
+                    (up.filename if up is not None else "audio.wav"),
                     wanted, language)
                 if proxied is not None:
                     text, lang = proxied

@@ -130,7 +130,7 @@ def transcribe_with_vad(
     speech_segments = detect_speech_segments(audio_path, sample_rate=sample_rate)
 
     if not speech_segments:
-        return "", "en", []
+        return "", language or "unknown", []
 
     # Extract speech segments and transcribe each
     import tempfile
@@ -144,6 +144,7 @@ def transcribe_with_vad(
         wav = resampler(wav)
 
     all_text_parts = []
+    detected = None
     for start_sec, end_sec in speech_segments:
         start_sample = int(start_sec * sample_rate)
         end_sample = int(end_sec * sample_rate)
@@ -159,6 +160,8 @@ def transcribe_with_vad(
             text, _lang = transcribe_fn(tmp_path, language)
             if text:
                 all_text_parts.append(text)
+            if _lang and not detected:
+                detected = _lang
         finally:
             try:
                 os.remove(tmp_path)
@@ -166,4 +169,4 @@ def transcribe_with_vad(
             except Exception:
                 pass
 
-    return " ".join(all_text_parts), language or "en", speech_segments
+    return " ".join(all_text_parts), detected or language or "unknown", speech_segments
