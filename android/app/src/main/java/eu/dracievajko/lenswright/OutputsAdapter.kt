@@ -23,6 +23,7 @@ class OutputsAdapter(
     private val items: MutableList<OutputFile>,
     private val onItemClick: (OutputFile) -> Unit,
     private val onDelete: (OutputFile) -> Unit,
+    private val selectable: Boolean = true,
 ) : ArrayAdapter<OutputFile>(context, 0, items) {
 
     private val inflater: LayoutInflater = LayoutInflater.from(context)
@@ -85,6 +86,7 @@ class OutputsAdapter(
         val tvPrompt: TextView = view.findViewById(R.id.tvOutputPrompt)
         val ivDelete: ImageView = view.findViewById(R.id.ivOutputDelete)
 
+        cb.visibility = if (selectable) View.VISIBLE else View.GONE
         cb.isChecked = selectedIndices.contains(position)
         tvName.text = item.name
 
@@ -128,9 +130,9 @@ class OutputsAdapter(
             if (isChecked) selectedIndices.add(position) else selectedIndices.remove(position)
         }
 
-        // Item click: toggle selection and open the file.
+        // Item click: toggle selection (dialog) or just open the file (library).
         view.setOnClickListener {
-            cb.isChecked = !cb.isChecked
+            if (selectable) cb.isChecked = !cb.isChecked
             onItemClick(item)
         }
 
