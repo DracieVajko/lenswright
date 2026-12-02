@@ -199,7 +199,6 @@ class TodoHandler(ActionHandler):
         # Remove None values
         payload = {k: v for k, v in payload.items() if v is not None}
 
-        import httpx
         try:
             resp = httpx.post(
                 "https://api.todoist.com/sync/v9/tasks",
@@ -443,20 +442,6 @@ def get_action_router() -> ActionRouter:
     if _action_router is None:
         _action_router = ActionRouter()
     return _action_router
-
-
-def reset_action_router() -> None:
-    global _action_router
-    _action_router = None
-    _action_router = ActionRouter()
-
-
-def route_action(
-    action: Action,
-) -> dict:
-    """Process a single action through the router."""
-    router = get_action_router()
-    return router.route(action)
 
 
 def route_actions(
