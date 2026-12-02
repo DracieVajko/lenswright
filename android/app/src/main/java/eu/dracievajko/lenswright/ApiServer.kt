@@ -335,6 +335,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 "generate" -> {
                     val modelId = job.getOrElse("model") { "lcm-dreamshaper-int8-onnx" }
                     if (!downloader.isReady(modelId)) throw ModelWillNotLoadError("model $modelId not downloaded", -1, -1)
+                    switchTo("image", modelId)
                     if (!LcmOnnxEngine.isReady()) {
                         manager.setLoading(modelId, true)
                         try {
@@ -543,8 +544,26 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         if (RemoteProxy.isRemoteMode() || RemoteProxy.isAutoMode()) {
             intercept(io.ktor.server.application.ApplicationCallPipeline.Call) {
                 val path = call.request.path()
-                if (!path.startsWith("/v1/live/") && !path.startsWith("/v1/realtime") && RemoteProxy.forward(call)) {
-                    finish()
+                if (path.startsWith("/v1/live/") || path.startsWith("/v1/realtime")) return@intercept
+                val outcome = RemoteProxy.forward(call)
+                when (outcome.status) {
+                    RemoteProxy.ForwardStatus.FORWARDED -> finish()
+                    RemoteProxy.ForwardStatus.FAILED -> {
+                        if (RemoteProxy.isRemoteMode()) {
+                            // Explicit remote mode must not silently run on
+                            // the phone when the PC is unreachable.
+                            call.respond(
+                                HttpStatusCode.BadGateway,
+                                jsonOf(
+                                    "error" to "remote server unavailable",
+                                    "detail" to (outcome.error ?: AppConfig.remoteHost),
+                                ),
+                            )
+                            finish()
+                        }
+                        // Auto mode keeps the local fallback.
+                    }
+                    RemoteProxy.ForwardStatus.NOT_CONFIGURED -> Unit
                 }
             }
         }
@@ -1275,7 +1294,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val seeds = GenerateMath.seeds(baseSeed, req.n)
                 // Serialize the heavy path: init + UNet steps.
                 val generated = withContext(heavyDispatcher) {
-                    WhisperLib.release()
+                    switchTo("image", modelId)
                     if (!LcmOnnxEngine.isReady()) {
                         requireMemory(1400, "the LCM image engine")
                         requireThermal(ctx)
@@ -1298,7 +1317,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                             seed = seeds[i],
                         )
                         if (bmp == null) {
-                            LcmOnnxEngine.release()
+                            EngineRelease.releaseLcm()
                             throw ModelWillNotLoadError("LCM generation failed: " + LcmOnnxEngine.lastError, -1, -1)
                         }
                         val baos = java.io.ByteArrayOutputStream()
@@ -1398,6 +1417,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 lastImageUse = System.currentTimeMillis()
                 lastHeavyUse = lastImageUse
                 val out = withContext(heavyDispatcher) {
+                    switchTo("image", modelId)
                     if (!LcmOnnxEngine.isReady()) {
                         requireMemory(1400, "the LCM image engine")
                         manager.setLoading(modelId, true)
@@ -1455,6 +1475,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 lastImageUse = t0
                 lastHeavyUse = t0
                 val out = withContext(heavyDispatcher) {
+                    switchTo("image", modelId)
                     if (!LcmOnnxEngine.isReady()) {
                         requireMemory(1400, "the LCM image engine")
                         manager.setLoading(modelId, true)
@@ -1534,6 +1555,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 lastImageUse = t0
                 lastHeavyUse = t0
                 val out = withContext(heavyDispatcher) {
+                    switchTo("image", modelId)
                     if (!LcmOnnxEngine.isReady()) {
                         requireMemory(1400, "the LCM image engine")
                         manager.setLoading(modelId, true)
@@ -2650,29 +2672,27 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
 /** Switch the resident model; release engines when leaving their kind. */
     private fun switchTo(kind: String, id: String): String {
         val prev = manager.status().loadedKind
-        if (prev == "audio" && kind != "audio") WhisperLib.release()
+        if (prev == "audio" && kind != "audio") EngineRelease.releaseWhisper()
         if (prev == "upscale" && kind != "upscale") {
-            RealEsrganNcnnEngine.release()
-            RealEsrganOnnxEngine.release()
+            EngineRelease.releaseUpscalers()
         }
         if (prev == "vlm" && kind != "vlm") {
-            SmolVlmEngine.release()
+            EngineRelease.releaseVlm()
             }
         // Image stays resident for the common generate -> inpaint flow and is
         // freed as soon as another heavy engine needs the RAM. Audio was missing
         // here: LCM (~2-3 GB) plus whisper made the system kill the process with
         // LOW_MEMORY during a transcription run (pid 21358, 2026-10-27 10:33).
         if (prev == "image" && kind != "image") {
-            LcmOnnxEngine.release()
+            EngineRelease.releaseLcm()
         }
         // The colorizer holds its own ORT session; free it as soon as another
         // kind needs the RAM (it is cheap to reload).
         if (prev == "colorize" && kind != "colorize") {
-            ColorizeEngine.release()
+            EngineRelease.releaseColorize()
         }
         if (kind == "audio" && RealEsrganNcnnEngine.isReady()) {
-            RealEsrganNcnnEngine.release()
-            RealEsrganOnnxEngine.release()
+            EngineRelease.releaseUpscalers()
         }
         return manager.ensure(kind, id)
     }
@@ -2685,13 +2705,13 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
      */
     private fun releaseResidentForOcr() {
         val prev = manager.status().loadedKind
-        if (prev == "audio") WhisperLib.release()
+        if (prev == "audio") EngineRelease.releaseWhisper()
         if (prev == "upscale") {
-            RealEsrganNcnnEngine.release()
-            RealEsrganOnnxEngine.release()
+            EngineRelease.releaseUpscalers()
         }
-        if (prev == "vlm" && SmolVlmEngine.isReady()) SmolVlmEngine.release()
-        if (prev == "image") LcmOnnxEngine.release()
+        if (prev == "vlm" && SmolVlmEngine.isReady()) EngineRelease.releaseVlm()
+        if (prev == "image") EngineRelease.releaseLcm()
+        EngineRelease.releaseColorize()
         manager.unload("ocr")
     }
 

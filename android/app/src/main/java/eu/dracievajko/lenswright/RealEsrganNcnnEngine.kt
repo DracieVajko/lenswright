@@ -89,6 +89,8 @@ object RealEsrganNcnnEngine {
             return false
         }
         usingVulkan = vulkan
+        isReady = true
+        lastError = ""
         return true
     }
 

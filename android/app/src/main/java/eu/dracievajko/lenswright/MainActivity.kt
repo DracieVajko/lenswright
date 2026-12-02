@@ -267,6 +267,7 @@ class MainActivity : AppCompatActivity() {
         )
         for ((kind, label) in filters) {
             val chip = com.google.android.material.chip.Chip(this).apply {
+                id = View.generateViewId()
                 text = label
                 isCheckable = true
                 isChecked = kind == null
@@ -2508,7 +2509,7 @@ class MainActivity : AppCompatActivity() {
             val resp = httpPostJson("http://127.0.0.1:8101/v1/images/caption", body)
             handler.post {
                 btnCaption.isEnabled = true
-                if (resp == null) { visionOut.text = "error: no response"; return@post }
+                if (resp == null) { captionOut.text = "error: no response"; return@post }
                 try {
                     val j = org.json.JSONObject(resp)
                     val caption = j.optString("caption", j.optString("text", ""))
@@ -2636,8 +2637,7 @@ class MainActivity : AppCompatActivity() {
         // Drop the heavy native engines as soon as the system asks for RAM.
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             try {
-                LcmOnnxEngine.release()
-                RealEsrganNcnnEngine.release()
+                EngineRelease.releaseForKind("image")
                 log("memory pressure ($level): released image/upscale engines")
             } catch (e: Exception) {
                 log("trim release failed: ${e.message}")
@@ -2645,7 +2645,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
             try {
-                SmolVlmEngine.release()
+                EngineRelease.releaseVlm()
                 EngineRelease.releaseForKind("audio")
             } catch (e: Exception) {
                 log("critical trim release failed: ${e.message}")
@@ -2792,6 +2792,7 @@ class MainActivity : AppCompatActivity() {
         if (animate && old != null && old !== next) {
             val width = screenHost.width.coerceAtLeast(1).toFloat()
             val dir = if (forward) 1f else -1f
+            next.bringToFront()
             next.visibility = View.VISIBLE
             next.translationX = dir * width
             next.alpha = 0.85f

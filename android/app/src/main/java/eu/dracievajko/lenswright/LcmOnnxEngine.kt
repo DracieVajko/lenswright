@@ -71,10 +71,12 @@ object LcmOnnxEngine {
     private var detectedChipset: Chipset = Chipset.UNKNOWN
 
     fun init(ctx: Context, dir: File): Boolean {
+        lastError = ""
         return try {
             env = OrtEnvironment.getEnvironment()
             modelDir = dir
             if (!dir.exists()) {
+                lastError = "model directory missing: ${dir.absolutePath}"
                 Log.w(TAG, "model dir missing: ${dir.absolutePath}")
                 return false
             }
@@ -267,6 +269,22 @@ object LcmOnnxEngine {
 
     // ---------- public API ----------
 
+    /**
+     * Validate the shared ONNX sessions and set a specific lastError when a
+     * guard fails, so the HTTP 503 body never carries an empty or stale reason.
+     */
+    private fun ensureReady(): Boolean {
+        if (!isReady()) {
+            lastError = "engine not ready"
+            return false
+        }
+        if (env == null || textEncoder == null || vae == null || unet == null) {
+            lastError = "engine sessions are not initialized"
+            return false
+        }
+        return true
+    }
+
     fun generate(
         prompt: String,
         negativePrompt: String = "",
@@ -275,11 +293,11 @@ object LcmOnnxEngine {
         size: Int = DEFAULT_SIZE,
         seed: Long = 0L,
     ): Bitmap? {
-        if (!isReady()) return null
-        val env = this.env ?: return null
-        val te = this.textEncoder ?: return null
-        val vae = this.vae ?: return null
-        val unet = this.unet ?: return null
+        lastError = ""
+        if (!ensureReady()) return null
+        val env = this.env!!
+        val te = this.textEncoder!!
+        val vae = this.vae!!
         return try {
             val t0 = System.currentTimeMillis()
             val pos = encodePrompt(prompt, te, env)
