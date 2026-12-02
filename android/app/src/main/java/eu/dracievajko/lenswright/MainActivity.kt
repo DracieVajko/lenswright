@@ -2633,6 +2633,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        // Never free native engines under an in-flight request: that is a UAF.
+        if (manager.status().active > 0) return
         // LMKD killed the process for low memory during a transcription run.
         // Drop the heavy native engines as soon as the system asks for RAM.
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {

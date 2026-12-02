@@ -33,7 +33,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $pcDir = Join-Path $repoRoot "pc"
-$nssm = Join-Path $repoRoot "nssm.exe"
+$nssm = Join-Path $PSScriptRoot "nssm.exe"
 $serviceName = "Lenswright"
 $taskName = "Lenswright"
 $env:LENSWRIGHT_SERVICE_PORT = "$Port"
