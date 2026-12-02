@@ -155,7 +155,7 @@ object MediaTools {
     // ------------------------------------------------------------------ image
     fun convertImage(input: File, preset: String, quality: Int = 0): Output {
         val spec = imagePresets[preset] ?: throw Unsupported("unknown image preset: $preset")
-        if (spec["supported"] != true) throw Unsupported(spec["reason"] as String)
+        if (spec["supported"] != true) throw Unsupported(spec["reason"] as? String ?: "unsupported preset")
 
         val bmp = BitmapFactory.decodeFile(input.absolutePath)
             ?: throw Unsupported("cannot decode image")
@@ -168,7 +168,7 @@ object MediaTools {
         }
         bmp.compress(format, q, out)
         bmp.recycle()
-        val ext = spec["ext"] as String
+        val ext = spec["ext"] as? String ?: throw Unsupported("preset has no extension")
         val mime = when (ext) {
             ".jpg" -> "image/jpeg"
             ".png" -> "image/png"
@@ -287,7 +287,7 @@ object MediaTools {
     // ------------------------------------------------------------- audio ops
     fun convertAudio(input: File, preset: String): Output {
         val spec = audioPresets[preset] ?: throw Unsupported("unknown audio preset: $preset")
-        if (spec["supported"] != true) throw Unsupported(spec["reason"] as String)
+        if (spec["supported"] != true) throw Unsupported(spec["reason"] as? String ?: "unsupported preset")
         return when {
             preset == "wav-16k" -> toWav16k(input)
             preset.startsWith("mp3") -> toMp3(input, preset)
@@ -555,8 +555,8 @@ object MediaTools {
     /** Remux into MP4 without re-encoding (container/codec compatibility path). */
     fun remux(input: File, preset: String): Output {
         val spec = videoPresets[preset] ?: throw Unsupported("unknown video preset: $preset")
-        if (spec["supported"] != true) throw Unsupported(spec["reason"] as String)
-        val wantHevc = (spec["vcodec"] as String) == "h265"
+        if (spec["supported"] != true) throw Unsupported(spec["reason"] as? String ?: "unsupported video preset")
+        val wantHevc = (spec["vcodec"] as? String) == "h265"
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(input.absolutePath)
