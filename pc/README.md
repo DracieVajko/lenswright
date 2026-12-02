@@ -122,10 +122,11 @@ By default, the server binds to **127.0.0.1** (localhost only). To allow LAN
 access, pass `--host 0.0.0.0` (or use `-Remote` in the PowerShell launchers,
 or set `LENSWRIGHT_HOST=0.0.0.0`).
 
-**WARNING:** The API has **no authentication**. Binding to 0.0.0.0 exposes an
-unauthenticated API to the network. Only use LAN binding on a trusted network.
-Do **not** expose port 8101 to the internet. Use Tailscale or your LAN firewall
-to restrict access.
+**Authentication:** the API is unauthenticated by default. Set
+`LENSWRIGHT_API_TOKEN` to require `Authorization: Bearer <token>` on every
+`/v1/*` route (`/health` stays open for probes). Binding to 0.0.0.0 without a
+token exposes an unauthenticated API to the network; do **not** expose port
+8101 to the internet. Use Tailscale or your LAN firewall to restrict access.
 
 ## Docs
 
