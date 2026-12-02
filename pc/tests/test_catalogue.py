@@ -86,3 +86,37 @@ def test_catalogue_categories_api():
     rows = response.json()["categories"]
     assert rows
     assert all(row["platform"] == "android" for row in rows)
+
+
+def test_aliases_point_at_real_catalogue_records():
+    seen = set()
+    for alias in catalogue.aliases():
+        key = (alias["platform"], alias["local_id"])
+        assert key not in seen
+        seen.add(key)
+        row = catalogue.resolve(alias["local_id"], alias["platform"])
+        assert row is not None, alias
+        assert row["model_id"] == alias["catalogue_id"]
+        assert row["relation"] == alias["relation"]
+
+
+def test_resolve_keeps_local_identity_and_relation():
+    row = catalogue.resolve("DreamShaper_8", "pc")
+    assert row["local_model_id"] == "DreamShaper_8"
+    assert row["model_id"] == "sd15"
+    assert row["relation"] == "finetune"
+    assert catalogue.resolve("definitely-not-a-model", "pc") is None
+
+
+def test_resolve_api_and_models_link():
+    client = TestClient(us.app)
+    linked = client.get("/v1/catalogue/resolve/DreamShaper_8?platform=pc")
+    assert linked.status_code == 200
+    assert linked.json()["model_id"] == "sd15"
+    assert client.get("/v1/catalogue/resolve/nope").status_code == 404
+
+    models = client.get("/v1/models").json()["data"]
+    entry = next(row for row in models if row["id"] == "DreamShaper_8")
+    assert entry["catalogue_id"] == "sd15"
+    assert entry["catalogue_relation"] == "finetune"
+    assert entry["license"]

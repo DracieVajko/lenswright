@@ -5,6 +5,10 @@ Two platform-specific catalogues: PC and Android. Each is supplied as Markdown, 
 ## Files
 - `pc_catalogue.md/.csv/.json/.yaml`
 - `android_catalogue.md/.csv/.json/.yaml`
+- `aliases.json` — maps product packaging ids (e.g. `DreamShaper_8`) to a curated
+  record and states the relation (`exact`, `finetune`, `variant`, `packaging`).
+  A link is not an equality claim; it lets installed models show the licence,
+  source and verification state of their base record.
 
 ## Data conventions
 - `tier` is a practical recommendation, not a universal leaderboard.

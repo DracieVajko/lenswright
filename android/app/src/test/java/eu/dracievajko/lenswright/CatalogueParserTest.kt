@@ -9,6 +9,22 @@ import org.junit.Test
 class CatalogueParserTest {
 
     @Test
+    fun parsesAliasesAndDropsDuplicates() {
+        val rows = AliasParser.parse(
+            """
+            {"aliases":[
+              {"local_id":"local-a","catalogue_id":"cat-a","platform":"android","relation":"variant"},
+              {"local_id":"local-a","catalogue_id":"cat-b","platform":"android","relation":"exact"},
+              {"local_id":"x","catalogue_id":"","platform":"pc"}
+            ]}
+            """.trimIndent(),
+        )
+        assertEquals(1, rows.size)
+        assertEquals("cat-a", rows.single().catalogueId)
+        assertEquals("variant", rows.single().relation)
+    }
+
+    @Test
     fun parsesCatalogueMetadataAndKeepsUnknownsNull() {
         val rows = CatalogueParser.parse(
             """
