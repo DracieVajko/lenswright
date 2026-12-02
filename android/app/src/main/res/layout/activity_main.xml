@@ -721,80 +721,47 @@
                             android:layout_marginTop="8dp"
                             android:orientation="horizontal">
 
-                            <Spinner
-                                android:id="@+id/genResolution"
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnSamplePrompts"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1" />
-
-                            <EditText
-                                android:id="@+id/genCustomSize"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
                                 android:layout_weight="1"
-                                android:hint="WxH"
-                                android:inputType="text"
-                                android:text="512x512"
-                                android:textColor="@color/lenswright_text"
-                                android:textSize="13sp"
-                                android:visibility="gone" />
+                                android:text="Sample prompts"
+                                android:textSize="11sp"
+                                app:cornerRadius="4dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnAddStyles"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Add styles"
+                                android:textSize="11sp"
+                                app:cornerRadius="4dp" />
                         </LinearLayout>
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnParameters"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Quality (effort: low=4 steps, medium=6, high=8) and Repeats"
-                            android:textColor="@color/lenswright_muted"
-                            android:textSize="11sp" />
+                            android:text="Parameters"
+                            android:textSize="12sp"
+                            app:cornerRadius="4dp"
+                            app:strokeColor="@color/lenswright_border" />
 
-                        <LinearLayout
+                        <TextView
+                            android:id="@+id/genParamsSummary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:orientation="horizontal">
-
-                            <Spinner
-                                android:id="@+id/genQuality"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1" />
-
-                            <EditText
-                                android:id="@+id/genRepeats"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
-                                android:layout_weight="1"
-                                android:hint="Repeats (1-4 images)"
-                                android:inputType="number"
-                                android:text="1"
-                                android:textColor="@color/lenswright_text"
-                                android:textSize="13sp" />
-                        </LinearLayout>
-
-                        <EditText
-                            android:id="@+id/genNegative"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:hint="Negative prompt"
-                            android:inputType="text"
-                            android:text="blurry, low quality, distorted, watermark"
-                            android:textColor="@color/lenswright_text"
-                            android:textSize="13sp" />
-
-                        <EditText
-                            android:id="@+id/genGuidance"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:hint="Guidance (1.0 = LCM fast; >1 uses negative prompt, slower)"
-                            android:inputType="numberDecimal"
-                            android:text="1.0"
-                            android:textColor="@color/lenswright_text"
-                            android:textSize="13sp" />
+                            android:fontFamily="monospace"
+                            android:text="512×512 · 6 steps · random seed"
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="11sp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnGenerate"
@@ -827,6 +794,70 @@
                             android:scaleType="fitCenter"
                             android:visibility="gone" />
 
+                        <LinearLayout
+                            android:id="@+id/genMetaRow"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:id="@+id/genMetaSize"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/bg_meta_chip"
+                                android:fontFamily="monospace"
+                                android:paddingStart="8dp"
+                                android:paddingTop="3dp"
+                                android:paddingEnd="8dp"
+                                android:paddingBottom="3dp"
+                                android:text="512×512"
+                                android:textColor="@color/lenswright_muted"
+                                android:textSize="10sp" />
+
+                            <TextView
+                                android:id="@+id/genMetaSeed"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/bg_meta_chip"
+                                android:fontFamily="monospace"
+                                android:paddingStart="8dp"
+                                android:paddingTop="3dp"
+                                android:paddingEnd="8dp"
+                                android:paddingBottom="3dp"
+                                android:text="# SEED 42"
+                                android:textColor="@color/lenswright_muted"
+                                android:textSize="10sp" />
+
+                            <TextView
+                                android:id="@+id/genMetaTime"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_meta_chip"
+                                android:fontFamily="monospace"
+                                android:paddingStart="8dp"
+                                android:paddingTop="3dp"
+                                android:paddingEnd="8dp"
+                                android:paddingBottom="3dp"
+                                android:text="0.0s"
+                                android:textColor="@color/lenswright_muted"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/genPromptCaption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:ellipsize="end"
+                            android:maxLines="4"
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="11sp"
+                            android:visibility="gone" />
+
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSaveImage"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
@@ -836,6 +867,17 @@
                             android:text="@string/btn_save_image"
                             android:visibility="gone"
                             app:icon="@drawable/ic_download"
+                            app:cornerRadius="8dp"
+                            app:strokeColor="@color/lenswright_border" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnOpenLibrary"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Open library"
+                            android:textSize="12sp"
                             app:cornerRadius="8dp"
                             app:strokeColor="@color/lenswright_border" />
                     </LinearLayout>

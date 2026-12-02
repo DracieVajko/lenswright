@@ -46,4 +46,68 @@
     <item>Name (A-Z)</item>
     <item>Size (smallest first)</item>
 </string-array>
+
+<string-array name="sample_prompts">
+    <item>a neon sign reading OPEN LATE reflected in a rain puddle on a city street at night</item>
+    <item>a cat in a moss garden, soft morning light, ceramic textures</item>
+    <item>a tiny moss garden on a windowsill, rain on the glass, warm film photography</item>
+    <item>a red fox curled beneath paper lanterns, ink wash style, gentle shadows</item>
+    <item>a glass terrarium city at night, miniature streets, glowing storefronts</item>
+    <item>an astronaut sipping tea inside a derelict greenhouse, golden hour rays</item>
+    <item>a quiet brutalist library carved into a cliff, warm reading lamps</item>
+    <item>a paper boat on a flooded marble hallway, soft window light</item>
+</string-array>
+
+<string-array name="style_colors">
+    <item>cool tones</item>
+    <item>dawn</item>
+    <item>desaturated</item>
+    <item>dramatic lighting</item>
+    <item>dusk</item>
+    <item>earthy</item>
+    <item>golden hour</item>
+    <item>high contrast</item>
+    <item>jewel tones</item>
+    <item>monochrome</item>
+    <item>muted</item>
+    <item>neon</item>
+    <item>pastel</item>
+    <item>sepia</item>
+    <item>soft</item>
+    <item>vibrant</item>
+    <item>vivid</item>
+    <item>warm tones</item>
+</string-array>
+
+<string-array name="style_styles">
+    <item>3D render</item>
+    <item>abstract</item>
+    <item>anime</item>
+    <item>art deco</item>
+    <item>art nouveau</item>
+    <item>baroque</item>
+    <item>comic book</item>
+    <item>cyberpunk</item>
+    <item>impressionist</item>
+    <item>ink wash</item>
+    <item>line art</item>
+    <item>low-poly</item>
+    <item>minimalist</item>
+    <item>oil painting</item>
+    <item>pencil sketch</item>
+    <item>photorealistic</item>
+    <item>pixel art</item>
+    <item>steampunk</item>
+    <item>surrealist</item>
+    <item>watercolor</item>
+</string-array>
+
+<string-array name="style_adjectives">
+    <item>cinematic</item>
+    <item>detailed</item>
+    <item>dreamy</item>
+    <item>moody</item>
+    <item>sharp</item>
+    <item>atmospheric</item>
+</string-array>
 </resources>
