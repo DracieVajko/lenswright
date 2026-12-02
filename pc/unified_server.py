@@ -46,11 +46,12 @@ from unified.compatibility import evaluate as evaluate_compatibility
 from unified.device_profile import device_profile
 from unified import doctor as doctor_mod
 from unified import benchmarks as benchmarks_mod
+from unified import diagnostics as diagnostics_mod
 from unified import runtime_packages as runtime_packages_mod
 from unified import studios as studios_mod
 from unified.registry import build_registry
 from unified.resident_model import ModelLoadingError, ResidentModelGate
-from unified.runtime_registry import get_manifest, get_runtime_registry
+from unified.runtime_registry import get_manifest, get_runtime_registry, runtime_inventory
 from unified.upscale import (
     upscale_image_b64,
 )
@@ -1028,6 +1029,15 @@ def get_device_profile():
 def get_doctor():
     """Read-only diagnostics; never repairs, downloads or loads a model."""
     return doctor_mod.run_doctor()
+
+
+@app.get("/v1/diagnostics/preview")
+def diagnostics_preview(consent: bool = False):
+    """Show the redacted bundle a future consented upload would contain."""
+    profile = device_profile()
+    report = doctor_mod.run_doctor(profile=profile)
+    return diagnostics_mod.build_preview(
+        profile, report, runtime_inventory(), consent=consent)
 
 
 BENCHMARK_STORE = Path(__file__).resolve().parent / "benchmarks" / "records.jsonl"

@@ -8,6 +8,7 @@ Benchmark records: `docs/BENCHMARK-RECORDS.md`
 Worker protocol: `docs/WORKER-PROTOCOL.md`
 ONNX trace: `docs/ONNX-PROVIDER-TRACE.md`
 Android LCM trace: `docs/ANDROID-LCM-PIPELINE.md`
+Diagnostic preview: `docs/DIAGNOSTICS-PREVIEW.md`
 Curated model data: `data/catalogue/`
 Status: in progress. Every box is evidence-gated: only checked after the linked
 test or measured artifact exists.
@@ -153,7 +154,7 @@ test or measured artifact exists.
 - [ ] Audio benchmark records RTF, latency, memory and accuracy where ground truth exists.
 - [ ] Every benchmark records device, OS, runtime/version, backend, model hash, quantization, config, warmup and thermal state.
 - [ ] Compatibility database record with consent/privacy controls.
-- [ ] Diagnostic export preview before upload; no prompts/images by default.
+- [x] Diagnostic export preview before upload; no prompts/images by default.
 
 ## Phase 9 — Catalogue and Creative Studio
 
