@@ -39,10 +39,17 @@ object RealEsrganNcnnEngine {
     private fun pickWeights(dir: File): Pair<File, File>? {
         val params = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".param") }.toList()
         if (params.isEmpty()) return null
-        val param = params.firstOrNull { it.name.equals("realesrgan-x4plus.param", true) }
-            ?: params.firstOrNull { it.name.contains("x4plus", true) && !it.name.contains("anime", true) }
-            ?: params.firstOrNull { it.name.contains("x4plus", true) }
-            ?: params.firstOrNull { it.name.contains("x4", true) }
+        val preferAnime = dir.name.contains("anime", ignoreCase = true)
+        val param = if (preferAnime) {
+            params.firstOrNull { it.name.contains("x4plus", true) && it.name.contains("anime", true) }
+                ?: params.firstOrNull { it.name.contains("anime", true) }
+                ?: params.first()
+        } else {
+            params.firstOrNull { it.name.equals("realesrgan-x4plus.param", true) }
+                ?: params.firstOrNull { it.name.contains("x4plus", true) && !it.name.contains("anime", true) }
+                ?: params.firstOrNull { it.name.contains("x4plus", true) }
+                ?: params.firstOrNull { it.name.contains("x4", true) }
+        }
         if (param == null) {
             lastError = "no 4x Real-ESRGAN .param in ${dir.absolutePath}"
             return null
