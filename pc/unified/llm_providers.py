@@ -82,10 +82,8 @@ def _resolve_instruction(instruction: str, operation: str | None,
         # A bare operation name ("translate") selects its prompt; it is not a
         # custom instruction to send to the model.
         selected = instr_key
-    elif op:
-        # A genuinely custom instruction overrides the operation default.
-        return instr
     else:
+        # A genuinely custom instruction overrides the operation default.
         return instr
 
     resolved = _get_prompt(selected) if selected else _DEFAULT_PROMPTS["cleanup"]

@@ -445,8 +445,7 @@ async def restore(req: RestoreRequest):
             from unified.zimage import is_installed as zimage_installed
             from unified.zimage import refine_b64 as zimage_refine
             if zimage_installed():
-                import time as _t
-                t0 = _t.time()
+                t0 = time.time()
                 # Turbo is distilled for 8-9 steps; more only adds time.
                 z_steps = min(max(int(req.steps or 9), 4), 12)
                 out = zimage_refine(req.image, prompt=prompt,
@@ -455,7 +454,7 @@ async def restore(req: RestoreRequest):
                 b64 = out.get("image", "")
                 if b64:
                     meta = _store_b64("image", ".png", b64, rid)
-                    return {"image": b64, "elapsed": round(_t.time() - t0, 1),
+                    return {"image": b64, "elapsed": round(time.time() - t0, 1),
                             "engine": "zimage-turbo", "request_id": rid,
                             "outputs": [meta] if meta else []}
                 logger.warning("zimage restore returned no image; falling back to SD")
@@ -463,7 +462,6 @@ async def restore(req: RestoreRequest):
             logger.warning("zimage restore failed (%s); falling back to SD", str(e)[:200])
 
     try:
-        import base64 as _b64
         import diffusion_server as ds
         ds.ensure_registry()
         ds.set_disable_safety_checker(True)
@@ -487,7 +485,7 @@ async def restore(req: RestoreRequest):
         ds._apply_profile(restore_model)
         plan = ds._plan_device(restore_model, 768*768)
         ds.load_model(device=plan["device"], dtype=plan["dtype"])
-        raw = _b64.b64decode(req.image)
+        raw = base64.b64decode(req.image)
         edit_size = "768x768" if restore_model != "DreamShaper_8" else "512x512"
         # A low strength keeps the subject/composition; 0.5 redrew the scene.
         sd_strength = min(float(req.strength or 0.28), 0.35)
@@ -814,12 +812,9 @@ def _run_batch(bid: str, jobs: list, stop_on_error: bool) -> None:
                                     "segments": len(segs), "outputs": [meta]})
                 elif kind == "convert-image":
                     # image bytes passed as base64 under job["image_b64"]
-                    import base64 as _b64
-                    import tempfile as _tf
-                    from pathlib import Path
-                    raw = _b64.b64decode(job.get("image_b64", ""))
+                    raw = base64.b64decode(job.get("image_b64", ""))
                     suffix = _P(job.get("filename", "image.png")).suffix or ".png"
-                    with _tf.NamedTemporaryFile(delete=False, suffix=suffix) as t:
+                    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as t:
                         t.write(raw)
                         tmp = t.name
                     try:
@@ -1425,7 +1420,6 @@ async def transcriptions(
         return _us()._raise_loading(e)
     _job_start(rid, "transcribe", 0.0, f"model={wanted}")
     logger.info(f"transcribe: {len(content)} bytes, model={wanted}, lang={language}, format={response_format}, output_format={output_format}")
-    import tempfile
     tmp = None
     segments = []
     duration_hint = 0.0
@@ -1710,7 +1704,6 @@ async def transcribe_batch(
                 })
                 continue
 
-            import tempfile
             tmp_path = None
             segments = []
             duration_hint = 0.0
@@ -2013,8 +2006,6 @@ async def ocr_endpoint(
             "detail": getattr(engine, "last_error", "") or "see server log"})
 
     try:
-        import os
-        import tempfile
         # Save uploaded file to temp
         tmp = tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file.filename or ".jpg")[1])
         content = await file.read()
@@ -2156,15 +2147,15 @@ async def audio_speech(req: SpeechRequest):
             from unified import kitten_tts as _kt
             if not _kt.is_installed():
                 raise RuntimeError("kitten-tts not installed: pip install kittenml")
+            # KittenTTS always produces WAV bytes. Label them as WAV even when
+            # the caller asked for another format instead of mislabelling.
             data = _kt.synthesize_bytes(
                 req.input, voice=req.voice or "Jasper",
                 speed=req.speed or 1.0,
-                fmt=req.response_format or "wav",
+                fmt="wav",
             )
-            ctype = "audio/wav" if (req.response_format or "wav").lower() in ("wav", "wave") else "audio/mpeg"
-            return Response(content=data, media_type=ctype,
-                           headers={"Content-Disposition": 'attachment; filename="speech.' +
-                                   (req.response_format or "wav").lower().lstrip(".") + '"'})
+            return Response(content=data, media_type="audio/wav",
+                           headers={"Content-Disposition": 'attachment; filename="speech.wav"'})
         from unified import tts_engine as _tts
         data, ctype = _tts.synthesize_bytes(
             req.input, voice=req.voice or "0",
@@ -2723,7 +2714,7 @@ def cancel_job(rid: str):
 
 # Imported here, next to the routes that use them.
 from unified.live_session import (  # noqa: E402
-    SOURCES, BadSource, SessionClosed, UnknownSession,
+    BadSource, SessionClosed, UnknownSession,
 )
 
 

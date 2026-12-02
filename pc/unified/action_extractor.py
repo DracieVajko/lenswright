@@ -68,6 +68,11 @@ class Action:
     # Generic
     metadata: dict = field(default_factory=dict)
 
+    @property
+    def text(self) -> str:
+        """Best available human-readable text for handlers and logs."""
+        return self.normalized_text or self.raw_text
+
     def to_dict(self) -> dict:
         return {
             "action_type": self.action_type.value,

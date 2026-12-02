@@ -98,7 +98,7 @@ def init(model_id: str | None = None) -> bool:
                 decoder = str(f)
             elif "joiner" in name and joiner is None:
                 joiner = str(f)
-        tokens = str(d / "tokens.txt")
+        tokens = str(Path(d) / "tokens.txt")
         if not all([encoder, decoder, joiner]):
             logger.warning("Sherpa-ONNX model files incomplete in %s", d)
             return False
