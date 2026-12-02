@@ -8,6 +8,7 @@
     <string name="tab_caption">Caption</string>
     <string name="tab_inpaint">Edit</string>
     <string name="tab_tools">Tools</string>
+    <string name="tab_tasks">Tasks</string>
     <string name="tab_outputs">Outputs</string>
     <string name="tab_models">Models</string>
     <string name="tab_settings">Settings</string>
@@ -17,6 +18,10 @@
     <string name="title_caption">Caption image</string>
     <string name="title_inpaint">Inpaint / edit</string>
     <string name="title_tools">Tools</string>
+    <string name="title_tasks">Scheduled tasks</string>
+    <string name="tasks_hint">Scans a folder you pick, transcribes new audio, and writes the text to Download/Lenswright. Android may delay a run; the minimum interval is 15 minutes. Subfolders are not scanned.</string>
+    <string name="tasks_empty">No tasks yet. Add one to transcribe a recordings folder automatically.</string>
+    <string name="action_add_task">+ Add task</string>
     <string name="btn_generate">Generate</string>
     <string name="btn_transcribe">Transcribe</string>
     <string name="btn_upscale">Upscale</string>
