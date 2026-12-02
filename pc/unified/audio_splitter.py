@@ -114,21 +114,26 @@ def transcribe_chunks(
     
     all_text = []
     detected_lang = None
-    
+    errors = []
+
     for i, (chunk_path, start, end) in enumerate(chunks):
         try:
             text, lang = transcribe_fn(chunk_path, language)
             if lang and not detected_lang:
                 detected_lang = lang
-            
+
             # Add timestamp prefix
             timestamp = format_timestamp(start)
             if text.strip():
                 all_text.append(f"[{timestamp}] {text.strip()}")
         except Exception as e:
             logger.error(f"Failed to transcribe chunk {i}: {e}")
-            all_text.append(f"[{format_timestamp(start)}] [ERROR: {e}]")
-    
+            errors.append(f"chunk {i} at {format_timestamp(start)}: {e}")
+
+    if errors:
+        # Never return a "successful" transcript with error text inside it.
+        raise RuntimeError("chunk transcription failed: " + "; ".join(errors)[:300])
+
     return "\n".join(all_text), detected_lang
 
 

@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 _HERE = Path(__file__).resolve().parent.parent  # pc/
 
 try:
-    import torch
+    import torch  # noqa: F401  (availability probe)
     from transformers import AutoProcessor
     try:
         # transformers 5.x name; 4.x used AutoModelForVision2Seq.
@@ -417,7 +417,7 @@ class OCREngine:
 _engines: dict[str, OCREngine] = {}
 
 
-def get_ocr_engine(model_id: str = "auto") -> OCREngine:
+def acquire_ocr_engine(model_id: str = "auto") -> OCREngine:
     """Return the engine for this model, keeping only one OCR model resident.
 
     Large OCR models plus a running LLM can exhaust 32 GB, so switching

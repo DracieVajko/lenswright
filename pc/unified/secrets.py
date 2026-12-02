@@ -189,7 +189,7 @@ def test_llm() -> dict:
         return {"ok": False, "detail": "No LLM provider configured."}
     try:
         text = llm_providers.process_with_external_llm(
-            "Ping", instruction="Reply with OK only.")
+            "Ping", instruction="Reply with OK only.", strict=True)
         return {"ok": bool(text), "detail": f"Provider replied: {str(text)[:120]}"}
     except Exception as e:
         return {"ok": False, "detail": f"LLM call failed: {str(e)[:200]}"}

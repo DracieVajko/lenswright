@@ -394,9 +394,11 @@ def colorize(req: ColorizeRequest):
     try:
         from unified.colorize import colorize_b64
         out = colorize_b64(req.image, model_id=req.model or "deoldify-artistic")
-    except FileNotFoundError:
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)[:200]})
+    except (FileNotFoundError, RuntimeError) as e:
         return JSONResponse(status_code=503, content={
-            "error": "will not load", "detail": "DDColor model not installed",
+            "error": "will not load", "detail": str(e)[:200],
             "hint": "Run: python download_models.py deoldify-artistic"})
     except Exception as e:
         logger.warning(f"colorize failed: {str(e)[:200]}")
@@ -1337,8 +1339,6 @@ async def transcriptions(
     ai_model: str = Form(default=""),
     # --- New OCR/transcription options ---
     output_format: str = Form(default="txt"),       # txt, md, srt, json
-    max_chars_per_chunk: int = Form(default=8000),  # text chunk size for AI context limits
-    keep_segments: bool = Form(default=False),      # keep segments separate vs merge into one
     use_vad: bool = Form(default=False),            # use Silero VAD to pre-filter speech segments
     post_process_operation: str = Form(default=""), # summary, cleanup, grammar, list, translate, rewrite, meeting_notes
     translation: bool = Form(default=False),         # /v1/audio/translations
@@ -1458,6 +1458,13 @@ async def transcriptions(
                 engine = asr_engine.name
             except JobCancelled:
                 raise
+            except RuntimeError as e:
+                _job_finish(rid, "error", str(e)[:200])
+                logger.error("%s will not load: %s",
+                             asr_engine.name, str(e)[:400])
+                return JSONResponse(status_code=503, content={
+                    "error": f"{asr_engine.name} will not load",
+                    "detail": str(e)[:300]})
             except Exception as e:
                 _job_finish(rid, "error", str(e)[:200])
                 logger.error("%s transcribe failed: %s",
@@ -1580,12 +1587,16 @@ async def transcriptions(
                 "engine": engine,
                 "duration": get_audio_duration(Path(tmp)) if tmp else 0.0,
                 "segments": segments,
-                "outputs": [{"name": f"{rid}.{output_format_param}", "size": len(text.encode("utf-8"))}],
+                "outputs": [],
                 "actions": [a.to_dict() for a in action_results] if action_results else [],
             }
-            if fmt == "verbose_json":
-                meta = _store_output("text", f".{output_format_param}", text.encode("utf-8"), rid)
-                resp_data["outputs"] = [meta]
+            payload = {k: v for k, v in resp_data.items() if k != "outputs"}
+            meta = _store_output(
+                "text", ".json",
+                json.dumps(payload, ensure_ascii=False, indent=1).encode("utf-8"),
+                rid,
+            )
+            resp_data["outputs"] = [meta]
             return resp_data
         elif output_format_param == "txt":
             formatted = format_transcription(segments, "txt", language or "unknown")
@@ -1621,12 +1632,16 @@ async def transcriptions(
                 "engine": engine,
                 "duration": get_audio_duration(Path(tmp)) if tmp else 0.0,
                 "segments": segments,
-                "outputs": [{"name": f"{rid}.json", "size": len(text.encode("utf-8"))}],
+                "outputs": [],
                 "actions": [a.to_dict() for a in action_results] if action_results else [],
             }
-            if fmt == "verbose_json":
-                meta = _store_output("text", ".json", text.encode("utf-8"), rid)
-                resp_data["outputs"] = [meta]
+            payload = {k: v for k, v in resp_data.items() if k != "outputs"}
+            meta = _store_output(
+                "text", ".json",
+                json.dumps(payload, ensure_ascii=False, indent=1).encode("utf-8"),
+                rid,
+            )
+            resp_data["outputs"] = [meta]
             return resp_data
     except JobCancelled:
         _job_finish(rid, "cancelled")
@@ -1652,7 +1667,6 @@ async def transcribe_batch(
     response_format: str = Form(default="json"),
     output_format: str = Form(default="txt"),
     auto_split: bool = Form(default=True),
-    max_chars_per_chunk: int = Form(default=8000),
     keep_segments: bool = Form(default=False),
     request_id: str = Form(default=""),
     post_process: str = Form(default=""),
@@ -1789,7 +1803,10 @@ async def transcribe_batch(
                     "elapsed": round(time.perf_counter() - t_start, 2),
                     "duration": round(duration_hint, 2),
                     "segments": segments_list,
-                    "outputs": [{"name": f"{rid}-{file.filename}.{output_format}", "size": len(result_text.encode("utf-8"))}],
+                    "outputs": [_store_output(
+                        "text", f".{output_format}",
+                        result_text.encode("utf-8"),
+                        rid, stem=f"batch-{len(results) + 1}")],
                 })
 
             except Exception as e:
@@ -1839,7 +1856,10 @@ async def transcribe_batch(
             combined_text = format_transcription(
                 all_segments, output_format, language or "unknown")
 
-        combined_outputs = [{"name": f"{rid}-combined.{output_format}", "size": len(combined_text.encode("utf-8"))}]
+        combined_outputs = [_store_output(
+            "text", f".{output_format}",
+            combined_text.encode("utf-8"),
+            rid, stem="batch-combined")]
 
     return {
         "rid": rid,
@@ -1998,9 +2018,9 @@ async def ocr_endpoint(
     if file is None:
         return JSONResponse(status_code=400, content={"error": "missing file"})
 
-    from unified.ocr_engine import get_ocr_engine
+    from unified.ocr_engine import acquire_ocr_engine
 
-    engine = get_ocr_engine(model)
+    engine = acquire_ocr_engine(model)
     if task == "describe" and not engine.supports_describe:
         return JSONResponse(status_code=400, content={
             "error": "this model does not describe images",
@@ -2056,7 +2076,16 @@ async def document_extract(
         from unified import document_extract as _de
         content = await file.read()
         result = _de.extract_bytes(content, file.filename or "document", password=password, language=language)
-        return {"text": result.get("text", ""), "method": result.get("method", ""),
+        text = result.get("text", "")
+        suffix = ("." + (file.filename or "").rsplit(".", 1)[-1].lower()) if "." in (file.filename or "") else ""
+        if not text.strip() and suffix not in (".txt", ".md", ".markdown", ".csv", ".log", ".rtf"):
+            return JSONResponse(status_code=422, content={
+                "error": "no text extracted",
+                "detail": "the document may be scanned, encrypted, corrupt or unsupported",
+                "method": result.get("method", ""),
+                "filename": file.filename,
+            })
+        return {"text": text, "method": result.get("method", ""),
                 "pages": result.get("pages", 0), "filename": file.filename}
     except Exception as e:
         logger.error(f"document extract failed: {e}")
@@ -2185,7 +2214,9 @@ async def audio_speech(req: SpeechRequest):
             err = (_tts2.last_error() or err)[:300]
         except Exception:
             pass
-        status = 503 if "not installed" in err.lower() or "model" in err.lower() else 500
+        status = 503 if any(s in err.lower() for s in (
+            "not installed", "not found", "no such file", "missing",
+            "unavailable")) else 500
         return JSONResponse(status_code=status, content={"error": err})
 
 

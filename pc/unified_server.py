@@ -228,6 +228,9 @@ async def lifespan(application):
         from unified.llm_providers import process_with_external_llm
 
         def _task_transcribe(path, model, language):
+            # Scheduled work must enter the same single-resident gate as the
+            # HTTP routes; otherwise it can load Whisper beside an image model.
+            _manager.ensure("audio", model or "turbo")
             text, lang, _segments = _transcribe_with_whisper(
                 path, model or "turbo", language or "sk")
             return text, lang
@@ -314,7 +317,8 @@ async def _require_token(request, call_next):
         client_host = request.client.host if request.client else ""
         if client_host in ("127.0.0.1", "::1"):
             return await call_next(request)
-    if request.headers.get("authorization", "") != f"Bearer {API_TOKEN}":
+    if (request.headers.get("authorization", "") != f"Bearer {API_TOKEN}"
+            and request.cookies.get("lenswright_token", "") != API_TOKEN):
         return JSONResponse(status_code=401, content={
             "error": "unauthorized",
             "detail": "send Authorization: Bearer $LENSWRIGHT_API_TOKEN",
@@ -1014,8 +1018,10 @@ def inpaint(req: InpaintRequest):
     # One big engine at a time on a 6 GB card: a resident diffusers pipeline
     # starved the ONNX inpaint and the request hung for minutes.
     _release_sd_best_effort()
-    # Real pipeline when the engine is loaded (masks = removing people in the background),
-    # otherwise echo the input — the contract {image, elapsed, request_id} always holds.
+    if not req.mask:
+        return JSONResponse(status_code=400, content={"error": "missing mask b64"})
+    # Real pipeline when the engine is loaded (masks = removing people in the
+    # background). A failed inpaint must be an honest 503, never the input image.
     if req.mask:
         real = None
         try:
@@ -1046,15 +1052,16 @@ def inpaint(req: InpaintRequest):
         except ValueError as e:
             return JSONResponse(status_code=400, content={"error": str(e)[:200]})
         except Exception as e:
-            logger.warning(f"real inpaint failed, echo fallback: {str(e)[:160]}")
+            logger.warning(f"real inpaint failed: {str(e)[:160]}")
             real = None
         if real:
             meta = _store_b64("image", ".png", real, rid)
             return {"image": real, "elapsed": round(time.time() - t0, 2),
                     "request_id": rid, "engine": "diffusion",
                     "outputs": [meta] if meta else []}
-    return {"image": req.image, "elapsed": round(time.time() - t0, 2),
-            "request_id": rid, "engine": "echo"}
+    return JSONResponse(status_code=503, content={
+        "error": "will not load",
+        "detail": "inpaint engine unavailable; no image produced"})
 
 
 MAX_OUTPAINT_SIDE = 2048
@@ -1185,10 +1192,13 @@ def harmonize(req: HarmonizeRequest):
                             seam_fix=req.seam_fix, strength=req.strength)
         return {"image": out, "elapsed": round(time.time() - t0, 2),
                 "request_id": rid, "engine": "cpu-harmonize"}
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)[:200]})
     except Exception as e:
         logger.warning(f"harmonize failed: {str(e)[:200]}")
-        return {"image": req.image, "elapsed": round(time.time() - t0, 2),
-                "request_id": rid, "engine": "echo"}
+        return JSONResponse(status_code=503, content={
+            "error": "will not load",
+            "detail": f"harmonize failed: {str(e)[:200]}"})
 
 
 @app.post("/v1/images/upscale")
@@ -1216,7 +1226,8 @@ def upscale(req: UpscaleRequest):
     except ValueError as e:
         msg = str(e)
         if "exceeds cap" in msg:
-            return JSONResponse(status_code=503, content={"error": "will not load", "detail": msg})
+            return JSONResponse(status_code=400, content={"error": "canvas too large",
+                                                         "detail": msg})
         return JSONResponse(status_code=400, content={"error": msg})
     out["request_id"] = rid
     meta = _store_b64("image", ".png", out.get("image", ""), rid)
@@ -1321,10 +1332,10 @@ async def warm_ocr_in_background(model_id: str) -> None:
 
 
 def _warm_ocr_model(model_id: str) -> tuple[bool, str]:
-    from unified.ocr_engine import get_ocr_engine
+    from unified.ocr_engine import acquire_ocr_engine
 
     try:
-        eng = get_ocr_engine(model_id)
+        eng = acquire_ocr_engine(model_id)
         ok = bool(eng.init())
         return ok, "" if ok else (getattr(eng, "last_error", "") or "model failed to load")
     except Exception as e:

@@ -458,16 +458,22 @@ def merge_transcript_segments(
     all_segments = []
     time_offset = 0.0
 
-    for segments in segments_list:
+    for idx, segments in enumerate(segments_list):
+        # A zero-duration separator marks the file boundary without shifting
+        # the next file's first segment.
+        if idx > 0 and separator:
+            all_segments.append({
+                "start": time_offset,
+                "end": time_offset,
+                "text": separator,
+            })
         for seg in segments:
             new_seg = dict(seg)
             new_seg["start"] = seg.get("start", 0) + time_offset
             new_seg["end"] = seg.get("end", 0) + time_offset
             all_segments.append(new_seg)
 
-        # Add separator as a text segment
         if segments:
-            last_end = segments[-1].get("end", 0)
-            time_offset = last_end
+            time_offset += max((s.get("end", 0) for s in segments), default=0)
 
     return all_segments
