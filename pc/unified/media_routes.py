@@ -334,7 +334,18 @@ def list_tasks():
         return JSONResponse(status_code=500, content={"error": str(e)[:200]})
 
 
-@router.post("/v1/tasks")
+@router.post(
+    "/v1/tasks",
+    operation_id="create_task",
+    openapi_extra={"responses": {"200": {"links": {
+        "update": {"operationId": "update_task",
+                   "parameters": {"task_id": "$response.body#/id"}},
+        "delete": {"operationId": "delete_task",
+                   "parameters": {"task_id": "$response.body#/id"}},
+        "run": {"operationId": "run_task",
+                "parameters": {"task_id": "$response.body#/id"}},
+    }}}},
+)
 def create_task(req: dict):
     try:
         sched = _task_scheduler()
@@ -347,7 +358,7 @@ def create_task(req: dict):
         return JSONResponse(status_code=500, content={"error": str(e)[:200]})
 
 
-@router.put("/v1/tasks/{task_id}")
+@router.put("/v1/tasks/{task_id}", operation_id="update_task")
 def update_task(task_id: str, req: dict):
     try:
         sched = _task_scheduler()
@@ -363,7 +374,7 @@ def update_task(task_id: str, req: dict):
         return JSONResponse(status_code=500, content={"error": str(e)[:200]})
 
 
-@router.delete("/v1/tasks/{task_id}")
+@router.delete("/v1/tasks/{task_id}", operation_id="delete_task")
 def delete_task(task_id: str):
     try:
         sched = _task_scheduler()
@@ -376,7 +387,7 @@ def delete_task(task_id: str):
         return JSONResponse(status_code=500, content={"error": str(e)[:200]})
 
 
-@router.post("/v1/tasks/{task_id}/run")
+@router.post("/v1/tasks/{task_id}/run", operation_id="run_task")
 def run_task(task_id: str):
     try:
         sched = _task_scheduler()
@@ -512,7 +523,7 @@ def face_restore(req: FaceRestoreRequest):
 
 
 class SecretsRequest(BaseModel):
-    hf_token: str | None = None
+    hf_token: str | None = Field(default=None, max_length=8192)
     llm: dict | None = None
 
 
@@ -530,7 +541,10 @@ def put_secrets(req: SecretsRequest):
         payload["hf_token"] = req.hf_token
     if req.llm is not None:
         payload["llm"] = req.llm
-    return secrets.save(payload)
+    try:
+        return secrets.save(payload)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)[:200]})
 
 
 @router.post("/v1/settings/secrets/test/hf")
@@ -2772,7 +2786,7 @@ def get_job(rid: str):
     return snap
 
 
-@router.post("/v1/jobs/{rid}/cancel")
+@router.post("/v1/jobs/{rid}/cancel", operation_id="cancel_job")
 def cancel_job(rid: str):
     with _JOBS_LOCK:
         job = _JOBS.get(rid)
@@ -2838,13 +2852,24 @@ def _live_error(exc: Exception):
                         content={"error": code, "detail": str(exc)})
 
 
-@router.post("/v1/live/sessions")
+@router.post(
+    "/v1/live/sessions",
+    operation_id="create_live_session",
+    openapi_extra={"responses": {"200": {"links": {
+        "append": {"operationId": "append_live_session",
+                   "parameters": {"sid": "$response.body#/id"}},
+        "close": {"operationId": "close_live_session",
+                  "parameters": {"sid": "$response.body#/id"}},
+        "status": {"operationId": "get_live_session",
+                   "parameters": {"sid": "$response.body#/id"}},
+    }}}},
+)
 def live_session_create(body: LiveSessionCreate):
     return get_live_store().create(
         language=body.language, model=body.model, label=body.label)
 
 
-@router.post("/v1/live/sessions/{sid}/append")
+@router.post("/v1/live/sessions/{sid}/append", operation_id="append_live_session")
 def live_session_append(sid: str, body: LiveAppend):
     try:
         return get_live_store().append(
@@ -2853,7 +2878,7 @@ def live_session_append(sid: str, body: LiveAppend):
         return _live_error(e)
 
 
-@router.post("/v1/live/sessions/{sid}/close")
+@router.post("/v1/live/sessions/{sid}/close", operation_id="close_live_session")
 def live_session_close(sid: str):
     try:
         result = get_live_store().close(sid)
@@ -2862,7 +2887,7 @@ def live_session_close(sid: str):
     return result
 
 
-@router.get("/v1/live/sessions/{sid}")
+@router.get("/v1/live/sessions/{sid}", operation_id="get_live_session")
 def live_session_status(sid: str):
     try:
         return get_live_store().status(sid)

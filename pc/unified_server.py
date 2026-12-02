@@ -868,7 +868,12 @@ def _try_real_generation(model_id, prompt, size, quality, negative_prompt="", gu
     return None, (f"failed: {last_err}" if last_err else "")
 
 
-@app.post("/v1/images/generations")
+@app.post("/v1/images/generations", openapi_extra={
+    "responses": {"200": {"links": {
+        "cancel": {"operationId": "cancel_job",
+                   "parameters": {"rid": "$response.body#/request_id"}},
+    }}},
+})
 def generations(req: GenRequest):
     rid = req.request_id or f"req-{uuid.uuid4().hex[:8]}"
     model_id = _resolve_image_model(req.model)
@@ -1519,7 +1524,6 @@ def models_delete(req: DeleteModelRequest):
 from unified.media_routes import (
     _output_path,  # noqa: F401  (test/API compatibility)
     _store_b64,
-    _transcribe_with_vad,  # noqa: F401  (test/API compatibility)
     ALLOWED_WHISPER,
 )
 from unified.media_routes import router as media_router

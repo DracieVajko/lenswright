@@ -89,6 +89,12 @@ def _apply_env(flat: dict) -> None:
                     "dropped NUL bytes from %s: environment variables cannot hold them", name
                 )
             if text:
+                if len(text) > 32767:
+                    logger.warning(
+                        "skipping %s: value exceeds the 32767-character environment limit",
+                        name,
+                    )
+                    continue
                 os.environ[env] = text
     # huggingface_hub also honours this alias
     if os.environ.get("HF_TOKEN"):
@@ -147,6 +153,9 @@ def save(updates: dict) -> dict:
             value = "" if value is None else str(value).replace("\x00", "")
             if value.startswith("****"):
                 continue
+            if len(value) > 32767:
+                raise ValueError(
+                    f"{name} value is longer than the 32767-character environment limit")
             current[name] = value.strip()
         data = _unflatten(current)
         SETTINGS_PATH.write_text(json.dumps(data, indent=4), encoding="utf-8")

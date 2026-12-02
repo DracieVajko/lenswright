@@ -87,3 +87,18 @@ def test_secrets_secret_not_exposed_in_logs(settings_file, monkeypatch, caplog):
     assert secret not in caplog.text
     r = c.get("/v1/settings/secrets")
     assert secret not in r.text
+
+
+def test_secrets_rejects_overlong_hf_token(settings_file):
+    c = _client()
+    r = c.put("/v1/settings/secrets", json={"hf_token": "x" * 9000})
+    assert r.status_code == 422
+    assert not settings_file.exists()
+
+
+def test_secrets_rejects_overlong_llm_value(settings_file):
+    c = _client()
+    r = c.put("/v1/settings/secrets", json={"llm": {"api_key": "x" * 40000}})
+    assert r.status_code == 400
+    assert "32767" in r.text
+    assert not settings_file.exists()
