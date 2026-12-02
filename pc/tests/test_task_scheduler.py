@@ -1,6 +1,8 @@
 """TaskScheduler must transcribe and save before it deletes a source file."""
 from pathlib import Path
 
+import pytest
+
 import unified_server as us
 from unified import media_routes as mr
 from unified.task_scheduler import TaskScheduler
@@ -36,6 +38,13 @@ def test_transcribes_saves_then_deletes(tmp_path, monkeypatch):
     assert result["ok"] is True, result
     assert not src.exists()
     assert (out / "recording.txt").read_text(encoding="utf-8") == "hello"
+
+
+def test_add_task_rejects_malformed_schedule(tmp_path, monkeypatch):
+    sched = _scheduler(tmp_path, monkeypatch, lambda path, model, lang: ("hello", "en"))
+    with pytest.raises(ValueError):
+        sched.add_task({"name": "bad", "schedule": "daily", "steps": []})
+    assert sched._next_run({"schedule": "daily"}) is None
 
 
 def test_failed_transcription_keeps_source(tmp_path, monkeypatch):

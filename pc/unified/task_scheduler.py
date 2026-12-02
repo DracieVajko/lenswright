@@ -23,7 +23,6 @@ import time
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -36,9 +35,27 @@ SCHEDULE_HOURLY = "hourly"       # every hour at :MM
 SCHEDULE_MANUAL = "manual"       # only when triggered manually
 
 
+def validate_task(task: dict) -> None:
+    """Reject malformed tasks before they reach the scheduler thread."""
+    if not isinstance(task, dict):
+        raise ValueError("task must be an object")
+    schedule = task.get("schedule", {})
+    if not isinstance(schedule, dict):
+        raise ValueError("schedule must be an object")
+    stype = schedule.get("type", SCHEDULE_MANUAL)
+    if stype not in (SCHEDULE_MANUAL, SCHEDULE_INTERVAL,
+                     SCHEDULE_DAILY, SCHEDULE_HOURLY):
+        raise ValueError(f"unknown schedule type: {stype!r}")
+    steps = task.get("steps", [])
+    if not isinstance(steps, list):
+        raise ValueError("steps must be a list")
+    for step in steps:
+        if not isinstance(step, dict) or not isinstance(step.get("type"), str):
+            raise ValueError("each step must be an object with a string type")
+
+
 class TaskScheduler:
     """Background scheduler for recurring automated tasks."""
-
     def __init__(self, output_dir: Path | None = None, transcribe_fn=None, llm_fn=None):
         self.output_dir = Path(output_dir) if output_dir else Path("output")
         self._tasks: list[dict] = []
@@ -82,6 +99,7 @@ class TaskScheduler:
 
     def add_task(self, task: dict) -> dict:
         """Add a new task. Returns the created task with an id."""
+        validate_task(task)
         with self._lock:
             task = dict(task)
             task.setdefault("id", f"task-{uuid.uuid4().hex[:8]}")
@@ -98,6 +116,8 @@ class TaskScheduler:
         with self._lock:
             for t in self._tasks:
                 if t.get("id") == task_id:
+                    if "schedule" in updates or "steps" in updates:
+                        validate_task({**t, **updates})
                     t.update(updates)
                     self._save()
                     return dict(t)
@@ -118,6 +138,8 @@ class TaskScheduler:
         if not task.get("enabled", True):
             return None
         schedule = task.get("schedule", {})
+        if not isinstance(schedule, dict):
+            return None
         stype = schedule.get("type", SCHEDULE_MANUAL)
         now = time.time()
 
@@ -345,7 +367,12 @@ class TaskScheduler:
             for task in tasks:
                 if not task.get("enabled", True):
                     continue
-                nxt = self._next_run(task)
+                try:
+                    nxt = self._next_run(task)
+                except Exception as e:
+                    logger.warning("task %s has an invalid schedule: %s",
+                                   task.get("id", "?"), e)
+                    continue
                 if nxt is not None and nxt <= now:
                     # Run inline: one heavy transcription at a time instead of
                     # an unbounded thread fan-out outside the model gate.

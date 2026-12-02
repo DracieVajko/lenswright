@@ -46,14 +46,14 @@ class LiveSession:
     model: str
     label: str
     created: float
-    descriptors: dict
-    lines: dict
-    seen: dict
+    descriptors: dict[str, dict]
+    lines: dict[str, int]
+    seen: dict[str, set[str]]
     closed: bool = False
     last_activity: float = 0.0
     open_sockets: int = 0
-    paths: dict = field(default_factory=dict)
-    files: dict = field(default_factory=dict, repr=False)
+    paths: dict[str, Path] = field(default_factory=dict)
+    files: dict[str, TextIO] = field(default_factory=dict, repr=False)
 
 
 class LiveSessionStore:

@@ -72,7 +72,7 @@ from unified.ffmpeg_tools import (
     trim_media,
 )
 from unified.resident_model import ModelLoadingError
-from unified.action_extractor import ActionType, ActionExtractor
+from unified.action_extractor import ActionExtractor
 from unified.ai_client import get_ai_client
 from unified.action_handlers import route_actions
 from unified.asr import resolve_engine
@@ -341,6 +341,8 @@ def create_task(req: dict):
         if sched is None:
             return JSONResponse(status_code=503, content={"error": "task scheduler not running"})
         return sched.add_task(req)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)[:200]})
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)[:200]})
 
@@ -355,6 +357,8 @@ def update_task(task_id: str, req: dict):
         if result is None:
             return JSONResponse(status_code=404, content={"error": f"task not found: {task_id}"})
         return result
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)[:200]})
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)[:200]})
 
@@ -580,12 +584,12 @@ def caption(req: CaptionRequest):
     if _us()._engines_disabled():
         return JSONResponse(status_code=503, content={
             "error": "will not load", "detail": "engines disabled by UNIFIED_NO_ENGINE"})
+    if not req.image:
+        return JSONResponse(status_code=400, content={"error": "missing image b64"})
     try:
         _us()._manager.ensure("vlm", VLM_ID)
     except ModelLoadingError as e:
         return _us()._raise_loading(e)
-    if not req.image:
-        return JSONResponse(status_code=400, content={"error": "missing image b64"})
     _us()._release_sd_best_effort()
     try:
         out = caption_image_b64(req.image, req.prompt or "Describe the image in detail.",
@@ -639,10 +643,6 @@ def chat_completions(body: dict):
     if _us()._engines_disabled():
         return JSONResponse(status_code=503, content={
             "error": "will not load", "detail": "engines disabled by UNIFIED_NO_ENGINE"})
-    try:
-        _us()._manager.ensure("vlm", VLM_ID)
-    except ModelLoadingError as e:
-        return _us()._raise_loading(e)
     text, image = _chat_vision_parts(messages)
     # Text-only path: route to an external LLM provider (Ollama, LM Studio,
     # llama.cpp, OpenAI, Mistral, Gemini, ...). Vision path uses SmolVLM.
@@ -679,6 +679,10 @@ def chat_completions(body: dict):
             }
         except Exception as e:
             return JSONResponse(status_code=500, content={"error": str(e)[:300]})
+    try:
+        _us()._manager.ensure("vlm", VLM_ID)
+    except ModelLoadingError as e:
+        return _us()._raise_loading(e)
     _us()._release_sd_best_effort()
     try:
         out = caption_image_b64(image, text or "Describe the image in detail.",
@@ -945,7 +949,7 @@ def _job_snapshot(rid: str) -> dict:
     with _JOBS_LOCK:
         job = _JOBS.get(rid)
         if not job:
-            return {"id": rid, "state": ActionType.UNKNOWN.value, "percent": 0}
+            return {"id": rid, "state": "unknown", "percent": 0}
         snap = dict(job)
     if snap.get("started"):
         end = snap.get("finished") or time.time()
@@ -1597,7 +1601,7 @@ async def transcriptions(
                 "duration": get_audio_duration(Path(tmp)) if tmp else 0.0,
                 "segments": segments,
                 "outputs": [],
-                "actions": [a.to_dict() for a in action_results] if action_results else [],
+                "actions": action_results if action_results else [],
             }
             payload = {k: v for k, v in resp_data.items() if k != "outputs"}
             meta = _store_output(
@@ -1627,7 +1631,7 @@ async def transcriptions(
                 "duration": get_audio_duration(Path(tmp)) if tmp else 0.0,
                 "segments": segments,
                 "outputs": [],
-                "actions": [a.to_dict() for a in action_results] if action_results else [],
+                "actions": action_results if action_results else [],
             }
             payload = {k: v for k, v in resp_data.items() if k != "outputs"}
             meta = _store_output(
@@ -1691,6 +1695,10 @@ async def transcribe_batch(
     if asr_engine is None and wanted not in ALLOWED_WHISPER:
         return JSONResponse(status_code=400,
                             content={"error": f"Unknown model '{raw_model}'"})
+    try:
+        _us()._manager.ensure("audio", wanted)
+    except ModelLoadingError as e:
+        return _us()._raise_loading(e)
 
     for file in files:
         if not file.filename:
@@ -1897,6 +1905,8 @@ async def realtime_asr(ws: WebSocket):
     rate = 24000
     model_name = "turbo"
     language = None
+    live_sid = ""
+    marked = False
     try:
         while True:
             try:
@@ -1908,6 +1918,20 @@ async def realtime_asr(ws: WebSocket):
             typ = msg.get("type") if isinstance(msg, dict) else None
             if typ == "session.update":
                 session = msg.get("session") or {}
+                new_sid = str(session.get("live_session_id")
+                              or session.get("session_id") or "").strip()
+                if new_sid and new_sid != live_sid:
+                    if marked and live_sid:
+                        try:
+                            get_live_store().mark_socket(live_sid, -1)
+                        except Exception:
+                            pass
+                    live_sid = new_sid
+                    try:
+                        get_live_store().mark_socket(live_sid, 1)
+                        marked = True
+                    except Exception:
+                        marked = False
                 audio = session.get("audio") or {}
                 inp = audio.get("input") or {}
                 fmt = inp.get("format") or {}
@@ -1976,6 +2000,11 @@ async def realtime_asr(ws: WebSocket):
         except Exception:
             pass
     finally:
+        if marked and live_sid:
+            try:
+                get_live_store().mark_socket(live_sid, -1)
+            except Exception:
+                pass
         _REALTIME_WS_CONNECTIONS = max(0, _REALTIME_WS_CONNECTIONS - 1)
 
 
@@ -2730,7 +2759,7 @@ def list_jobs():
 @router.get("/v1/jobs/{rid}")
 def get_job(rid: str):
     snap = _job_snapshot(rid)
-    if snap.get("state") == ActionType.UNKNOWN.value:
+    if snap.get("state") == "unknown":
         return JSONResponse(status_code=404, content={"error": "unknown job"})
     return snap
 
