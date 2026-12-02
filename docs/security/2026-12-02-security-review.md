@@ -1,0 +1,110 @@
+# Security review — 2026-12-02
+
+Static review of the Lenswright repository and the local OpenCode skill setup.
+No untrusted skill, plugin, or MCP server was executed during the audit.
+
+## Scope
+
+- `D:\AI\Lenswright` (PC server, WebUI, Android app)
+- `C:\Users\DracieVajko\.config\opencode` (config, skills, custom tools)
+- `C:\Users\DracieVajko\Downloads\PC_Commands\AI\MySkillInstructionPromptsPresets\skills`
+- Not in scope: live penetration testing, production data, on-device Android
+  runtime, and any remote service not named here.
+
+## Tools
+
+- `safe-anything` 1.0.2 (repository and skill folders)
+- SkillSpector and SkillEvaluator (static skill scans)
+- Semgrep (`p/python`) and Gitleaks (repository)
+- `pytest` and the Android Gradle build for verification
+
+## Fixed
+
+| Severity | Finding | Fix |
+|---|---|---|
+| High | Wildcard CORS on the unified PC API let any website read local API responses. | Trusted-host allowlist + default-deny CORS. Browser origins opt in with `LENSWRIGHT_CORS_ORIGINS`; extra hosts with `LENSWRIGHT_ALLOWED_HOSTS`. Tests in `pc/tests/test_auth.py`. Semgrep is clean. |
+| Medium | Stored XSS in the WebUI Tasks list (task name/id/schedule inserted into `innerHTML` and inline handlers). | Fields escaped, actions delegated through `data-task-*`, IDs URL-encoded. Regression test in `pc/tests/test_webui_unified.py`. |
+| Critical/High | `certifi`, `filelock`, `pillow`, and `setuptools` had known CVEs. | Pins raised to `certifi==2026.10.18`, `filelock==4.2.1`, `pillow==13.0.0`, `setuptools==84.1.0`. |
+| Critical | PC scheduled tasks logged “would transcribe” but `delete_source` deleted the originals. | Scheduler now calls the real transcription/LLM callbacks, writes the transcript, and deletes only files whose transcript was saved. Regression tests in `pc/tests/test_task_scheduler.py`. |
+| High | PC image, batch, and Whisper fallbacks returned HTTP 200 with placeholder/stub content. | All fallbacks now return honest `503 will-not-load` with the engine reason. |
+| High | External-LLM failures echoed the user's input as a successful answer. | Strict mode raises `ProviderUnavailable`; chat/text endpoints return 503. Transcription post-processing marks `+llm-degraded`. |
+| High | Android bearer-token interceptor returned 401 but did not stop the route. | Calls `finish()` after the 401. Remote PC requests and `PcModelClient` now send the configured bearer token. |
+| High | JNI use-after-free in the Real-ESRGAN load failure log. | Log before `ReleaseStringUTFChars`; release exactly once on both paths. |
+| High | Vulkan-to-CPU retry left `isReady=false`; LCM/SmolVLM failures had empty/stale `lastError`. | `load()` restores readiness; `ensureReady()` and `caption()` set specific errors. |
+| High | Android image routes loaded engines without `ModelManager.switchTo()`. | Generation, edit, inpaint, outpaint, and batch routes now enter through the residency gate. |
+| Medium | Whisper segment failures were parsed as empty successful transcripts. | Error/stub strings now raise a 503; `hasModel()` replaces the native-library flag for idle unload. |
+| Medium | `SherpaOnnxLib` advertised readiness while transcription was a TODO. | `init()` now returns false with an explicit “not implemented” error. |
+
+## Reviewed false positives
+
+- **Hardcoded-secret hits** in README/docs and the `prism`/`lenswright` skills are
+  the documented `not-needed` placeholder. `pc/unified/secrets.py` maps config
+  keys to environment-variable names.
+- **`innerHTML` hits** are `esc()`-guarded or static; the one real task renderer
+  was fixed. The two `pc/legacy/webui.html` hits are in a prototype that the
+  server does not serve.
+- **`brainstorming`** writes a static tombstone message; its SHA-1 is the
+  required RFC 6455 WebSocket accept-key hash.
+- **SkillSpector high-risk hits** reviewed and dismissed:
+  - `android-adb-control` builds a sanitized environment for `bash -n`; it does
+    not print or transmit it.
+  - `editor-v1` sends `EV1_CONTACT_UA` as a Wikimedia contact User-Agent, not a
+    credential.
+  - `higgsfield` stores a CI repository secret in a chmod-600 file; it is not a
+    runtime skill.
+  - `deep-research`, `impeccable`, `building-mcp-servers`, and `cad` hits are
+    hidden HTML comments, anti-refusal prose, or partial-reference warnings.
+  - `wordpress-pro` high hits are WordPress block comments (`<!-- wp:... -->`)
+    and a `remove_action` snippet, not instructions.
+  - `agent-skill-security-audit` flags itself because its checklist contains the
+    phrases it is auditing for.
+
+## Accepted risks
+
+- **Android cleartext traffic** is required by the local HTTP API on 8101 and
+  LAN remote mode. The manifest documents this; do not add third-party hosts.
+- **Torch 2.12.1+cu130** has a low advisory for `torch.jit.script`, which the
+  server does not use. A CUDA wheel upgrade needs separate validation.
+- **OpenCode config:** `superpowers` is loaded from a floating Git URL; pin it
+  to a reviewed commit/tag. There is no explicit permission policy; add
+  least-privilege rules if the machine is shared. FilmCraft is a local MCP
+  executable; keep it in a trusted, non-world-writable path.
+- **LM Studio** is plain HTTP over Tailscale; Tailscale encrypts transport, but
+  do not expose the endpoint outside the tailnet.
+
+## Skills audit
+
+- `safe-anything` scanned 354 repository files and 48 packages; 25 findings
+  remain, all in the reviewed false-positive/accepted categories above.
+- SkillSpector scanned all **120** local and junction-linked skills
+  individually. SkillEvaluator's security scan was run on the
+  `agent-skill-security-audit` and `lenswright` skills; the recursive bundle
+  scan reported partial coverage, so the per-skill results are the evidence.
+- **Supply-chain risks requiring a decision:**
+  - `minimax-docx` (MiniMaxAI, MIT): bundles a compiled .NET CLI (7.98 MB) and
+    39 static high findings, mostly partial-reference warnings plus the
+    concealed binary. Verify the binary against upstream or build from source
+    before use.
+  - `playwright-skill` (lackeyjb, MIT): bundles `node_modules` and `.bin`
+    launchers; `package-lock.json` is present. Reinstall from the lockfile or
+    upstream and treat the bundled tree as untrusted.
+  - `project-butler`: memory/self-modification capabilities are intentional but
+    high-agency; review before use.
+  - `skill-creator`: eval scripts read environment variables; review before
+    running evals on a machine with secrets.
+- Expected capabilities: `pen-testing` offensive vocabulary, `enable-wake-on-lan`
+  `sudo`, `trader-*` API keys, and `home-assistant` access-token documentation.
+- Gitleaks scanned 279 commits and found no leaks.
+
+## Verification
+
+```text
+safe-anything D:\AI\Lenswright --json      25 findings, all triaged
+semgrep --config p/python ... pc           0 findings
+gitleaks detect --source .                 0 leaks (279 commits)
+pytest -q                                  267 passed, 3 skipped
+android :app:testDebugUnitTest :app:assembleDebug   BUILD SUCCESSFUL
+```
+
+Static analysis cannot prove the absence of vulnerabilities. Dynamic behavior,
+on-device runtime, and production data were not tested.
