@@ -1185,8 +1185,14 @@ class MainActivity : AppCompatActivity() {
             val ram = model.freeRamTargetGb?.let { " · $it GB target" } ?: ""
             val fit = profile?.let { Compatibility.evaluate(model, it) }
             val status = fit?.get("status") as? String ?: "UNKNOWN_REQUIREMENTS"
+            val licence = model.license.lowercase()
+            val licenceWarning = licence.isEmpty() ||
+                listOf("non-commercial", "research", "community", "bria",
+                    "gemma terms", "check", "verify").any { it in licence }
             row.findViewById<TextView>(R.id.modelMeta).text =
-                "$status · ${model.category.replace('_', ' ')} · $size$ram · ${model.runtime}"
+                "${if (licenceWarning) "⚠ " else ""}$status · " +
+                "${model.category.replace('_', ' ')} · $size$ram · " +
+                "${model.license} · ${model.runtime}"
             val action = row.findViewById<MaterialButton>(R.id.modelAction)
             action.text = "Source"
             action.setOnClickListener {
