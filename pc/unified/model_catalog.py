@@ -26,6 +26,40 @@ MODELS_DIR = HERE / "models"
 _install_state: dict = {}
 _state_lock = threading.Lock()
 
+
+class InsufficientDiskError(RuntimeError):
+    def __init__(self, required_gb: float, free_gb: float):
+        self.required_gb = required_gb
+        self.free_gb = free_gb
+        super().__init__(
+            f"insufficient disk: need {required_gb:.1f} GB + 1 GB workspace, "
+            f"free {free_gb:.1f} GB")
+
+
+def free_disk_gb(path: Path | None = None) -> float | None:
+    probe = Path(path or MODELS_DIR)
+    while not probe.exists() and probe.parent != probe:
+        probe = probe.parent
+    try:
+        return round(shutil.disk_usage(probe).free / 1e9, 2)
+    except Exception:
+        return None
+
+
+def disk_refusal(task: dict) -> None:
+    """Refuse before downloading when the declared size cannot fit."""
+    try:
+        needed = float(task.get("min_gb") or 0)
+    except (TypeError, ValueError):
+        return
+    if needed <= 0:
+        return
+    free = free_disk_gb()
+    if free is None:
+        return
+    if needed + 1.0 > free:
+        raise InsufficientDiskError(needed, free)
+
 # faster-whisper (CTranslate2) models. Only sources that answered HTTP 200 with
 # a known content-length are listed, and every file carries its exact size so a
 # truncated download is detected instead of being treated as installed.
@@ -435,6 +469,7 @@ def start_install(model_id: str) -> dict:
     st = _install_state.get(model_id, {})
     if st.get("state") == "downloading":
         return {"id": model_id, "state": "downloading", "already_running": True}
+    disk_refusal(task)
     try:
         import download_models as _dm
         _dm._CANCEL.discard(model_id)
@@ -449,6 +484,7 @@ def install_blocking(model_id: str) -> dict:
     task = _task(model_id)
     if task is None:
         raise KeyError(f"unknown model id: {model_id}")
+    disk_refusal(task)
     _run_install(task)
     st = _install_state.get(model_id, {})
     return {"id": model_id, "state": st.get("state", "idle"),

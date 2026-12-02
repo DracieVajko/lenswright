@@ -228,6 +228,14 @@ def runtime_inventory(directory: Path | str | None = None) -> list[dict[str, Any
     return rows
 
 
+def get_manifest(
+    runtime_id: str,
+    directory: Path | str | None = None,
+) -> RuntimeManifest | None:
+    return next((m for m in load_manifests(directory)
+                 if m.runtime_id == runtime_id), None)
+
+
 class RuntimeRegistry:
     def __init__(self, directory: Path | str | None = None):
         self.directory = Path(directory) if directory is not None else default_runtime_dir()

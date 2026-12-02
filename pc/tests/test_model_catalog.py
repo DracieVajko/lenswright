@@ -32,6 +32,38 @@ def test_uninstall_refuses_unknown_id():
         mm.uninstall("definitely-not-a-model")
 
 
+def test_start_install_refuses_insufficient_disk(monkeypatch, tmp_path):
+    class Usage:
+        free = 500_000_000
+
+    monkeypatch.setattr(mm, "MODELS_DIR", tmp_path)
+    monkeypatch.setattr(mm.shutil, "disk_usage", lambda _p: Usage())
+    with pytest.raises(mm.InsufficientDiskError) as exc:
+        mm.start_install("qwen3-vl-2b")
+    assert exc.value.free_gb < exc.value.required_gb
+    assert "qwen3-vl-2b" not in mm._install_state
+
+
+def test_disk_refusal_allows_unknown_size(monkeypatch):
+    monkeypatch.setattr(mm, "free_disk_gb", lambda: 0.1)
+    mm.disk_refusal({"id": "x", "min_gb": 0})
+    mm.disk_refusal({"id": "x"})
+
+
+def test_install_api_maps_disk_refusal_to_409(monkeypatch):
+    from fastapi.testclient import TestClient
+    import unified_server as us
+
+    def refuse(_model_id):
+        raise mm.InsufficientDiskError(10.0, 1.0)
+
+    monkeypatch.setattr(us._mm, "start_install", refuse)
+    client = TestClient(us.app)
+    response = client.post("/v1/models/install", json={"id": "qwen3-vl-2b"})
+    assert response.status_code == 409
+    assert response.json()["error"].startswith("insufficient disk")
+
+
 def test_uninstall_refuses_outside_models_dir(tmp_path, monkeypatch):
     # a task whose target contains .. must not delete anything outside MODELS_DIR
     monkeypatch.setattr(mm, "MODELS_DIR", tmp_path / "models")

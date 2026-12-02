@@ -705,6 +705,19 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 call.respond(anyToJson(DeviceProfiler.profile(ctx)))
             }
+            get("/v1/doctor") {
+                val ctx = appContext ?: run {
+                    call.respond(HttpStatusCode.ServiceUnavailable,
+                        jsonOf("error" to "no app context"))
+                    return@get
+                }
+                val profile = DeviceProfiler.profile(ctx)
+                val installed = downloader.allAssets()
+                    .filter { downloader.isReady(it.id) }
+                    .map { it.id }
+                val count = runCatching { Catalogue.load(ctx).size }.getOrDefault(0)
+                call.respond(anyToJson(Doctor.run(profile, count, installed)))
+            }
             get("/v1/catalogue/models") {
                 val ctx = appContext ?: run {
                     call.respond(HttpStatusCode.ServiceUnavailable,

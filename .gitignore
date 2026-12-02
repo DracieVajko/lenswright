@@ -17,6 +17,7 @@ run/
 *.bak*
 .hf-test/
 .hf_cache/
+runtime_packages/
 
 # Test outputs
 warmtest*.png
