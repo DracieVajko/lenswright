@@ -440,11 +440,11 @@ class MainActivity : AppCompatActivity() {
                 cornerRadius = 4
                 minWidth = tabWidth
                 minimumWidth = tabWidth
-                setPadding(8, 10, 8, 10)
-                minHeight = 56
+                setPadding(8, 12, 8, 12)
+                minHeight = 72
                 gravity = android.view.Gravity.CENTER
                 textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER
-                layoutParams = android.widget.LinearLayout.LayoutParams(tabWidth, 56)
+                layoutParams = android.widget.LinearLayout.LayoutParams(tabWidth, 72)
                 setOnClickListener { selectTab(index) }
             }
             tabBar.addView(btn)
