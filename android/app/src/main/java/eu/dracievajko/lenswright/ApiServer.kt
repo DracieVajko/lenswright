@@ -406,6 +406,22 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         bs.message = "job ${index + 1}/${bs.total}"
     }
 
+    private fun progressStart(id: String, total: Int = MOBILE_STEPS_MAX) {
+        progress[id] = JobProgress(id, JobState.RUNNING, 0, total, 0)
+    }
+
+    private fun progressDone(id: String) {
+        progress[id]?.let {
+            it.status = JobState.DONE
+            it.step = it.total
+            it.percent = 100
+        }
+    }
+
+    private fun progressError(id: String) {
+        progress[id]?.let { it.status = JobState.ERROR }
+    }
+
     fun start(wait: Boolean = false): NettyApplicationEngine {
 // Explicit 0.0.0.0: the default bind may be IPv6-only ([::]), which adb forward
 // (IPv4 127.0.0.1) cannot reach — requests then hang/500.
@@ -685,6 +701,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val st = manager.status()
                 val all = downloader.allAssets()
                 val data = all.map { a ->
+                    val p = downloader.progress(a.id)
                     jsonOf(
                         "id" to a.id,
                         "object" to "model",
@@ -697,6 +714,14 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         "has_source" to a.hasSource,
                         "runs_on_device" to a.runsOnDevice,
                         "installed_mb" to downloader.installedSizeMb(a.id),
+                        // PC-compatible vocabulary so PcModelClient can read
+                        // either server without reinterpreting the payload.
+                        "installed" to downloader.isReady(a.id),
+                        "size_mb" to a.sizeMb,
+                        "install_state" to (p?.state?.name?.lowercase()
+                            ?: if (downloader.isReady(a.id)) "done" else "idle"),
+                        "install_progress" to (p?.percent ?: 0),
+                        "downloadable" to a.hasSource,
                     )
                 }
                 call.respond(
@@ -1177,6 +1202,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 var startS = ""
                 var endS = ""
                 var quality = "0"
+                var requestId = ""
                 call.receiveMultipart().forEachPart { part ->
                     when (part) {
                         is PartData.FileItem -> if (part.name == "file") {
@@ -1188,6 +1214,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                             "start" -> startS = part.value
                             "end" -> endS = part.value
                             "quality" -> quality = part.value
+                            "request_id" -> requestId = part.value
                             else -> {}
                         }
                         else -> {}
@@ -1204,7 +1231,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 val suffix = "." + filename.substringAfterLast('.', "bin").lowercase()
                 val tmp = File(ctx.cacheDir, "ffmpeg_in_${System.currentTimeMillis()}$suffix")
-                val httpRid = UUID.randomUUID().toString()
+                val httpRid = requestId.ifEmpty { UUID.randomUUID().toString() }
                 try {
                     tmp.writeBytes(bytes)
                     lastHeavyUse = System.currentTimeMillis()
@@ -1237,6 +1264,11 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         "size" to fileOut.bytes.size,
                         "format" to fileOut.mime,
                     )
+                    val outKind = when {
+                        fileOut.mime.startsWith("audio/") -> "audio"
+                        fileOut.mime.startsWith("video/") -> "video"
+                        else -> "image"
+                    }
                     call.respond(
                         jsonOf(
                             "file" to android.util.Base64.encodeToString(fileOut.bytes, android.util.Base64.NO_WRAP),
@@ -1246,15 +1278,16 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                             "engine" to "android-mediacodec",
                             "outputs" to outputList(
                                 runCatching {
-                                    OutputStore.store(ctx, "image", "." + fileOut.name.substringAfterLast('.'),
+                                    OutputStore.store(ctx, outKind, "." + fileOut.name.substringAfterLast('.'),
                                                       fileOut.bytes, httpRid)
                                 }.getOrNull()),
                             "info" to info,
                         ),
                     )
                 } catch (e: MediaTools.Unsupported) {
-                    call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
-                        "error" to "will not load", "detail" to (e.message ?: "unsupported operation")))
+                    call.respond(HttpStatusCode.BadRequest, jsonOf(
+                        "error" to "unsupported operation",
+                        "detail" to (e.message ?: "unsupported operation")))
                 } catch (e: Exception) {
                     call.respond(HttpStatusCode.InternalServerError, jsonOf(
                         "error" to "ffmpeg operation failed: ${e.message}"))
@@ -1294,7 +1327,9 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val baseSeed = ((req.seed ?: (System.nanoTime() and GenerateMath.MAX_SEED)) and GenerateMath.MAX_SEED)
                 val seeds = GenerateMath.seeds(baseSeed, req.n)
                 // Serialize the heavy path: init + UNet steps.
-                val generated = withContext(heavyDispatcher) {
+                progressStart(rid, req.n)
+                val generated = try {
+                    withContext(heavyDispatcher) {
                     switchTo("image", modelId)
                     if (!LcmOnnxEngine.isReady()) {
                         requireMemory(1400, "the LCM image engine")
@@ -1328,7 +1363,12 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     }
                     // Keep the engine resident; the idle unloader releases it.
                     side to images
+                    }
+                } catch (e: Exception) {
+                    progressError(rid)
+                    throw e
                 }
+                progressDone(rid)
                 val (side, images) = generated
                 val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
                 val perImage = elapsed / req.n
@@ -1399,8 +1439,15 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "n must be 1..4"))
                     return@post
                 }
+                if (n != 1) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf(
+                        "error" to "edits supports n=1; use /v1/images/generations for variations"))
+                    return@post
+                }
                 val rid = requestId.ifEmpty { UUID.randomUUID().toString() }
                 val steps = mobileSteps(quality, null)
+                val startedAt = System.currentTimeMillis()
+                val seed = System.currentTimeMillis()
                 val modelId = "lcm-dreamshaper-int8-onnx"
                 if (!downloader.isReady(modelId)) {
                     throw ModelWillNotLoadError("model $modelId not downloaded", -1, -1)
@@ -1427,6 +1474,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     }
                     LcmOnnxEngine.img2img(
                         src, prompt, steps = steps, size = maxOf(w, h).coerceAtMost(512),
+                        seed = seed,
                     )
                 }
                 if (out == null) {
@@ -1434,11 +1482,19 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 val b64 = bitmapToB64(out)
                 out.recycle()
+                val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
+                val side = maxOf(w, h).coerceAtMost(512)
                 call.respond(
                     jsonOf(
                         "created" to System.currentTimeMillis() / 1000,
-                        "data" to List(n.coerceIn(1, 4)) { jsonOf("b64_json" to b64) },
+                        "data" to listOf(jsonOf("b64_json" to b64)),
                         "request_id" to rid,
+                        "steps" to steps,
+                        "seed" to seed,
+                        "seeds" to listOf(seed),
+                        "elapsed" to elapsed,
+                        "size" to "${side}x${side}",
+                        "requested_size" to "${w}x${h}",
                         "engine" to "onnx-lcm",
                         "outputs" to outputList(storeB64("image", ".png", b64, rid)),
                     ),
@@ -1451,8 +1507,10 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     return@post
                 }
                 if (maxOf(req.width, req.height) > MAX_CANVAS_PX) {
-                // DoS guard like the server: absurd canvas → 503 will-not-load, not a hang.
-                    throw ModelWillNotLoadError("canvas $req.width×$req.height exceeds $MAX_CANVAS_PX")
+                    call.respond(HttpStatusCode.BadRequest, jsonOf(
+                        "error" to "canvas too large",
+                        "detail" to "canvas ${req.width}×${req.height} exceeds $MAX_CANVAS_PX"))
+                    return@post
                 }
                 val rid = req.request_id.ifEmpty { UUID.randomUUID().toString() }
                 val modelId = "lcm-dreamshaper-int8-onnx"
@@ -1606,7 +1664,10 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     return@post
                 }
                 if (req.max_side > MAX_CANVAS_PX) {
-                    throw ModelWillNotLoadError("max_side ${req.max_side} exceeds $MAX_CANVAS_PX")
+                    call.respond(HttpStatusCode.BadRequest, jsonOf(
+                        "error" to "canvas too large",
+                        "detail" to "max_side ${req.max_side} exceeds $MAX_CANVAS_PX"))
+                    return@post
                 }
                 val rid = req.request_id.ifEmpty { UUID.randomUUID().toString() }
                 val src = decodeB64Image(req.image)
@@ -1829,6 +1890,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 var language = "auto"
                 var modelParam = "xiaomi-ocr-0"
                 var task = "ocr"
+                var requestId = ""
                 val ct = call.request.contentType()
                 if (ct.match(ContentType.MultiPart.FormData)) {
                     call.receiveMultipart().forEachPart { part ->
@@ -1838,6 +1900,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                                 "language" -> language = part.value.ifBlank { "auto" }
                                 "model" -> if (part.value.isNotBlank()) modelParam = part.value
                                 "task" -> task = part.value.ifBlank { "ocr" }
+                                "request_id" -> requestId = part.value
                                 else -> {}
                             }
                             else -> {}
@@ -1864,6 +1927,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         }
                         language = root["language"]?.jsonPrimitive?.contentOrNull ?: "auto"
                         task = root["task"]?.jsonPrimitive?.contentOrNull ?: task
+                        requestId = root["request_id"]?.jsonPrimitive?.contentOrNull ?: requestId
                         root["model"]?.jsonPrimitive?.contentOrNull
                             ?.takeIf { it.isNotBlank() }?.let { modelParam = it }
                     }
@@ -1890,7 +1954,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     ))
                     return@post
                 }
-                val rid = UUID.randomUUID().toString()
+                val rid = requestId.ifEmpty { UUID.randomUUID().toString() }
                 requireModelReady(XiaomiOcrEngine.MODEL_ID)
                 // OCR needs ~3-4 GB with nothing else resident (measured CPU
                 // peaks: 3.3-4.3 GB); drop the other heavy engines first. The
@@ -1957,6 +2021,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val text = root["text"]?.jsonPrimitive?.contentOrNull ?: ""
                 val maxTokens = root["max_tokens"]?.jsonPrimitive?.intOrNull ?: 256
                 val mode = root["mode"]?.jsonPrimitive?.contentOrNull ?: "summarize" // summarize | cleanup
+                val requestId = root["request_id"]?.jsonPrimitive?.contentOrNull ?: ""
 
                 if (text.isBlank()) {
                     call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "missing text"))
@@ -2032,7 +2097,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     "result" to result,
                     "mode" to mode,
                     "engine" to "gemini-nano",
-                    "request_id" to UUID.randomUUID().toString()
+                    "request_id" to requestId.ifEmpty { UUID.randomUUID().toString() }
                 ))
             }
             post("/v1/text/summarize/download") {
@@ -2517,9 +2582,18 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         requireModelReady(picked)
         val file = downloader.getModelFile(picked)
             ?: throw ModelWillNotLoadError("$picked model file missing", -1, -1)
-        return withContext(Dispatchers.Default) {
+        val text = withContext(Dispatchers.Default) {
             WhisperLib.transcribe(file, samples, language ?: "auto")
         }
+        // WhisperLib reports native failure in-band. The HTTP handlers check
+        // these prefixes; the realtime path must too, or an [error] string is
+        // streamed as a completed transcript.
+        if (text.startsWith("[error]") || text.startsWith("[stub]")) {
+            throw IllegalStateException(
+                text.removePrefix("[error]").removePrefix("[stub]").trim()
+                    .ifEmpty { "transcription failed" })
+        }
+        return text
     }
 
     private suspend fun handleAudio(call: io.ktor.server.application.ApplicationCall, translation: Boolean) {

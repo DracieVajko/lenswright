@@ -15,8 +15,11 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.request.header
+import io.ktor.http.HttpHeaders
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
@@ -113,10 +116,24 @@ object LiveCapture {
     // Lazily built so that loading this object in a local JVM unit test never
     // touches the Android framework or opens a socket/client.
     private val wsClient: HttpClient by lazy {
-        HttpClient(OkHttp) { install(WebSockets) }
+        HttpClient(OkHttp) {
+            install(WebSockets)
+            defaultRequest {
+                if (AppConfig.authToken.isNotBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer ${AppConfig.authToken}")
+                }
+            }
+        }
     }
     private val postClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val b = chain.request().newBuilder()
+                if (AppConfig.authToken.isNotBlank()) {
+                    b.header("Authorization", "Bearer ${AppConfig.authToken}")
+                }
+                chain.proceed(b.build())
+            }
             .connectTimeout(5, TimeUnit.SECONDS)
             // Total-call timeout bounds the entire append/close POST (connect,
             // write, read) so a stalled localhost call cannot extend teardown.
