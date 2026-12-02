@@ -125,6 +125,13 @@ class MainActivity : AppCompatActivity() {
     private var currentTab = 0
     private lateinit var swipeDetector: android.view.GestureDetector
 
+    // scheduled tasks
+    private lateinit var screenTasks: View
+    private lateinit var tasksContainer: LinearLayout
+    private lateinit var tasksEmpty: TextView
+    private lateinit var btnAddTask: MaterialButton
+    private var onFolderPicked: ((android.net.Uri) -> Unit)? = null
+
     private lateinit var screenHost: android.widget.FrameLayout
     private lateinit var screenServer: View
     private lateinit var screenGenerate: View
@@ -320,6 +327,10 @@ class MainActivity : AppCompatActivity() {
         screenSettings = findViewById(R.id.screenSettings)
         screenTools = findViewById(R.id.screenTools)
         screenInpaint = findViewById(R.id.screenInpaint)
+        screenTasks = findViewById(R.id.screenTasks)
+        btnAddTask = findViewById(R.id.btnAddTask)
+        tasksContainer = findViewById(R.id.tasksContainer)
+        tasksEmpty = findViewById(R.id.tasksEmpty)
         btnPickInpaint = findViewById(R.id.btnPickInpaint)
         inpaintFileLabel = findViewById(R.id.inpaintFileLabel)
         btnPickMask = findViewById(R.id.btnPickMask)
@@ -350,6 +361,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnRefreshOutputs).setOnClickListener { refreshOutputsNative() }
         btnToggle.setOnClickListener { toggleServer() }
         btnAddModel.setOnClickListener { showAddModelDialog() }
+        btnAddTask.setOnClickListener { showAddTaskDialog() }
         btnClearLog.setOnClickListener { logLines.clear(); renderLog() }
         btnCleanup.setOnClickListener {
             val n = OutputStore.deleteAll(this, null)
@@ -405,12 +417,13 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.tab_server), getString(R.string.tab_generate),
             getString(R.string.tab_transcribe), getString(R.string.tab_upscale),
             getString(R.string.tab_caption), getString(R.string.tab_inpaint),
-            getString(R.string.tab_tools), getString(R.string.tab_outputs),
+            getString(R.string.tab_tools), getString(R.string.tab_tasks),
+            getString(R.string.tab_outputs),
             getString(R.string.tab_models), getString(R.string.tab_settings))
         screenList = listOf(
             screenServer, screenGenerate, screenTranscribe,
             screenUpscale, screenCaption, screenInpaint, screenTools,
-            screenOutputs, screenModels, screenSettings,
+            screenTasks, screenOutputs, screenModels, screenSettings,
         )
         val tabWidth = (96 * resources.displayMetrics.density).toInt()
         for ((index, label) in tabLabels.withIndex()) {
@@ -444,6 +457,7 @@ class MainActivity : AppCompatActivity() {
         settingsInfo.text = "loading..."
         log("app started")
         refreshServerState()
+        refreshTasks()
         handler.postDelayed(ticker, 1500)
     }
 
@@ -1314,6 +1328,31 @@ class MainActivity : AppCompatActivity() {
                 maskFileLabel.text = uri.lastPathSegment ?: uri.toString()
             }
         }
+    }
+
+    private val pickTaskFolder = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        // Delete-source needs write access, so persist both flags. A provider
+        // that only grants read still works for transcription.
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (e: Exception) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            } catch (e2: Exception) {
+                log("folder permission: ${e2.message}")
+            }
+        }
+        onFolderPicked?.invoke(uri)
     }
 
     private fun openDocument(mime: String, initialPath: String, launcher: androidx.activity.result.ActivityResultLauncher<android.content.Intent>) {
@@ -2316,12 +2355,14 @@ class MainActivity : AppCompatActivity() {
             4 -> "Caption images"
             5 -> "Edit and inpaint"
             6 -> "Tools"
-            7 -> "Generated files"
-            8 -> "Installed and available models"
-            9 -> "Server role and runtime"
+            7 -> "Scheduled folder transcription"
+            8 -> "Generated files"
+            9 -> "Installed and available models"
+            10 -> "Server role and runtime"
             else -> ""
         }
-        if (safe == 7) refreshOutputsNative()
+        if (safe == 7) refreshTasks()
+        if (safe == 8) refreshOutputsNative()
         for ((i, b) in tabButtons.withIndex()) {
             val selected = i == safe
             val bg = androidx.core.content.ContextCompat.getColor(
@@ -2388,6 +2429,277 @@ class MainActivity : AppCompatActivity() {
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    // ---------- scheduled tasks ----------
+
+    private fun refreshTasks() {
+        val tasks = TaskStore.list(this)
+        tasksContainer.removeAllViews()
+        tasksEmpty.visibility = if (tasks.isEmpty()) View.VISIBLE else View.GONE
+        tasks.forEach { tasksContainer.addView(taskCard(it)) }
+    }
+
+    private fun taskCard(task: ScheduledTask): View {
+        val card = com.google.android.material.card.MaterialCardView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(10) }
+            radius = dp(8).toFloat()
+            cardElevation = 0f
+            setCardBackgroundColor(getColor(R.color.lenswright_panel))
+            strokeColor = getColor(R.color.lenswright_border)
+            strokeWidth = dp(1)
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        val title = TextView(this).apply {
+            text = task.name
+            textSize = 15f
+            setTextColor(getColor(R.color.lenswright_text))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        val detail = TextView(this).apply {
+            text = buildString {
+                append(TaskSchedule.describe(task))
+                append(" · ")
+                append(task.folderLabel.ifBlank { "folder" })
+                append(" · ")
+                append(task.modelId)
+                append(" · ")
+                append(langName(task.language))
+                if (task.deleteSource) append(" · deletes source")
+                if (task.runCount > 0) {
+                    append("\nlast run: ")
+                    append(SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(task.lastRun)))
+                    if (task.lastResult.isNotBlank()) append(" — ${task.lastResult}")
+                }
+            }
+            textSize = 12f
+            setTextColor(getColor(R.color.lenswright_muted))
+        }
+        val enabled = androidx.appcompat.widget.SwitchCompat(this).apply {
+            text = "Enabled"
+            isChecked = task.enabled
+            setOnCheckedChangeListener { _, checked ->
+                val updated = task.copy(enabled = checked)
+                TaskStore.save(this@MainActivity, updated)
+                if (checked) {
+                    TaskScheduler.schedule(this@MainActivity, updated)
+                } else {
+                    TaskScheduler.cancel(this@MainActivity, updated.id)
+                }
+            }
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        val run = MaterialButton(this).apply {
+            text = "Run now"
+            isAllCaps = false
+            setOnClickListener {
+                TaskScheduler.runNow(this@MainActivity, task)
+                toast("Queued: ${task.name}")
+            }
+        }
+        val delete = MaterialButton(this).apply {
+            text = "Delete"
+            isAllCaps = false
+            setOnClickListener {
+                androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Delete task?")
+                    .setMessage(task.name)
+                    .setPositiveButton("Delete") { _, _ ->
+                        TaskScheduler.cancel(this@MainActivity, task.id)
+                        TaskStore.delete(this@MainActivity, task.id)
+                        refreshTasks()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        }
+        row.addView(run)
+        row.addView(delete)
+        box.addView(title)
+        box.addView(detail)
+        box.addView(enabled)
+        box.addView(row)
+        card.addView(box)
+        return card
+    }
+
+    private fun showAddTaskDialog() {
+        // Only installed models can run: offering an uninstalled one would
+        // create a task that fails on every run with "model not installed".
+        val audioAssets = downloader.allAssets()
+            .filter { it.kind == "audio" && downloader.isReady(it.id) }
+        if (audioAssets.isEmpty()) {
+            toast("Install a Whisper model first (Models tab)")
+            return
+        }
+        val pad = dp(16)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, dp(8), pad, dp(8))
+        }
+        val name = EditText(this).apply {
+            hint = "Task name"
+            setText("Daily transcription")
+        }
+        var folderUri: String? = null
+        val folderLabel = TextView(this).apply {
+            text = "No folder selected"
+            setTextColor(getColor(R.color.lenswright_muted))
+        }
+        val pickFolder = MaterialButton(this).apply {
+            text = "Choose folder"
+            isAllCaps = false
+            setOnClickListener {
+                onFolderPicked = { uri ->
+                    folderUri = uri.toString()
+                    val label = androidx.documentfile.provider.DocumentFile
+                        .fromTreeUri(this@MainActivity, uri)?.name
+                    folderLabel.text = label ?: uri.lastPathSegment ?: uri.toString()
+                }
+                pickTaskFolder.launch(null)
+            }
+        }
+        val scheduleTypes = arrayOf("Every N minutes", "Daily at time")
+        val schedule = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                scheduleTypes,
+            )
+        }
+        val interval = EditText(this).apply {
+            hint = "Minutes (min 15)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText("60")
+        }
+        var hour = 2
+        var minute = 0
+        val timeLabel = TextView(this).apply {
+            text = "02:00"
+            setTextColor(getColor(R.color.lenswright_muted))
+        }
+        val pickTime = MaterialButton(this).apply {
+            text = "Pick time"
+            isAllCaps = false
+            setOnClickListener {
+                android.app.TimePickerDialog(this@MainActivity, { _, h, m ->
+                    hour = h
+                    minute = m
+                    timeLabel.text = "%02d:%02d".format(h, m)
+                }, hour, minute, true).show()
+            }
+        }
+        fun showScheduleFields(daily: Boolean) {
+            interval.visibility = if (daily) View.GONE else View.VISIBLE
+            pickTime.visibility = if (daily) View.VISIBLE else View.GONE
+            timeLabel.visibility = if (daily) View.VISIBLE else View.GONE
+        }
+        schedule.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: android.widget.AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long,
+            ) = showScheduleFields(position == 1)
+
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+        }
+        showScheduleFields(daily = false)
+        val modelIds = audioAssets.map { it.id }
+        val modelLabels = audioAssets.map { "${it.label} (${it.sizeMb} MB)" }
+        val model = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                modelLabels,
+            )
+        }
+        val languages = arrayOf("sk", "cs", "en", "auto", "de", "pl", "uk", "hu")
+        val language = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                languages,
+            )
+        }
+        val deleteSource = android.widget.CheckBox(this).apply {
+            text = "Delete source after a successful transcript"
+            isChecked = false
+        }
+
+        box.addView(name)
+        box.addView(pickFolder)
+        box.addView(folderLabel)
+        box.addView(schedule)
+        box.addView(interval)
+        box.addView(pickTime)
+        box.addView(timeLabel)
+        box.addView(TextView(this).apply { text = "Model" })
+        box.addView(model)
+        box.addView(TextView(this).apply { text = "Language" })
+        box.addView(language)
+        box.addView(deleteSource)
+
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Add scheduled task")
+            .setView(androidx.core.widget.NestedScrollView(this).apply { addView(box) })
+            .setPositiveButton("Save", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnDismissListener { onFolderPicked = null }
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val taskName = name.text.toString().trim().ifBlank { "Task" }
+                val uri = folderUri
+                if (uri.isNullOrBlank()) {
+                    toast("Choose a folder first")
+                    return@setOnClickListener
+                }
+                val modelId = modelIds.getOrNull(model.selectedItemPosition) ?: modelIds.first()
+                val daily = schedule.selectedItemPosition == 1
+                val task = ScheduledTask(
+                    id = TaskStore.newId(),
+                    name = taskName,
+                    folderUri = uri,
+                    folderLabel = folderLabel.text.toString(),
+                    scheduleType = if (daily) "daily" else "interval",
+                    intervalMinutes = TaskSchedule.clampInterval(
+                        interval.text.toString().toIntOrNull() ?: 60
+                    ),
+                    dailyHour = hour,
+                    dailyMinute = minute,
+                    modelId = modelId,
+                    language = languages.getOrElse(language.selectedItemPosition) { "sk" },
+                    deleteSource = deleteSource.isChecked,
+                    enabled = true,
+                )
+                TaskStore.save(this, task)
+                TaskScheduler.schedule(this, task)
+                requestNotificationPermission()
+                dialog.dismiss()
+                refreshTasks()
+                toast("Task saved")
+            }
+        }
+        dialog.show()
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2002)
+        }
+    }
 
     private fun fmtBytes(b: Long): String = when {
         b <= 0 -> "?"

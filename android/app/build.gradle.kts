@@ -158,6 +158,10 @@ implementation("io.ktor:ktor-server-websockets:$ktor")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
+    // Background scheduling for folder-transcription tasks (15 min floor).
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // SAF tree traversal for user-picked recording folders.
+    implementation("androidx.documentfile:documentfile:1.0.1")
 
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     // SmolVLM native runtime (llama.cpp + libmtmd) in its own CMake project
