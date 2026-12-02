@@ -41,8 +41,10 @@ from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from unified.engine import init_diffusion_engine, try_real_inpaint
+from unified import catalogue as catalogue_mod
 from unified.registry import build_registry
 from unified.resident_model import ModelLoadingError, ResidentModelGate
+from unified.runtime_registry import get_runtime_registry
 from unified.upscale import (
     upscale_image_b64,
 )
@@ -796,6 +798,69 @@ def list_models():
         "default_audio_model": reg.get("default_audio_model", "small"),
         "audio_models": reg.get("audio_models", []),
     }
+
+
+@app.get("/v1/runtimes")
+def list_runtimes():
+    """Installed/detected runtimes without loading a model or engine."""
+    return {"runtimes": get_runtime_registry().list()}
+
+
+@app.get("/v1/runtimes/catalog")
+def runtimes_catalog():
+    return list_runtimes()
+
+
+@app.get("/v1/runtimes/{runtime_id}")
+def get_runtime(runtime_id: str):
+    row = get_runtime_registry().get(runtime_id)
+    if row is None:
+        return JSONResponse(status_code=404,
+                            content={"error": f"unknown runtime: {runtime_id}"})
+    return row
+
+
+@app.get("/v1/catalogue/models")
+def catalogue_models(platform: str = "", category: str = "", tier: str = "",
+                     q: str = ""):
+    """Curated catalogue metadata; never implies a model is installed."""
+    selected = platform.strip().lower() or None
+    if selected and selected not in catalogue_mod.PLATFORMS:
+        return JSONResponse(status_code=400, content={
+            "error": f"unknown platform: {platform}",
+            "platforms": list(catalogue_mod.PLATFORMS)})
+    try:
+        rows = catalogue_mod.list_models(
+            platform=selected, category=category or None,
+            tier=tier or None, q=q or None)
+    except catalogue_mod.CatalogueError as e:
+        return JSONResponse(status_code=500, content={"error": str(e)[:200]})
+    return {"object": "list", "data": rows, "count": len(rows),
+            "snapshot": "2026-12-02",
+            "note": "catalogue metadata only; installable=false until a "
+                    "verified model package exists"}
+
+
+@app.get("/v1/catalogue/models/{model_id}")
+def catalogue_model(model_id: str, platform: str = ""):
+    selected = platform.strip().lower() or None
+    if selected and selected not in catalogue_mod.PLATFORMS:
+        return JSONResponse(status_code=400, content={
+            "error": f"unknown platform: {platform}"})
+    row = catalogue_mod.get_model(model_id, selected)
+    if row is None:
+        return JSONResponse(status_code=404, content={
+            "error": f"unknown catalogue model: {model_id}"})
+    return row
+
+
+@app.get("/v1/catalogue/categories")
+def catalogue_categories(platform: str = ""):
+    selected = platform.strip().lower() or None
+    if selected and selected not in catalogue_mod.PLATFORMS:
+        return JSONResponse(status_code=400, content={
+            "error": f"unknown platform: {platform}"})
+    return {"categories": catalogue_mod.categories(selected)}
 
 
 @app.get("/v1/images/progress/{request_id}")

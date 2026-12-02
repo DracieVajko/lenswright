@@ -1,0 +1,110 @@
+"""Curated cross-platform model catalogue.
+
+The JSON files under ``data/catalogue`` are the source of truth supplied with
+the 2026-12-02 snapshot. They are metadata, not install manifests: a catalogue
+entry does not imply that the model is installed, runnable on this device, or
+safe to download automatically.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+PLATFORMS = ("pc", "android")
+ROOT = Path(__file__).resolve().parents[2] / "data" / "catalogue"
+
+
+class CatalogueError(ValueError):
+    pass
+
+
+def _load(platform: str) -> list[dict[str, Any]]:
+    if platform not in PLATFORMS:
+        raise CatalogueError(f"unknown platform: {platform}")
+    path = ROOT / f"{platform}_catalogue.json"
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise CatalogueError(f"{path.name}: invalid JSON: {exc}") from exc
+    records = data.get("records") if isinstance(data, dict) else None
+    if not isinstance(records, list):
+        raise CatalogueError(f"{path.name}: records must be a list")
+    out = []
+    seen: set[str] = set()
+    for raw in records:
+        if not isinstance(raw, dict):
+            continue
+        model_id = str(raw.get("id") or "").strip()
+        if not model_id or model_id in seen:
+            raise CatalogueError(f"{path.name}: missing or duplicate id {model_id!r}")
+        seen.add(model_id)
+        row = dict(raw)
+        row["platform"] = platform
+        row["model_id"] = model_id
+        row["tier"] = str(row.get("tier") or "C").upper()
+        row["category"] = str(row.get("category") or "other")
+        row["name"] = str(row.get("name") or model_id)
+        row["catalogue_only"] = True
+        row["installable"] = False
+        row["installed"] = False
+        row["local_model_id"] = None
+        out.append(row)
+    return out
+
+
+def all_models(platform: str | None = None) -> list[dict[str, Any]]:
+    platforms = [platform] if platform else list(PLATFORMS)
+    rows: list[dict[str, Any]] = []
+    for name in platforms:
+        rows.extend(_load(name))
+    return rows
+
+
+def list_models(
+    platform: str | None = None,
+    category: str | None = None,
+    tier: str | None = None,
+    q: str | None = None,
+) -> list[dict[str, Any]]:
+    rows = all_models(platform)
+    if category:
+        wanted = category.strip().lower()
+        rows = [r for r in rows if str(r.get("category", "")).lower() == wanted]
+    if tier:
+        wanted = tier.strip().upper()
+        rows = [r for r in rows if r.get("tier") == wanted]
+    if q:
+        needle = q.strip().lower()
+        if needle:
+            fields = ("name", "role", "category", "styles", "languages", "runtime",
+                      "recommendation", "compatibility")
+            rows = [r for r in rows
+                    if any(needle in str(r.get(f, "")).lower() for f in fields)]
+    return sorted(rows, key=lambda r: (r.get("platform", ""), r.get("tier", "C"),
+                                       str(r.get("name", "")).lower()))
+
+
+def get_model(model_id: str, platform: str | None = None) -> dict[str, Any] | None:
+    for row in all_models(platform):
+        if row.get("model_id") == model_id:
+            return row
+    return None
+
+
+def categories(platform: str | None = None) -> list[dict[str, Any]]:
+    counts: dict[tuple[str, str], int] = {}
+    labels: dict[str, str] = {}
+    for row in all_models(platform):
+        key = (row["platform"], row["category"])
+        counts[key] = counts.get(key, 0) + 1
+        labels.setdefault(row["category"], row["category"].replace("_", " ").title())
+    return [
+        {"platform": p, "id": c, "label": labels.get(c, c), "count": n}
+        for (p, c), n in sorted(counts.items())
+    ]

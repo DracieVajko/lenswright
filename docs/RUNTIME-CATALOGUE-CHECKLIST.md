@@ -19,28 +19,28 @@ test or measured artifact exists.
 
 ## Phase 0 — Repository audit
 
-- [ ] `docs/REPOSITORY-AUDIT.md` maps every engine, dependency, API and native library.
-- [ ] Base PC install size and Android APK/AAB size measured and recorded.
-- [ ] Heavy startup imports identified; Core starts without them.
+- [x] `docs/REPOSITORY-AUDIT.md` maps every engine, dependency, API and native library.
+- [x] Base PC install size and Android APK/AAB size measured and recorded.
+- [x] Heavy startup imports identified; Core starts without them.
 - [ ] ONNX provider/runtime selection traced end to end.
 - [ ] Android LCM prompt-to-image pipeline traced end to end.
-- [ ] MediaTek grey-stripe issue reproduced or explicitly marked unverified.
-- [ ] Duplicated and obsolete engine code recorded before removal.
-- [ ] Migration risks and API-preservation plan documented.
+- [x] MediaTek grey-stripe issue reproduced or explicitly marked unverified.
+- [x] Duplicated and obsolete engine code recorded before removal.
+- [x] Migration risks and API-preservation plan documented.
 
 ## Phase 1 — Shared contracts
 
-- [ ] Runtime manifest schema (`schema_version`, id, version, platform, arch, accelerators, formats, dependencies, conflicts, artifact, install, license).
+- [x] Runtime manifest schema (`schema_version`, id, version, platform, arch, accelerators, formats, dependencies, conflicts, artifact, install, license).
 - [ ] Model manifest schema (task, family, components, variants, quantizations, runtimes, profiles, memory, licence).
 - [ ] Device profile schema shared by PC and Android.
-- [ ] Compatibility status enum: `SAFE`, `SAFE_REDUCED`, `TOO_SMALL_OR_INEFFICIENT`, `UNSUPPORTED_BACKEND`, `UNSUPPORTED_OPERATORS`, `UNKNOWN_REQUIREMENTS`, `UNSAFE_MEMORY`, `INSUFFICIENT_DISK`, `TEMPORARILY_BLOCKED`, `UNSTABLE`.
-- [ ] Runtime support levels: `DETECTED`, `API_AVAILABLE`, `RUNTIME_INSTALLED`, `INITIALIZED`, `EXECUTED`, `VALIDATED`.
+- [x] Compatibility status enum: `SAFE`, `SAFE_REDUCED`, `TOO_SMALL_OR_INEFFICIENT`, `UNSUPPORTED_BACKEND`, `UNSUPPORTED_OPERATORS`, `UNKNOWN_REQUIREMENTS`, `UNSAFE_MEMORY`, `INSUFFICIENT_DISK`, `TEMPORARILY_BLOCKED`, `UNSTABLE`.
+- [x] Runtime support levels: `DETECTED`, `API_AVAILABLE`, `RUNTIME_INSTALLED`, `INITIALIZED`, `EXECUTED`, `VALIDATED`.
 - [ ] Runtime adapter interface (`detect`, `evaluate`, `load`, `execute`, `metrics`, `cancel`, `unload`).
-- [ ] Contract tests for valid/invalid manifests and status serialization.
-- [ ] Runtime inventory manifests for existing PC/Android runtimes.
-- [ ] `GET /v1/runtimes` and `GET /v1/runtimes/{id}` inventory endpoints.
-- [ ] Inventory reports installed state and support level without loading a model.
-- [ ] Regression test: no runtime is reported `VALIDATED` without evidence.
+- [x] Contract tests for valid/invalid manifests and status serialization.
+- [x] Runtime inventory manifests for existing PC/Android runtimes.
+- [x] `GET /v1/runtimes` and `GET /v1/runtimes/{id}` inventory endpoints.
+- [x] Inventory reports installed state and support level without loading a model.
+- [x] Regression test: no runtime is reported `VALIDATED` without evidence.
 
 ## Phase 2 — Device profiler
 
@@ -154,8 +154,9 @@ test or measured artifact exists.
 
 - [x] PC catalogue 30 records preserved in Markdown/CSV/JSON/YAML.
 - [x] Android catalogue 19 records preserved in Markdown/CSV/JSON/YAML.
-- [ ] Shared catalogue schema and loader.
-- [ ] PC (`/v1/catalogue/models`) and Android catalogue API.
+- [x] Shared catalogue schema and loader.
+- [x] PC (`/v1/catalogue/models`) catalogue API.
+- [ ] Android catalogue API and bundled catalogue asset.
 - [ ] Model cards show task, family, tier, params, download size, RAM/VRAM, runtime, platforms, licence, source, verification.
 - [ ] Filter by category, tier, platform, RAM class, runtime, licence and installed state.
 - [ ] Search by name/task/style/language.
