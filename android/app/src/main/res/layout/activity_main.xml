@@ -648,6 +648,18 @@
                     android:textSize="12sp"
                     app:cornerRadius="4dp"
                     app:strokeColor="@color/lenswright_border" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnManageOutputs"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="Manage"
+                    android:textSize="12sp"
+                    app:cornerRadius="4dp"
+                    app:strokeColor="@color/lenswright_border" />
             </LinearLayout>
         </LinearLayout>
 

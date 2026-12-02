@@ -287,6 +287,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnRefreshOutputs).setOnClickListener {
             refreshOutputsNative()
         }
+        findViewById<MaterialButton>(R.id.btnManageOutputs).setOnClickListener {
+            showOutputsDialog()
+        }
         btnSaveAllOutputs.setOnClickListener {
             Thread {
                 val n = OutputStore.saveAllToDownloads(this)
@@ -330,7 +333,7 @@ class MainActivity : AppCompatActivity() {
         modelsContainer = findViewById(R.id.modelsContainer)
         settingsInfo = findViewById(R.id.settingsInfo)
         btnOutputs = findViewById(R.id.btnOutputs)
-        btnOutputs.setOnClickListener { showOutputsDialog() }
+        btnOutputs.setOnClickListener { openOutputsTab() }
         spinnerTheme = findViewById(R.id.spinnerTheme)
         spinnerLanguage = findViewById(R.id.spinnerLanguage)
         spinnerAcceleration = findViewById(R.id.spinnerAcceleration)
@@ -1724,7 +1727,7 @@ class MainActivity : AppCompatActivity() {
         btnGenerate.setOnClickListener { runGenerate() }
         btnParameters.setOnClickListener { showGenerateParams() }
         genParamsSummary.setOnClickListener { showGenerateParams() }
-        btnOpenLibrary.setOnClickListener { showOutputsDialog() }
+        btnOpenLibrary.setOnClickListener { openOutputsTab() }
         loadGenerateParams()
         updateParamsSummary()
         btnTranscribe.setOnClickListener { runTranscribe() }
@@ -1735,7 +1738,7 @@ class MainActivity : AppCompatActivity() {
                 handler.post { liveTailGeneration++; liveSessionId = ""; updateLiveUi(); livePoller.removeCallbacks(livePollRunnable) }
             }.start()
         }
-        btnLiveOutputs.setOnClickListener { showOutputsDialog() }
+        btnLiveOutputs.setOnClickListener { openOutputsTab() }
         btnClearTranscript.setOnClickListener {            transcribeOut.setText("")
             transcribeStatus.text = ""
             btnSaveTranscript.visibility = android.view.View.GONE
@@ -2785,6 +2788,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+
+    private fun openOutputsTab() {
+        selectTab(screenList.indexOf(screenOutputs))
+    }
 
     private fun selectTab(index: Int, animate: Boolean = true) {
         val safe = index.coerceIn(0, screenList.lastIndex)
