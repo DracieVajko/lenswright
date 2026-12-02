@@ -194,7 +194,7 @@ main { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); ga
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-6); box-shadow: var(--elev-raised); }
 label { display: block; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: var(--space-5) 0 var(--space-2); }
 .panel > label:first-child, .row > div > label:first-child { margin-top: 0; }
-input[type=text], input[type=number], input[type=password], input[type=color], textarea, select { width: 100%; box-sizing: border-box; background: var(--input); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; font-family: var(--font-body); font-size: var(--text-sm); line-height: var(--leading-body); }
+input[type=text], input[type=number], input[type=password], input[type=search], input[type=color], textarea, select { width: 100%; box-sizing: border-box; background: var(--input); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; font-family: var(--font-body); font-size: var(--text-sm); line-height: var(--leading-body); }
 input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 select option { background: var(--surface); color: var(--fg); }
 textarea { min-height: 88px; resize: vertical; }
@@ -257,7 +257,8 @@ button.go:active { transform: translateY(1px); }
 button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 .hint, .field-help { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-top: var(--space-1); }
 #warn { background: color-mix(in oklab, var(--warn), var(--surface) 82%); border: 1px solid var(--warn); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 12px; margin-bottom: var(--space-4); display: none; }
-#gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-3); }
+#gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); }
+#gallery figure img { aspect-ratio: 1 / 1; object-fit: cover; }
 figure { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
 figure img { width: 100%; display: block; }
 figcaption { font-size: 11px; padding: 10px; color: var(--muted); word-break: break-word; }
@@ -567,8 +568,6 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <div id="toolout">result appears here…</div>
 </div>
 
-</div>
-
 <div id="formOutputs" style="display:none">
 <label>Output folder (every job writes its result here)</label>
 <div class="modelrow">
@@ -578,6 +577,10 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <button class="dl ico-btn" style="background:var(--danger)" onclick="cleanupOutputs()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete all</button>
 </div>
 <div class="hint" id="outputsHint"></div>
+<div class="row" style="margin:var(--space-3) 0">
+<div style="flex:2"><input id="outputSearch" type="search" placeholder="Search file name" oninput="applyOutputFilter()"></div>
+<div style="flex:1"><select id="outputKind" onchange="applyOutputFilter()"><option value="">All kinds</option><option value="image">Images</option><option value="audio">Audio</option><option value="video">Video</option><option value="text">Text</option><option value="file">Other</option></select></div>
+</div>
 <div class="output-toolbar">
 <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="outputAll" onchange="toggleAllOutputs(this.checked)"> Select all</label>
 <span class="hint" id="outputSelected" style="margin:0">0 selected</span>
@@ -695,9 +698,15 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 </div>
 <div id="log" role="log" aria-live="polite">No activity yet. Actions and their results appear here.</div>
 </div>
+<div class="panel" id="recentPanel">
+<div class="row-between" style="margin-bottom:var(--space-3)">
+<span class="eyebrow">Recent outputs</span>
+<span style="display:flex;align-items:center;gap:10px"><span class="hint" id="gallery-count" style="margin:0"></span><a href="#" onclick="showTab('outputs');return false" style="font-size:11px">View all</a></span>
+</div>
 <input id="gallery-search" type="search" placeholder="Search prompt or seed" style="margin-bottom:var(--space-3)">
 <div id="galleryEmpty" class="empty">No outputs yet. Generate an image or run a job to see results here.</div>
 <div id="gallery"></div>
+</div>
 </div>
 </main>
 </div>
@@ -853,6 +862,8 @@ function showTab(t){ if(t==='tasks') refreshTasks(); if(t==='models'){ loadCatal
   if (bar) bar.style.display = t==='img' ? 'flex' : 'none';
   if (t==='img') setImageMode('edit');
   else { const paint = document.getElementById('formPaint'); if (paint) paint.style.display = 'none'; }
+  const recent = document.getElementById('recentPanel');
+  if (recent) recent.style.display = ['overview','txt','img','paint','up'].includes(t) ? 'block' : 'none';
 }
 function setImageMode(mode){
   const edit = document.getElementById('formImg');
@@ -1005,15 +1016,14 @@ async function refresh(){
     let savedTr = '';
     try { savedTr = localStorage.getItem('u_trmodel') || ''; } catch(e){}
     if (audioModels.length) {
-      if (prevTr && audioModels.some(x => x.id === prevTr)) trsel.value = prevTr;
-      else if (savedTr && audioModels.some(x => x.id === savedTr)) trsel.value = savedTr;
-      else {
-        const pref = audioModels.find(x => x.id === 'small' && x.installed)
-          || audioModels.find(x => x.installed)
-          || audioModels.find(x => x.id === 'small')
-          || audioModels[0];
-        if (pref) trsel.value = pref.id;
-      }
+      const prevEntry = audioModels.find(x => x.id === prevTr);
+      const savedEntry = audioModels.find(x => x.id === savedTr);
+      const pref = (prevEntry && prevEntry.installed) ? prevEntry
+        : (savedEntry && savedEntry.installed) ? savedEntry
+        : audioModels.find(x => x.installed)
+        || audioModels.find(x => x.id === 'small')
+        || audioModels[0];
+      if (pref) trsel.value = pref.id;
     }
     // Upscale models.
     const upsel = document.getElementById('upmodel');
@@ -1037,12 +1047,12 @@ async function refresh(){
     if (audioState === 'NOT INSTALLED') audioLine = 'Transcription model '+configuredAudio+' is not installed — download it in Models before transcribing.';
     else if (h.audio_loaded) audioLine = 'Transcription model '+configuredAudio+' is loaded and ready.';
     else audioLine = 'Transcription model '+configuredAudio+' is installed and loads on first use.';
-    st.textContent = 'Server is online. '+imageModels.length+' image models are ready.'
+    st.textContent = 'Server is online. '+installedImageModels.length+' image models are ready.'
       + (loadedModel ? ' The next render uses '+loadedModel+'.' : ' A model is chosen when the render starts.')
       + ' ' + audioLine + (h.busy ? ' The server is busy ('+(h.queue||0)+' jobs waiting).' : '');
     st.classList.remove('skeleton');
     const ovState = document.getElementById('ov-state'); if (ovState) { ovState.textContent = 'Online'; ovState.dataset.state = 'running'; }
-    const oi = document.getElementById('ov-image-count'); if (oi) oi.textContent = imageModels.length;
+    const oi = document.getElementById('ov-image-count'); if (oi) oi.textContent = installedImageModels.length;
     const olm = document.getElementById('ov-loaded-model'); if (olm) olm.textContent = loadedModel || 'On demand';
     const oa = document.getElementById('ov-audio-model'); if (oa) oa.textContent = configuredAudio;
     const oast = document.getElementById('ov-audio-state'); if (oast) oast.textContent = audioState + ' · ' + (h.audio_loaded ? 'loaded and ready' : 'idle');
@@ -1079,6 +1089,11 @@ function addCard(src, caption, fname, meta){
   const g = document.getElementById('gallery');
   const fig = document.createElement('figure');
   const img = document.createElement('img'); img.src = src;
+  img.loading = 'lazy';
+  img.style.cursor = 'zoom-in';
+  img.addEventListener('click', function(){
+    openOutputPreview({name: fname || 'output', kind: 'image', url: src});
+  });
   const cap = document.createElement('figcaption');
   const a = document.createElement('a'); a.href = src; a.download = fname||'image.png'; a.textContent = 'download PNG';
   cap.textContent = caption+' ';
@@ -1110,10 +1125,50 @@ function addCard(src, caption, fname, meta){
   }
   fig.dataset.search = (caption + ' ' + ((meta && meta.prompt) || '') + ' ' +
     (meta && meta.seed !== undefined && meta.seed !== null ? meta.seed : '')).toLowerCase();
+  fig.dataset.name = fname || '';
   fig.appendChild(img); fig.appendChild(cap);
   g.prepend(fig);
+  const count = document.getElementById('gallery-count');
+  if (count) {
+    const n = g.children.length;
+    count.textContent = n + (n === 1 ? ' result' : ' results');
+  }
   const empty = document.getElementById('galleryEmpty');
   if (empty) empty.style.display = 'none';
+}
+async function loadRecentGallery(){
+  try {
+    const j = await (await fetch('/v1/outputs?limit=12')).json();
+    const files = (j.files || []).filter(function(f){ return f.kind === 'image'; }).slice(0, 8);
+    for (const f of files.slice().reverse()) {
+      const name = f.name || '';
+      if (name && document.querySelector('#gallery figure[data-name="'+CSS.escape(name)+'"]')) continue;
+      addCard(f.url, name, name, null);
+    }
+  } catch(e) { /* the Outputs tab is the authoritative library */ }
+}
+function removeGalleryCard(name){
+  if (!name) return;
+  const fig = document.querySelector('#gallery figure[data-name="'+CSS.escape(name)+'"]');
+  if (fig) fig.remove();
+  const g = document.getElementById('gallery');
+  const count = document.getElementById('gallery-count');
+  if (g && count) {
+    const n = g.children.length;
+    count.textContent = n ? n + (n === 1 ? ' result' : ' results') : '';
+  }
+  if (g && !g.children.length) {
+    const empty = document.getElementById('galleryEmpty');
+    if (empty) empty.style.display = '';
+  }
+}
+function clearRecentGallery(){
+  const g = document.getElementById('gallery');
+  if (g) g.innerHTML = '';
+  const count = document.getElementById('gallery-count');
+  if (count) count.textContent = '';
+  const empty = document.getElementById('galleryEmpty');
+  if (empty) empty.style.display = '';
 }
 async function pollProgress(id, btn, label){
   const t0 = Date.now();
@@ -1562,8 +1617,8 @@ function setLiveButtons(running){
   const secure = window.isSecureContext;
   const start = document.getElementById('btnLiveStart');
   const stop = document.getElementById('btnLiveStop');
-  if (start) start.disabled = running || !secure;
-  if (stop) stop.disabled = !running || !secure;
+  if (start) { start.disabled = running || !secure; start.style.display = running ? 'none' : ''; }
+  if (stop) { stop.disabled = !running || !secure; stop.style.display = running ? '' : 'none'; }
   for (const id of ['liveMic','liveDevice','liveLang']) {
     const el = document.getElementById(id);
     if (el) el.disabled = running || !secure;
@@ -2100,10 +2155,16 @@ async function cleanupOutputs(){
     const r = await fetch('/v1/cleanup',{method:'POST'});
     const j = await r.json();
     log('cleanup: deleted '+(j.deleted||0)+' files');
+    clearRecentGallery();
     await loadOutputs();
   } catch(e){ log('ERROR: '+e); }
 }
 let _outShown = 0;
+let _outFilterTimer = null;
+function applyOutputFilter(){
+  clearTimeout(_outFilterTimer);
+  _outFilterTimer = setTimeout(loadOutputs, 200);
+}
 async function loadOutputs(){
   const box = document.getElementById('outputsList');
   const hint = document.getElementById('outputsHint');
@@ -2113,20 +2174,30 @@ async function loadOutputs(){
   try {
     const j = await (await fetch('/v1/outputs?limit=200')).json();
     document.getElementById('outputsDir').value = j.dir || '';
-    hint.textContent = (j.count||0)+' file(s) · select rows or open a preview';
     box.innerHTML = '';
-    if(!(j.files||[]).length){
-      box.innerHTML = '<div class="hint">No outputs yet — run Generate, Upscale, Transcribe or an FFmpeg tool.</div>';
+    const _allFiles = j.files || [];
+    _outShown = 0;
+    const _q = ((document.getElementById('outputSearch')||{}).value||'').trim().toLowerCase();
+    const _kind = (document.getElementById('outputKind')||{}).value||'';
+    const _files = _allFiles.filter(function(f){
+      return (!_kind || f.kind === _kind) &&
+        (!_q || String(f.name||'').toLowerCase().includes(_q));
+    });
+    hint.textContent = (_files.length === _allFiles.length)
+      ? _allFiles.length+' file(s) · select rows or open a preview'
+      : _files.length+' of '+_allFiles.length+' file(s) · select rows or open a preview';
+    if(!_files.length){
+      box.innerHTML = '<div class="hint">'+(_allFiles.length
+        ? 'No files match the filter.'
+        : 'No outputs yet — run Generate, Upscale, Transcribe or an FFmpeg tool.')+'</div>';
       updateOutputSelection();
       return;
     }
-    const _allFiles = j.files || [];
-    _outShown = 0;
     const OUT_PAGE = 20;
     function renderOutputPage(){
       const more = document.getElementById('outputsLoadMore');
       if (more) more.remove();
-      const slice = _allFiles.slice(_outShown, _outShown + OUT_PAGE);
+      const slice = _files.slice(_outShown, _outShown + OUT_PAGE);
       for(const f of slice){
       const row = document.createElement('div');
       row.className = 'output-row';
@@ -2164,12 +2235,12 @@ async function loadOutputs(){
       box.appendChild(row);
     }
     _outShown += slice.length;
-    if (_outShown < _allFiles.length) {
+    if (_outShown < _files.length) {
       const more = document.createElement('button');
       more.id = 'outputsLoadMore';
       more.className = 'dl';
       more.style.cssText = 'width:100%;margin-top:8px';
-      more.textContent = 'Load more ('+(_allFiles.length - _outShown)+' remaining)';
+      more.textContent = 'Load more ('+(_files.length - _outShown)+' remaining)';
       more.onclick = renderOutputPage;
       box.appendChild(more);
     }
@@ -2199,13 +2270,17 @@ async function deleteSelectedOutputs(){
     try { await fetch('/v1/outputs/'+p, {method:'DELETE'}); } catch(e){ log('bulk delete error: '+e); }
   }
   log('deleted '+paths.length+' output file(s)');
+  paths.forEach(function(p){ removeGalleryCard(String(p).split(/[\\/]/).pop()); });
   loadOutputs();
 }
 function openOutputPreview(f){
   const dlg = document.getElementById('outputPreview'); if (!dlg) return;
   document.getElementById('outputPreviewTitle').textContent = f.name || 'Output';
   document.getElementById('outputPreviewKind').textContent = f.kind || 'output';
-  document.getElementById('outputPreviewMeta').textContent = (f.kind||'')+' · '+fmtSize(f.size)+' · '+fmtDate(f.mtime);
+  const _metaBits = [f.kind || 'output'];
+  if (f.size) _metaBits.push(fmtSize(f.size));
+  if (f.mtime) _metaBits.push(fmtDate(f.mtime));
+  document.getElementById('outputPreviewMeta').textContent = _metaBits.join(' · ');
   const dl = document.getElementById('outputPreviewDownload'); if (dl) { dl.href = f.url; dl.textContent = 'Open file'; }
   const body = document.getElementById('outputPreviewBody'); body.innerHTML = '';
   if (f.kind === 'image') {
@@ -2223,6 +2298,7 @@ async function deleteOutput(path){
     const r = await fetch('/v1/outputs/'+path, {method:'DELETE'});
     if(!r.ok){ log('delete failed: '+r.status); return; }
     log('deleted '+path);
+    removeGalleryCard(String(path).split(/[\\/]/).pop());
     loadOutputs();
   } catch(e){ log('delete error: '+e); }
 }
@@ -2802,6 +2878,7 @@ function initTabs(){
 initTabs();
 showTab('overview');
 refresh();
+loadRecentGallery();
 initLiveControls();
 try {
   for (const id of ['model','prompt','prompt2','prompt3','size','size2','quality','quality2']) {
