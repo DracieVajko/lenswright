@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import java.io.File
+import kotlin.math.roundToInt
 
 /**
  * SmolVLM 500M Instruct engine using llama.cpp (GGUF + mmproj).
@@ -114,9 +115,17 @@ object SmolVlmEngine {
         }
         val p = prompt.ifEmpty { "Describe the image in detail." }
         val tokens = maxTokens.coerceIn(16, 512)
-        // Resize image if needed (llama.cpp mtmd handles preprocessing)
-        val resized = if (image.width > MAX_SIDE || image.height > MAX_SIDE) {
-            Bitmap.createScaledBitmap(image, MAX_SIDE, MAX_SIDE, true)
+        // Resize proportionally: the model's max side is a cap, not a target
+        // aspect ratio. A square resize distorted non-square images.
+        val maxSide = maxOf(image.width, image.height)
+        val resized = if (maxSide > MAX_SIDE) {
+            val scale = MAX_SIDE.toFloat() / maxSide
+            Bitmap.createScaledBitmap(
+                image,
+                maxOf(1, (image.width * scale).roundToInt()),
+                maxOf(1, (image.height * scale).roundToInt()),
+                true,
+            )
         } else image
         return try {
             val result = llamaGenerateCaption(ctxPtr, resized, p, tokens)

@@ -760,7 +760,7 @@ class MainActivity : AppCompatActivity() {
         val device = switchLiveDevice.isChecked
         if (!mic && !device) { toast("Select at least one source"); pendingLiveStart = false; return }
         if (!serverRunning) toggleServer()
-        if (mic) {
+        if (mic || device) {
             val granted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
             if (!granted) {
                 requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 2001)
@@ -2743,6 +2743,9 @@ class MainActivity : AppCompatActivity() {
             conn.readTimeout = 600_000
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/json")
+            if (AppConfig.authToken.isNotBlank()) {
+                conn.setRequestProperty("Authorization", "Bearer ${AppConfig.authToken}")
+            }
             conn.outputStream.use { it.write(body.toByteArray()) }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
@@ -2771,6 +2774,9 @@ class MainActivity : AppCompatActivity() {
             conn.readTimeout = 600_000
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            if (AppConfig.authToken.isNotBlank()) {
+                conn.setRequestProperty("Authorization", "Bearer ${AppConfig.authToken}")
+            }
             DataOutputStream(conn.outputStream).use { out ->
                 for ((k, v) in fields) {
                     out.writeBytes("--$boundary\r\n")
@@ -3205,6 +3211,9 @@ class MainActivity : AppCompatActivity() {
             conn.connectTimeout = 1500
             conn.readTimeout = 1500
             conn.requestMethod = "GET"
+            if (AppConfig.authToken.isNotBlank()) {
+                conn.setRequestProperty("Authorization", "Bearer ${AppConfig.authToken}")
+            }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }
