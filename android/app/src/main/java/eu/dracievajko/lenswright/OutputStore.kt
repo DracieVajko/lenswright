@@ -18,6 +18,7 @@ data class OutputFile(
     val path: String,       // path within output/ folder
     val uri: android.net.Uri, // content:// URI via FileProvider
     val lastModified: Long,
+    val meta: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -29,6 +30,7 @@ data class OutputFile(
  */
 object OutputStore {
     private const val TAG = "OutputStore"
+    private const val META_DIR = ".meta"
     private val KINDS = listOf("image", "video", "audio", "text")
 
     fun root(ctx: Context): File =
@@ -37,7 +39,14 @@ object OutputStore {
     fun kindDir(ctx: Context, kind: String): File = File(root(ctx), kind).apply { mkdirs() }
 
     /** Write one artifact; returns the descriptor used in API responses. */
-    fun store(ctx: Context, kind: String, ext: String, data: ByteArray, rid: String = ""): Map<String, Any> {
+    fun store(
+        ctx: Context,
+        kind: String,
+        ext: String,
+        data: ByteArray,
+        rid: String = "",
+        meta: Map<String, Any?> = emptyMap(),
+    ): Map<String, Any> {
         val safeKind = if (kind in KINDS) kind else "text"
         val safeExt = if (ext.startsWith(".")) ext else ".$ext"
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -50,6 +59,7 @@ object OutputStore {
             n++
         }
         target.writeBytes(data)
+        if (meta.isNotEmpty()) writeMeta(ctx, safeKind, target.name, meta)
         // Auto-publish to the public Download/Lenswright folder so the user can
         // open the result from any file manager without a separate "Save".
         var savedToDownloads = false
@@ -78,6 +88,46 @@ object OutputStore {
             "url" to "/v1/outputs/$safeKind/${target.name}",
             "saved_to_downloads" to savedToDownloads,
         )
+    }
+
+    private fun metaPath(ctx: Context, kind: String, name: String): File =
+        File(File(root(ctx), META_DIR), "$kind/$name.json")
+
+    /** Sidecar JSON path for one output file; creates its parent on write. */
+    fun metaFile(ctx: Context, kind: String, name: String): File =
+        metaPath(ctx, kind, name).apply { parentFile?.mkdirs() }
+
+    /**
+     * Persist generation metadata next to the output. The sidecar lives under
+     * `.meta/` so `list()` never mistakes it for a user-visible output.
+     */
+    fun writeMeta(ctx: Context, kind: String, name: String, meta: Map<String, Any?>) {
+        runCatching {
+            val obj = org.json.JSONObject()
+            for ((key, value) in meta) obj.put(key, value ?: org.json.JSONObject.NULL)
+            metaFile(ctx, kind, name).writeText(obj.toString())
+        }.onFailure { Log.w(TAG, "write metadata failed for $name: ${it.message}") }
+    }
+
+    fun readMeta(ctx: Context, kind: String, name: String): Map<String, String> {
+        val file = metaPath(ctx, kind, name)
+        if (!file.isFile) return emptyMap()
+        return runCatching {
+            val obj = org.json.JSONObject(file.readText())
+            val out = LinkedHashMap<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                out[key] = obj.optString(key, "")
+            }
+            out
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun deleteMetaFor(file: File) {
+        val kindDir = file.parentFile ?: return
+        val rootDir = kindDir.parentFile ?: return
+        runCatching { File(File(rootDir, META_DIR), "${kindDir.name}/${file.name}.json").delete() }
     }
 
     /**
@@ -164,6 +214,7 @@ object OutputStore {
                         path = "$k/${f.name}",
                         uri = uri,
                         lastModified = f.lastModified(),
+                        meta = readMeta(ctx, k, f.name),
                     ))
                 }
             }
@@ -209,8 +260,12 @@ object OutputStore {
         return saved
     }
 
-    /** Delete a single output file. */
-    fun delete(file: File): Boolean = runCatching { file.delete() }.getOrDefault(false)
+    /** Delete a single output file and its metadata sidecar. */
+    fun delete(file: File): Boolean {
+        val ok = runCatching { file.delete() }.getOrDefault(false)
+        deleteMetaFor(file)
+        return ok
+    }
 
     /** Delete all output files (optionally filtered by kind). */
     fun deleteAll(ctx: Context, kind: String? = null): Int {
@@ -218,7 +273,7 @@ object OutputStore {
         val kinds = if (kind != null && kind in KINDS) listOf(kind) else KINDS
         for (k in kinds) {
             kindDir(ctx, k).listFiles()?.forEach { f ->
-                if (f.isFile && f.delete()) deleted++
+                if (f.isFile && delete(f)) deleted++
             }
         }
         return deleted
@@ -231,7 +286,7 @@ object OutputStore {
         val kind = parts[0]
         val name = parts[1]
         val f = File(kindDir(ctx, kind), name)
-        return f.delete()
+        return delete(f)
     }
 
     private fun mimeOf(f: File): String = when (f.extension.lowercase()) {

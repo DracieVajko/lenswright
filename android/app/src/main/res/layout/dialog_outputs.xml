@@ -29,6 +29,15 @@
 
     </LinearLayout>
 
+    <EditText
+        android:id="@+id/editSearchOutputs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:hint="Search prompt, seed or filename"
+        android:inputType="text"
+        android:singleLine="true" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
@@ -44,6 +53,17 @@
         android:layout_weight="1"
         android:divider="#DDDDDD"
         android:dividerHeight="1dp" />
+
+    <TextView
+        android:id="@+id/textOutputsEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:text="No matching outputs."
+        android:textColor="#666666"
+        android:textSize="13sp"
+        android:visibility="gone" />
 
     <!-- Action buttons -->
     <LinearLayout

@@ -1105,6 +1105,11 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                                 "mtime" to f.lastModified / 1000,
                                 "path" to f.path,
                                 "url" to "/v1/outputs/${f.path}",
+                                "prompt" to f.meta["prompt"],
+                                "seed" to f.meta["seed"],
+                                "steps" to f.meta["steps"],
+                                "elapsed" to f.meta["elapsed"],
+                                "model" to f.meta["model"],
                             )
                         },
                     ),
@@ -1265,6 +1270,9 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val modelDir = downloader.modelDir(modelId)
                 lastImageUse = System.currentTimeMillis()
                 lastHeavyUse = lastImageUse
+                val startedAt = System.currentTimeMillis()
+                val baseSeed = ((req.seed ?: (System.nanoTime() and 0x7FFFFFFF)) and 0x7FFFFFFF)
+                val seeds = (0 until req.n).map { (baseSeed + it) and 0x7FFFFFFF }
                 // Serialize the heavy path: init + UNet steps.
                 val generated = withContext(heavyDispatcher) {
                     WhisperLib.release()
@@ -1287,7 +1295,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     for (i in 0 until req.n) {
                         val bmp = LcmOnnxEngine.generate(
                             req.prompt, req.negative_prompt, req.guidance, steps, side,
-                            seed = req.seed ?: (System.nanoTime() + i),
+                            seed = seeds[i],
                         )
                         if (bmp == null) {
                             LcmOnnxEngine.release()
@@ -1302,16 +1310,36 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     side to images
                 }
                 val (side, images) = generated
+                val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
+                val perImage = elapsed / req.n
                 call.respond(
                     jsonOf(
                         "created" to System.currentTimeMillis() / 1000,
                         "data" to images.map { jsonOf("b64_json" to it) },
                         "request_id" to rid,
                         "steps" to steps,
+                        "seed" to seeds.first(),
+                        "seeds" to seeds,
+                        "elapsed" to elapsed,
                         "size" to "${side}x${side}",
                         "requested_size" to "${w}x${h}",
                         "engine" to "onnx-lcm",
-                        "outputs" to images.mapNotNull { storeB64("image", ".png", it, rid) },
+                        "outputs" to images.mapIndexedNotNull { i, b64 ->
+                            storeB64(
+                                "image", ".png", b64, rid,
+                                mapOf(
+                                    "prompt" to req.prompt,
+                                    "negative_prompt" to req.negative_prompt,
+                                    "seed" to seeds[i],
+                                    "steps" to steps,
+                                    "size" to "${side}x${side}",
+                                    "elapsed" to perImage,
+                                    "model" to modelId,
+                                    "engine" to "onnx-lcm",
+                                    "created" to (System.currentTimeMillis() / 1000),
+                                ),
+                            )
+                        },
                     ),
                 )
             }
@@ -2756,11 +2784,17 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
 
 
     // ---------- output store (shared with the UI) ----------
-    private fun storeB64(kind: String, ext: String, b64: String, rid: String): Map<String, Any>? =
+    private fun storeB64(
+        kind: String,
+        ext: String,
+        b64: String,
+        rid: String,
+        meta: Map<String, Any?> = emptyMap(),
+    ): Map<String, Any>? =
         runCatching {
             val ctx = appContext ?: return null
             val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
-            OutputStore.store(ctx, kind, ext, bytes, rid)
+            OutputStore.store(ctx, kind, ext, bytes, rid, meta)
         }.getOrNull()
 
     private fun storeText(text: String, rid: String, ext: String = ".txt"): Map<String, Any>? =

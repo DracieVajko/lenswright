@@ -64,15 +64,18 @@ class MainActivity : AppCompatActivity() {
     // action UI
     private lateinit var genPrompt: EditText
     private lateinit var genModel: android.widget.Spinner
-    private lateinit var genResolution: android.widget.Spinner
-    private lateinit var genCustomSize: EditText
-    private lateinit var genQuality: android.widget.Spinner
-    private lateinit var genRepeats: EditText
-    private lateinit var genNegative: EditText
-    private lateinit var genGuidance: EditText
     private lateinit var genStatus: TextView
     private lateinit var genImage: android.widget.ImageView
     private lateinit var btnGenerate: MaterialButton
+    private lateinit var btnParameters: MaterialButton
+    private lateinit var genParamsSummary: TextView
+    private lateinit var genMetaRow: View
+    private lateinit var genMetaSize: TextView
+    private lateinit var genMetaSeed: TextView
+    private lateinit var genMetaTime: TextView
+    private lateinit var genPromptCaption: TextView
+    private lateinit var btnOpenLibrary: MaterialButton
+    private var genParams = GenerateParams()
     private lateinit var btnPickAudio: MaterialButton
     private lateinit var btnRecordAudio: MaterialButton
     private lateinit var audioFileLabel: TextView
@@ -273,15 +276,17 @@ class MainActivity : AppCompatActivity() {
 
         genPrompt = findViewById(R.id.genPrompt)
         genModel = findViewById(R.id.genModel)
-        genResolution = findViewById(R.id.genResolution)
-        genCustomSize = findViewById(R.id.genCustomSize)
-        genQuality = findViewById(R.id.genQuality)
-        genRepeats = findViewById(R.id.genRepeats)
-        genNegative = findViewById(R.id.genNegative)
-        genGuidance = findViewById(R.id.genGuidance)
         genStatus = findViewById(R.id.genStatus)
         genImage = findViewById(R.id.genImage)
         btnGenerate = findViewById(R.id.btnGenerate)
+        btnParameters = findViewById(R.id.btnParameters)
+        genParamsSummary = findViewById(R.id.genParamsSummary)
+        genMetaRow = findViewById(R.id.genMetaRow)
+        genMetaSize = findViewById(R.id.genMetaSize)
+        genMetaSeed = findViewById(R.id.genMetaSeed)
+        genMetaTime = findViewById(R.id.genMetaTime)
+        genPromptCaption = findViewById(R.id.genPromptCaption)
+        btnOpenLibrary = findViewById(R.id.btnOpenLibrary)
         btnPickAudio = findViewById(R.id.btnPickAudio)
         btnRecordAudio = findViewById(R.id.btnRecordAudio)
         audioFileLabel = findViewById(R.id.audioFileLabel)
@@ -472,9 +477,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Default output folder browser: open, share and clear what the jobs produced. */
     private fun showOutputsDialog() {
-        val outputItems = OutputStore.list(this).toMutableList()
+        val fullItems = OutputStore.list(this).toMutableList()
         val (count, bytes) = OutputStore.total(this)
-        if (outputItems.isEmpty()) {
+        if (fullItems.isEmpty()) {
             toast("No outputs yet")
             return
         }
@@ -484,11 +489,14 @@ class MainActivity : AppCompatActivity() {
         dialog.setView(view)
 
         val rv: android.widget.ListView = view.findViewById(R.id.listOutputs)
+        val search: EditText = view.findViewById(R.id.editSearchOutputs)
+        val emptyView: TextView = view.findViewById(R.id.textOutputsEmpty)
         val spinnerSort: android.widget.Spinner = view.findViewById(R.id.spinnerSortOutputs)
         val btnSelectAll: com.google.android.material.button.MaterialButton = view.findViewById(R.id.btnSelectAllOutputs)
         val btnDeleteSelected: com.google.android.material.button.MaterialButton = view.findViewById(R.id.btnDeleteSelectedOutputs)
         val btnDeleteAll: com.google.android.material.button.MaterialButton = view.findViewById(R.id.btnDeleteAllOutputs)
         val btnDownloadAll: com.google.android.material.button.MaterialButton = view.findViewById(R.id.btnDownloadAllOutputs)
+        rv.emptyView = emptyView
 
         // Sort spinner
         val sortAdapter = android.widget.ArrayAdapter.createFromResource(
@@ -498,22 +506,41 @@ class MainActivity : AppCompatActivity() {
 
         // Adapter. The delete callback drops the row immediately.
         lateinit var adapter: OutputsAdapter
-        adapter = OutputsAdapter(this, outputItems,
+        var currentSort = "date"
+        fun applyFilter() {
+            val sorted = when (currentSort) {
+                "name" -> fullItems.sortedBy { it.name.lowercase() }
+                "size" -> fullItems.sortedBy { it.size }
+                else -> fullItems.sortedByDescending { it.lastModified }
+            }
+            adapter.setItems(OutputSearch.filter(sorted, search.text.toString()))
+        }
+        adapter = OutputsAdapter(this, fullItems.toMutableList(),
             { item -> openOutputFile(item) }, // onItemClick - open file
-            { item -> if (deleteOutputFile(item)) adapter.removeItem(item) } // onDelete
+            { item ->
+                if (deleteOutputFile(item)) {
+                    adapter.removeItem(item)
+                    fullItems.remove(item)
+                }
+            } // onDelete
         )
         rv.adapter = adapter
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { applyFilter() }
+        })
 
         // Sort spinner change
         spinnerSort.setOnItemSelectedListener(object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>, view: android.view.View?, position: Int, id: Long) {
-                val sortBy = when (position) {
+                currentSort = when (position) {
                     0 -> "date"
                     1 -> "name"
                     2 -> "size"
                     else -> "date"
                 }
-                adapter.setItems(OutputStore.list(this@MainActivity, limit = 200, sortBy = sortBy))
+                applyFilter()
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>) {}
         })
@@ -546,6 +573,7 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("Delete All") { _, _ ->
                     val n = OutputStore.deleteAll(this)
                     adapter.setItems(emptyList())
+                    fullItems.clear()
                     toast("Deleted $n file(s)")
                 }
                 .setNegativeButton("Cancel", null)
@@ -566,8 +594,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun deleteOutputFile(file: OutputFile): Boolean {
-        val f = java.io.File(OutputStore.root(this), file.path)
-        val ok = f.delete()
+        val ok = OutputStore.deleteByPath(this, file.path)
         toast(if (ok) "Deleted ${file.name}" else "Delete failed")
         return ok
     }
@@ -1385,17 +1412,6 @@ class MainActivity : AppCompatActivity() {
 
         refreshGenerateModels()
 
-        genResolution.adapter = android.widget.ArrayAdapter(
-            this, android.R.layout.simple_spinner_dropdown_item,
-            listOf("256x256", "512x512", "768x768", "custom"))
-        genResolution.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                genCustomSize.visibility = if (genResolution.selectedItem.toString() == "custom") View.VISIBLE else View.GONE
-            }
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-        }
-        genQuality.adapter = android.widget.ArrayAdapter(
-            this, android.R.layout.simple_spinner_dropdown_item, listOf("low", "medium", "high"))
         spinnerPaintMode.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item,
             listOf("add", "remove", "color", "outpaint (25%)"))
@@ -1618,7 +1634,14 @@ class MainActivity : AppCompatActivity() {
         btnPickImageCaption.setOnClickListener { openDocument("image/*", "Pictures", pickImage) }
         btnPickImage.setOnClickListener { openDocument("image/*", "Pictures", pickImage) }
 
+        findViewById<View>(R.id.btnSamplePrompts).setOnClickListener { showSamplePrompts() }
+        findViewById<View>(R.id.btnAddStyles).setOnClickListener { showStyles() }
         btnGenerate.setOnClickListener { runGenerate() }
+        btnParameters.setOnClickListener { showGenerateParams() }
+        genParamsSummary.setOnClickListener { showGenerateParams() }
+        btnOpenLibrary.setOnClickListener { showOutputsDialog() }
+        loadGenerateParams()
+        updateParamsSummary()
         btnTranscribe.setOnClickListener { runTranscribe() }
         btnLiveStart.setOnClickListener { beginLiveStart() }
         btnLiveStop.setOnClickListener {
@@ -1723,24 +1746,19 @@ class MainActivity : AppCompatActivity() {
     private fun runGenerate() {
         val prompt = genPrompt.text.toString().trim()
         if (prompt.isEmpty()) { toast("Enter a prompt"); return }
-        val size = if (genResolution.selectedItem.toString() == "custom")
-            genCustomSize.text.toString().trim().ifEmpty { "512x512" }
-        else genResolution.selectedItem.toString()
+        val p = genParams
+        val size = p.sizeString()
         val model = genModel.selectedItem?.toString() ?: ""
-        val negative = genNegative.text.toString().trim()
-        val guidance = genGuidance.text.toString().trim().toFloatOrNull() ?: 1.0f
-        val quality = genQuality.selectedItem?.toString() ?: "medium"
-        val repeats = genRepeats.text.toString().trim().toIntOrNull()?.coerceIn(1, 4) ?: 1
         genStatus.text = "generating…"
         btnGenerate.isEnabled = false
         Thread {
             val body = org.json.JSONObject()
-                .put("prompt", prompt).put("negative_prompt", negative)
-                .put("guidance", guidance).put("quality", quality)
-                .put("size", size).put("n", repeats)
-                .put("model", model)
-                .toString()
-            val resp = httpPostJson("${activeBaseUrl()}/v1/images/generations", body)
+                .put("prompt", prompt).put("negative_prompt", p.negative)
+                .put("guidance", p.guidance).put("quality", "medium")
+                .put("size", size).put("n", p.repeats)
+                .put("model", model).put("steps", p.steps)
+            if (p.lockSeed) body.put("seed", p.seed)
+            val resp = httpPostJson("${activeBaseUrl()}/v1/images/generations", body.toString())
             handler.post {
                 btnGenerate.isEnabled = true
                 if (resp == null) { genStatus.text = "error: no response"; return@post }
@@ -1757,12 +1775,351 @@ class MainActivity : AppCompatActivity() {
                     genImage.setImageBitmap(bmp)
                     genImage.visibility = View.VISIBLE
                     btnSaveImage.visibility = View.VISIBLE
-                    genStatus.text = "done (${size}, ${quality}, x${repeats})"
+                    val actualSize = j.optString("size", size)
+                    val actualSteps = j.optInt("steps", p.steps)
+                    val actualSeed = if (j.has("seed")) j.optLong("seed") else p.seed
+                    val elapsed = j.optDouble("elapsed", 0.0)
+                    genMetaSize.text = actualSize.replace("x", "×")
+                    genMetaSeed.text = "# SEED $actualSeed"
+                    genMetaTime.text = if (elapsed > 0.0)
+                        "⏱ ${"%.1f".format(Locale.US, elapsed)}s" else "⏱ —"
+                    genMetaRow.visibility = View.VISIBLE
+                    genPromptCaption.text = prompt
+                    genPromptCaption.visibility = View.VISIBLE
+                    if (!p.lockSeed && j.has("seed")) {
+                        genParams = p.copy(seed = actualSeed)
+                        saveGenerateParams()
+                        updateParamsSummary()
+                    }
+                    rememberPrompt(prompt)
+                    genStatus.text = "done ($actualSize, $actualSteps steps, x${p.repeats})"
                 } catch (e: Exception) {
                     genStatus.text = "error: ${e.message}"
                 }
             }
         }.start()
+    }
+
+    private fun generatePrefs() = getSharedPreferences("generate", MODE_PRIVATE)
+
+    private fun loadGenerateParams() {
+        val p = generatePrefs()
+        genParams = GenerateParams(
+            aspect = p.getString("aspect", "1:1") ?: "1:1",
+            width = p.getInt("width", 512),
+            height = p.getInt("height", 512),
+            seed = p.getLong("seed", 42L),
+            lockSeed = p.getBoolean("lock_seed", false),
+            steps = p.getInt("steps", 6),
+            negative = p.getString("negative", "blurry, low quality, distorted, watermark") ?: "",
+            guidance = p.getFloat("guidance", 1.0f),
+            repeats = p.getInt("repeats", 1),
+        )
+    }
+
+    private fun saveGenerateParams() {
+        generatePrefs().edit()
+            .putString("aspect", genParams.aspect)
+            .putInt("width", genParams.width)
+            .putInt("height", genParams.height)
+            .putLong("seed", genParams.seed)
+            .putBoolean("lock_seed", genParams.lockSeed)
+            .putInt("steps", genParams.steps)
+            .putString("negative", genParams.negative)
+            .putFloat("guidance", genParams.guidance)
+            .putInt("repeats", genParams.repeats)
+            .apply()
+    }
+
+    private fun updateParamsSummary() {
+        genParamsSummary.text = genParams.summary()
+    }
+
+    private fun rememberPrompt(prompt: String) {
+        if (prompt.isBlank()) return
+        val history = loadPromptHistory().toMutableList()
+        history.remove(prompt)
+        history.add(0, prompt)
+        val arr = org.json.JSONArray()
+        history.take(10).forEach { arr.put(it) }
+        generatePrefs().edit().putString("prompt_history", arr.toString()).apply()
+    }
+
+    private fun loadPromptHistory(): List<String> {
+        val raw = generatePrefs().getString("prompt_history", "") ?: ""
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val arr = org.json.JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optString(i, "").takeIf { it.isNotBlank() }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun showGenerateParams() {
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.dialog_generate_params, null)
+        dialog.setContentView(view)
+
+        val aspects = listOf("1:1", "4:3", "3:4", "16:9", "9:16", "custom")
+        val sizes = listOf(256, 512, 768, 1024)
+        val aspectSpinner = view.findViewById<android.widget.Spinner>(R.id.paramAspect)
+        val sizeSpinner = view.findViewById<android.widget.Spinner>(R.id.paramSize)
+        val widthField = view.findViewById<EditText>(R.id.paramWidth)
+        val heightField = view.findViewById<EditText>(R.id.paramHeight)
+        val sizeHint = view.findViewById<TextView>(R.id.paramSizeHint)
+        val seedField = view.findViewById<EditText>(R.id.paramSeed)
+        val lockSeed = view.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.paramLockSeed)
+        val stepsField = view.findViewById<EditText>(R.id.paramSteps)
+        val negativeField = view.findViewById<EditText>(R.id.paramNegative)
+        val guidanceField = view.findViewById<EditText>(R.id.paramGuidance)
+        val repeatsField = view.findViewById<EditText>(R.id.paramRepeats)
+
+        aspectSpinner.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            aspects.map { GenerateMath.aspectLabel(it) })
+        sizeSpinner.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            sizes.map { "${it}×${it}" } + "Custom")
+
+        var syncing = true
+        fun sizeIndex(w: Int, h: Int): Int {
+            val i = sizes.indexOf(w)
+            return if (w == h && i >= 0) i else sizes.size
+        }
+        fun updateHint() {
+            val (w, h) = GenerateMath.normalizeCustomSize(
+                widthField.text.toString().toIntOrNull(),
+                heightField.text.toString().toIntOrNull())
+            sizeHint.text = "Using ${w}×${h}; rounded to 32 px."
+        }
+
+        widthField.setText(genParams.width.toString())
+        heightField.setText(genParams.height.toString())
+        aspectSpinner.setSelection(aspects.indexOf(genParams.aspect).coerceAtLeast(0))
+        sizeSpinner.setSelection(sizeIndex(genParams.width, genParams.height))
+        seedField.setText(genParams.seed.toString())
+        lockSeed.isChecked = genParams.lockSeed
+        seedField.isEnabled = genParams.lockSeed
+        stepsField.setText(genParams.steps.toString())
+        negativeField.setText(genParams.negative)
+        guidanceField.setText(genParams.guidance.toString())
+        repeatsField.setText(genParams.repeats.toString())
+        updateHint()
+
+        var lastAspect = aspects.getOrElse(aspectSpinner.selectedItemPosition) { "custom" }
+        var lastSize = sizeSpinner.selectedItemPosition
+        aspectSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, v: View?, position: Int, id: Long) {
+                if (syncing) return
+                val aspect = aspects.getOrNull(position) ?: return
+                if (aspect == lastAspect) return
+                lastAspect = aspect
+                if (aspect == "custom") return
+                val (w, h) = GenerateMath.aspectSize(aspect)
+                syncing = true
+                widthField.setText(w.toString())
+                heightField.setText(h.toString())
+                val idx = sizeIndex(w, h)
+                sizeSpinner.setSelection(idx)
+                lastSize = idx
+                syncing = false
+                updateHint()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+        sizeSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, v: View?, position: Int, id: Long) {
+                if (syncing || position == lastSize) return
+                lastSize = position
+                val side = sizes.getOrNull(position) ?: return
+                syncing = true
+                widthField.setText(side.toString())
+                heightField.setText(side.toString())
+                val ai = aspects.indexOf("1:1")
+                aspectSpinner.setSelection(ai)
+                lastAspect = "1:1"
+                syncing = false
+                updateHint()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+        val watcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (syncing) return
+                lastAspect = "custom"
+                lastSize = sizes.size
+                aspectSpinner.setSelection(aspects.indexOf("custom"))
+                sizeSpinner.setSelection(sizes.size)
+                updateHint()
+            }
+        }
+        widthField.addTextChangedListener(watcher)
+        heightField.addTextChangedListener(watcher)
+
+        view.findViewById<MaterialButton>(R.id.paramSeedRandom).setOnClickListener {
+            seedField.setText(GenerateMath.randomSeed().toString())
+            lockSeed.isChecked = true
+            seedField.isEnabled = true
+        }
+        lockSeed.setOnCheckedChangeListener { _, checked -> seedField.isEnabled = checked }
+        view.findViewById<MaterialButton>(R.id.paramStepsMinus).setOnClickListener {
+            val next = (stepsField.text.toString().toIntOrNull() ?: 6) - 1
+            stepsField.setText(GenerateMath.clampSteps(next).toString())
+        }
+        view.findViewById<MaterialButton>(R.id.paramStepsPlus).setOnClickListener {
+            val next = (stepsField.text.toString().toIntOrNull() ?: 6) + 1
+            stepsField.setText(GenerateMath.clampSteps(next).toString())
+        }
+        view.findViewById<MaterialButton>(R.id.paramCancel).setOnClickListener { dialog.dismiss() }
+        view.findViewById<MaterialButton>(R.id.paramApply).setOnClickListener {
+            val (w, h) = GenerateMath.normalizeCustomSize(
+                widthField.text.toString().toIntOrNull(),
+                heightField.text.toString().toIntOrNull())
+            val seed = GenerateMath.clampSeed(
+                seedField.text.toString().toLongOrNull() ?: GenerateMath.randomSeed())
+            genParams = GenerateParams(
+                aspect = aspects.getOrElse(aspectSpinner.selectedItemPosition) { "custom" },
+                width = w,
+                height = h,
+                seed = seed,
+                lockSeed = lockSeed.isChecked,
+                steps = GenerateMath.clampSteps(stepsField.text.toString().toIntOrNull() ?: 6),
+                negative = negativeField.text.toString().trim(),
+                guidance = guidanceField.text.toString().toFloatOrNull()?.coerceIn(0f, 10f) ?: 1.0f,
+                repeats = repeatsField.text.toString().toIntOrNull()?.coerceIn(1, 4) ?: 1,
+            )
+            saveGenerateParams()
+            updateParamsSummary()
+            dialog.dismiss()
+        }
+
+        syncing = false
+        dialog.show()
+    }
+
+    private fun showSamplePrompts() {
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.dialog_sample_prompts, null)
+        dialog.setContentView(view)
+        val list = view.findViewById<LinearLayout>(R.id.sampleList)
+
+        fun addLabel(text: String) {
+            list.addView(TextView(this).apply {
+                this.text = text.uppercase()
+                setTextColor(getColor(R.color.lenswright_muted))
+                textSize = 10f
+                setPadding(0, dp(8), 0, dp(4))
+            })
+        }
+        fun addPrompt(prompt: String) {
+            list.addView(MaterialButton(this).apply {
+                text = prompt
+                isAllCaps = false
+                textSize = 12f
+                isSingleLine = false
+                maxLines = 3
+                gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+                setTextColor(getColor(R.color.lenswright_text))
+                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
+                strokeColor = android.content.res.ColorStateList.valueOf(getColor(R.color.lenswright_border))
+                strokeWidth = dp(1)
+                cornerRadius = dp(4)
+                minHeight = dp(40)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(6) }
+                setOnClickListener {
+                    genPrompt.setText(prompt)
+                    dialog.dismiss()
+                }
+            })
+        }
+
+        addLabel("Curated")
+        resources.getStringArray(R.array.sample_prompts).forEach { addPrompt(it) }
+        val recent = loadPromptHistory()
+        if (recent.isNotEmpty()) {
+            addLabel("Recent")
+            recent.forEach { addPrompt(it) }
+        }
+        view.findViewById<MaterialButton>(R.id.btnCloseSamples).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    private fun showStyles() {
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.dialog_styles, null)
+        dialog.setContentView(view)
+        val container = view.findViewById<LinearLayout>(R.id.stylesContainer)
+        val selectedView = view.findViewById<TextView>(R.id.stylesSelected)
+        val selected = linkedSetOf<String>()
+
+        fun updateSelected() {
+            selectedView.text = if (selected.isEmpty()) "No style tags selected."
+            else selected.joinToString(", ")
+        }
+        fun addGroup(title: String, items: Array<String>) {
+            container.addView(TextView(this).apply {
+                text = title.uppercase()
+                setTextColor(getColor(R.color.lenswright_muted))
+                textSize = 10f
+                setPadding(0, dp(10), 0, dp(4))
+            })
+            val group = com.google.android.material.chip.ChipGroup(this).apply {
+                isSingleLine = false
+                chipSpacingHorizontal = dp(4)
+                chipSpacingVertical = dp(4)
+            }
+            items.forEach { label ->
+                val chip = com.google.android.material.chip.Chip(this).apply {
+                    text = label
+                    isCheckable = true
+                    isClickable = true
+                    textSize = 11f
+                    chipMinHeight = dp(30).toFloat()
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) selected.add(label) else selected.remove(label)
+                        updateSelected()
+                    }
+                }
+                group.addView(chip)
+            }
+            container.addView(group)
+        }
+
+        addGroup("Colors", resources.getStringArray(R.array.style_colors))
+        addGroup("Styles", resources.getStringArray(R.array.style_styles))
+        addGroup("Adjectives", resources.getStringArray(R.array.style_adjectives))
+
+        view.findViewById<MaterialButton>(R.id.btnStylesClear).setOnClickListener {
+            selected.clear()
+            for (i in 0 until container.childCount) {
+                val child = container.getChildAt(i)
+                if (child is com.google.android.material.chip.ChipGroup) {
+                    for (j in 0 until child.childCount) {
+                        (child.getChildAt(j) as? com.google.android.material.chip.Chip)?.isChecked = false
+                    }
+                }
+            }
+            updateSelected()
+        }
+        view.findViewById<MaterialButton>(R.id.btnStylesApply).setOnClickListener {
+            val current = genPrompt.text.toString().trim()
+            val missing = selected.filter { !current.lowercase().contains(it.lowercase()) }
+            if (missing.isNotEmpty()) {
+                genPrompt.setText(
+                    if (current.isEmpty()) missing.joinToString(", ")
+                    else "$current, ${missing.joinToString(", ")}")
+            }
+            dialog.dismiss()
+        }
+
+        updateSelected()
+        dialog.show()
     }
 
     private fun runTranscribe() {

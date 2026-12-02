@@ -82,6 +82,7 @@ class OutputsAdapter(
         val ivThumb: ImageView = view.findViewById(R.id.ivOutputThumbnail)
         val tvName: TextView = view.findViewById(R.id.tvOutputName)
         val tvInfo: TextView = view.findViewById(R.id.tvOutputInfo)
+        val tvPrompt: TextView = view.findViewById(R.id.tvOutputPrompt)
         val ivDelete: ImageView = view.findViewById(R.id.ivOutputDelete)
 
         cb.isChecked = selectedIndices.contains(position)
@@ -92,7 +93,16 @@ class OutputsAdapter(
             item.size < 1024 * 1024 -> "${item.size / 1024} KB"
             else -> "${item.size / (1024 * 1024)} MB"
         }
-        tvInfo.text = "${item.kind.uppercase()} \u2022 $sizeStr"
+        val meta = item.meta
+        val infoBits = mutableListOf(item.kind.uppercase(), sizeStr)
+        meta["size"]?.takeIf { it.isNotBlank() }?.let { infoBits.add(it.replace("x", "×")) }
+        meta["seed"]?.takeIf { it.isNotBlank() }?.let { infoBits.add("seed $it") }
+        meta["elapsed"]?.takeIf { it.isNotBlank() }?.let { infoBits.add("${it}s") }
+        tvInfo.text = infoBits.joinToString(" \u2022 ")
+
+        val prompt = meta["prompt"].orEmpty()
+        tvPrompt.text = prompt
+        tvPrompt.visibility = if (prompt.isBlank()) View.GONE else View.VISIBLE
 
         // Thumbnail for images. item.uri is a file:// URI built by OutputStore.list().
         when (item.kind) {
