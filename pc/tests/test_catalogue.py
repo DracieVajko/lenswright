@@ -33,6 +33,29 @@ def test_catalogue_filters_and_search():
     assert catalogue.list_models("pc", tier="S")
 
 
+def test_catalogue_filters_by_licence_runtime_and_ram():
+    apache = catalogue.list_models("pc", license="Apache")
+    assert apache
+    assert all("apache" in row["license"].lower() for row in apache)
+
+    onnx = catalogue.list_models("android", runtime="onnx")
+    assert onnx
+    assert all("onnx" in row["runtime"].lower() for row in onnx)
+
+    small = catalogue.list_models("android", ram_gb=4)
+    assert small
+    assert all(row["free_ram_target_gb"] <= 4 for row in small)
+
+    # Nothing in the curated snapshot is installed yet.
+    assert catalogue.list_models("pc", installed=True) == []
+    assert catalogue.list_models("pc", installed=False)
+
+
+def test_catalogue_ram_filter_excludes_unknown_requirements():
+    rows = catalogue.list_models("pc", ram_gb=1)
+    assert all(row.get("ram_min_gb") is not None for row in rows)
+
+
 def test_catalogue_api_lists_and_filters():
     client = TestClient(us.app)
     response = client.get("/v1/catalogue/models?platform=pc")
@@ -44,6 +67,13 @@ def test_catalogue_api_lists_and_filters():
     one = client.get("/v1/catalogue/models/z-image-turbo?platform=pc")
     assert one.status_code == 200
     assert one.json()["model_id"] == "z-image-turbo"
+
+    filtered = client.get(
+        "/v1/catalogue/models?platform=pc&license=Apache&ram_gb=32")
+    assert filtered.status_code == 200
+    assert filtered.json()["count"] > 0
+    assert all("apache" in row["license"].lower()
+               for row in filtered.json()["data"])
 
     assert client.get("/v1/catalogue/models/nope").status_code == 404
     assert client.get("/v1/catalogue/models?platform=windows").status_code == 400

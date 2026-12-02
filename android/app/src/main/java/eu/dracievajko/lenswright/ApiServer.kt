@@ -736,6 +736,18 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         jsonOf("error" to "unknown catalogue model"))
                 call.respond(anyToJson(row.toMap()))
             }
+            get("/v1/catalogue/models/{id}/compatibility") {
+                val ctx = appContext ?: run {
+                    call.respond(HttpStatusCode.ServiceUnavailable,
+                        jsonOf("error" to "no app context"))
+                    return@get
+                }
+                val row = Catalogue.find(ctx, call.parameters["id"] ?: "")
+                    ?: return@get call.respond(HttpStatusCode.NotFound,
+                        jsonOf("error" to "unknown catalogue model"))
+                val profile = DeviceProfiler.profile(ctx)
+                call.respond(anyToJson(Compatibility.evaluate(row, profile)))
+            }
             get("/v1/models") {
                 val st = manager.status()
                 val all = downloader.allAssets()
@@ -1881,7 +1893,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 switchTo("vlm", req.model)
                 lastHeavyUse = System.currentTimeMillis()
-                val modelId = "smolvlm-500m-gguf"
+                val modelId = "smolvlm2-500m-gguf"
                 requireModelReady(modelId)
                 val rid = req.request_id.ifEmpty { UUID.randomUUID().toString() }
                 val src = decodeB64Image(req.image)
@@ -2272,7 +2284,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         "detail" to "VLM runtime (libsmolvlm_jni.so / llama.cpp mtmd) is not bundled in this build"))
                     return@post
                 }
-                requireModelReady("smolvlm-500m-gguf")
+                requireModelReady("smolvlm2-500m-gguf")
                 val ctx = appContext ?: run {
                     call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
                     return@post
@@ -2281,14 +2293,14 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val answer = withContext(heavyDispatcher) {
                     if (!SmolVlmEngine.isReady()) {
                         requireMemory(900, "the SmolVLM engine")
-                        manager.setLoading("smolvlm-500m-gguf", true)
+                        manager.setLoading("smolvlm2-500m-gguf", true)
                         try {
-                            if (!SmolVlmEngine.init(ctx, downloader.modelDir("smolvlm-500m-gguf"))) {
+                            if (!SmolVlmEngine.init(ctx, downloader.modelDir("smolvlm2-500m-gguf"))) {
                                 throw ModelWillNotLoadError(
                                     "SmolVLM llama.cpp init failed: " + SmolVlmEngine.lastError, -1, -1)
                             }
                         } finally {
-                            manager.setLoading("smolvlm-500m-gguf", false)
+                            manager.setLoading("smolvlm2-500m-gguf", false)
                         }
                     }
                     SmolVlmEngine.caption(src, prompt.ifEmpty { "Describe the image in detail." }, maxTokens)
@@ -2302,7 +2314,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         "id" to "chatcmpl-" + UUID.randomUUID().toString().replace("-", "").take(12),
                         "object" to "chat.completion",
                         "created" to System.currentTimeMillis() / 1000,
-                        "model" to "smolvlm-500m-gguf",
+                        "model" to "smolvlm2-500m-gguf",
                         "choices" to listOf(
                             mapOf(
                                 "index" to 0,

@@ -31,11 +31,11 @@ test or measured artifact exists.
 ## Phase 1 — Shared contracts
 
 - [x] Runtime manifest schema (`schema_version`, id, version, platform, arch, accelerators, formats, dependencies, conflicts, artifact, install, license).
-- [ ] Model manifest schema (task, family, components, variants, quantizations, runtimes, profiles, memory, licence).
-- [ ] Device profile schema shared by PC and Android.
+- [x] Model manifest schema (task, family, components, variants, quantizations, runtimes, profiles, memory, licence).
+- [x] Device profile schema shared by PC and Android.
 - [x] Compatibility status enum: `SAFE`, `SAFE_REDUCED`, `TOO_SMALL_OR_INEFFICIENT`, `UNSUPPORTED_BACKEND`, `UNSUPPORTED_OPERATORS`, `UNKNOWN_REQUIREMENTS`, `UNSAFE_MEMORY`, `INSUFFICIENT_DISK`, `TEMPORARILY_BLOCKED`, `UNSTABLE`.
 - [x] Runtime support levels: `DETECTED`, `API_AVAILABLE`, `RUNTIME_INSTALLED`, `INITIALIZED`, `EXECUTED`, `VALIDATED`.
-- [ ] Runtime adapter interface (`detect`, `evaluate`, `load`, `execute`, `metrics`, `cancel`, `unload`).
+- [x] Runtime adapter interface (`detect`, `evaluate`, `load`, `execute`, `metrics`, `cancel`, `unload`).
 - [x] Contract tests for valid/invalid manifests and status serialization.
 - [x] Runtime inventory manifests for existing PC/Android runtimes.
 - [x] `GET /v1/runtimes` and `GET /v1/runtimes/{id}` inventory endpoints.
@@ -57,40 +57,40 @@ test or measured artifact exists.
 
 ### Android
 
-- [ ] Android version/API and ABI.
-- [ ] SoC manufacturer/model and hardware identifiers.
-- [ ] CPU cores/architecture.
+- [x] Android version/API and ABI.
+- [x] SoC manufacturer/model and hardware identifiers.
+- [x] CPU cores/architecture.
 - [ ] GPU vendor/renderer and supported graphics APIs.
 - [ ] Vulkan capabilities/extensions.
 - [ ] OpenCL availability where exposed.
 - [ ] NPU/DSP runtime availability.
-- [ ] Total/available RAM, app memory class and low-memory state.
-- [ ] Free storage.
-- [ ] Thermal status.
+- [x] Total/available RAM, app memory class and low-memory state.
+- [x] Free storage.
+- [x] Thermal status.
 
 ## Phase 3 — Resource budget and reservation
 
 - [ ] PC RAM/VRAM reserves with shared-memory treatment.
 - [ ] Android free-RAM target and conservative app budget.
-- [ ] Peak memory estimator for LLM (weights, KV cache, workspace, offload).
-- [ ] Peak memory estimator for diffusion (encoders, denoiser, VAE, latents, attention workspace, resolution/batch).
-- [ ] Peak memory estimator for VLM and audio.
-- [ ] Download size separate from peak inference memory.
+- [x] Peak memory estimator for LLM (weights, KV cache, workspace, offload).
+- [x] Peak memory estimator for diffusion (encoders, denoiser, VAE, latents, attention workspace, resolution/batch).
+- [x] Peak memory estimator for VLM and audio.
+- [x] Download size separate from peak inference memory.
 - [ ] Disk-space check before install.
 - [ ] Single heavy-job reservation and conflict prevention.
 - [ ] Cancellation and release on failure.
 - [ ] No same-OOM automatic retry.
-- [ ] Unknown values stay `null`/unknown, never zero.
+- [x] Unknown values stay `null`/unknown, never zero.
 
 ## Phase 4 — Compatibility engine
 
 - [x] Evaluate model + variant + quantization + runtime + backend + device + config.
 - [x] Format/backend/operator/disk/memory/thermal checks.
-- [ ] `SAFE_REDUCED` only for a tested reduced profile.
-- [ ] `TOO_SMALL_OR_INEFFICIENT` for devices that can run a model but shouldn't.
+- [x] `SAFE_REDUCED` only for a tested reduced profile.
+- [x] `TOO_SMALL_OR_INEFFICIENT` for devices that can run a model but shouldn't.
 - [x] Evidence list and warnings in every compatibility response.
 - [x] Compatibility API endpoint.
-- [ ] UI chips expose the exact status, never a generic “compatible”.
+- [x] UI chips expose the exact status, never a generic “compatible”.
 - [x] Unknown requirements default to `UNKNOWN_REQUIREMENTS`, not `SAFE`.
 
 ## Phase 5 — PC host, package manager and workers
@@ -156,15 +156,15 @@ test or measured artifact exists.
 - [x] Android catalogue 19 records preserved in Markdown/CSV/JSON/YAML.
 - [x] Shared catalogue schema and loader.
 - [x] PC (`/v1/catalogue/models`) catalogue API.
-- [ ] Android catalogue API and bundled catalogue asset.
+- [x] Android catalogue API and bundled catalogue asset.
 - [ ] Model cards show task, family, tier, params, download size, RAM/VRAM, runtime, platforms, licence, source, verification.
-- [ ] Filter by category, tier, platform, RAM class, runtime, licence and installed state.
-- [ ] Search by name/task/style/language.
-- [ ] Separate download size from inference memory.
-- [ ] Unknown values rendered as unknown, never zero.
+- [x] Filter by category, tier, platform, RAM class, runtime, licence and installed state.
+- [x] Search by name/task/style/language.
+- [x] Separate download size from inference memory.
+- [x] Unknown values rendered as unknown, never zero.
 - [ ] Installed models link to catalogue records without duplicating IDs.
 - [ ] Model variants/quantizations and compatible LoRA families recorded.
-- [ ] Official source/runtime links and snapshot date.
+- [x] Official source/runtime links and snapshot date.
 - [ ] Commercial-use/licence warnings.
 
 ### Creative Studios
@@ -193,7 +193,7 @@ test or measured artifact exists.
 ## Verification gates
 
 - [ ] PC pytest suite green.
-- [x] Android unit tests + debug APK build green (baseline).
+- [x] Android unit tests + debug APK build green (after catalogue/profiler/compatibility).
 - [ ] Contract tests for manifest/compatibility/status invariants.
 - [ ] Android lint/unit tests green after runtime changes.
 - [ ] No model weights committed.
