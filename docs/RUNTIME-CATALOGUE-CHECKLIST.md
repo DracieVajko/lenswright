@@ -6,6 +6,8 @@ Creative Studios: `docs/CREATIVE-STUDIOS.md`
 Pipeline validation: `docs/IMAGE-PIPELINE-VALIDATION.md`
 Benchmark records: `docs/BENCHMARK-RECORDS.md`
 Worker protocol: `docs/WORKER-PROTOCOL.md`
+ONNX trace: `docs/ONNX-PROVIDER-TRACE.md`
+Android LCM trace: `docs/ANDROID-LCM-PIPELINE.md`
 Curated model data: `data/catalogue/`
 Status: in progress. Every box is evidence-gated: only checked after the linked
 test or measured artifact exists.
@@ -27,8 +29,8 @@ test or measured artifact exists.
 - [x] `docs/REPOSITORY-AUDIT.md` maps every engine, dependency, API and native library.
 - [x] Base PC install size and Android APK/AAB size measured and recorded.
 - [x] Heavy startup imports identified; Core starts without them.
-- [ ] ONNX provider/runtime selection traced end to end.
-- [ ] Android LCM prompt-to-image pipeline traced end to end.
+- [x] ONNX provider/runtime selection traced end to end.
+- [x] Android LCM prompt-to-image pipeline traced end to end.
 - [x] MediaTek grey-stripe issue reproduced or explicitly marked unverified.
 - [x] Duplicated and obsolete engine code recorded before removal.
 - [x] Migration risks and API-preservation plan documented.
