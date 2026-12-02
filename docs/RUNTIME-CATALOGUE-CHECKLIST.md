@@ -5,6 +5,7 @@ Runtime package contract: `docs/RUNTIME-PACKAGES.md`
 Creative Studios: `docs/CREATIVE-STUDIOS.md`
 Pipeline validation: `docs/IMAGE-PIPELINE-VALIDATION.md`
 Benchmark records: `docs/BENCHMARK-RECORDS.md`
+Worker protocol: `docs/WORKER-PROTOCOL.md`
 Curated model data: `data/catalogue/`
 Status: in progress. Every box is evidence-gated: only checked after the linked
 test or measured artifact exists.
@@ -109,9 +110,9 @@ test or measured artifact exists.
 - [ ] Shared dependency tracking and licence inventory.
 - [ ] Separate environments per heavy runtime group.
 - [ ] Worker processes for ONNX/Torch/llama.cpp/audio/vision.
-- [ ] Worker HELLO/CAPABILITIES/LOAD/INFER/CANCEL/METRICS/UNLOAD/SHUTDOWN protocol.
+- [x] Worker HELLO/CAPABILITIES/LOAD/INFER/CANCEL/METRICS/UNLOAD/SHUTDOWN protocol.
 - [ ] Worker crash keeps Core alive and marks runtime unhealthy.
-- [ ] No pickle across a trust boundary.
+- [x] No pickle across a trust boundary.
 - [x] Base install starts without Torch/Diffusers.
 
 ## Phase 6 — Android modular runtimes
