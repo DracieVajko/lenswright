@@ -92,6 +92,8 @@ OpenAI-compatible, same shape on PC and Android:
 | POST | `/v1/images/generations`, `/edits`, `/inpaint`, `/upscale`, `/caption`, `/ocr` | images, OCR, description |
 | POST | `/v1/audio/transcriptions`, `/translations`, `/speech` | ASR, TTS |
 | POST | `/v1/chat/completions` | VLM chat |
+| POST | `/v1/models/warm` | preload a heavy OCR/VLM model (`202` + poll) |
+| GET | `/v1/models/warm`, `/v1/models/warm/{id}` | warm-up state: `loading`, `ready`, `unloaded`, `error` |
 | POST | `/v1/batch`, `/v1/videos/upscale` | batch images, video upscale (PC) |
 | WS | `/v1/realtime` | OpenAI transcription session |
 | GET | `/webui` | PC WebUI |
@@ -99,6 +101,15 @@ OpenAI-compatible, same shape on PC and Android:
 Android exposes the same paths; features that cannot run on the phone return
 `503` with a reason (PC-only OCR models, video upscale, most optional ASR
 engines) instead of faking output.
+
+Heavy models (OCR, VLM, FLUX/restoration) load lazily, and a cold load can take
+minutes. Call `POST /v1/models/warm` first and poll
+`GET /v1/models/warm/{id}` instead of blocking on the first real request. Before
+loading, the server checks free RAM (`/health` → `ram_free_gb`): a checkpoint
+needs roughly twice its size in RAM, and a load that cannot fit is refused with
+`503` and the numbers rather than being attempted. Loaded OCR/VLM weights are
+dropped again after `UNIFIED_IDLE_UNLOAD_SECONDS` (default 900 s) — `/health`
+shows what is resident in `ocr_loaded` / `ocr_idle_seconds`.
 
 ## Supported platforms
 
