@@ -1090,7 +1090,7 @@ def release_whisper_cache() -> bool:
 
 
 def _transcribe_with_whisper(tmp_path: str, wanted: str, language, rid: str = "",
-                             initial_prompt: str = ""):
+                             initial_prompt: str = "", translate: bool = False):
     # CTranslate2 4.x needs the CUDA 12 runtime (cublas64_12.dll/cudnn64_9.dll).
     # Default to CPU int8 so transcription works without those DLLs; set
     # WHISPER_DEVICE=cuda when the CUDA 12 libraries are installed.
@@ -1122,7 +1122,12 @@ def _transcribe_with_whisper(tmp_path: str, wanted: str, language, rid: str = ""
     source = str(local) if use_local else wanted
 
     def _run(model, rid: str = "", duration: float = 0.0) -> tuple[str, str, list]:
-        kwargs = {"language": language, "beam_size": 1, "vad_filter": True}
+        kwargs = {
+            "language": language,
+            "beam_size": 1,
+            "vad_filter": True,
+            "task": "translate" if translate else "transcribe",
+        }
         if initial_prompt:
             kwargs["initial_prompt"] = initial_prompt
         segs, info = model.transcribe(tmp_path, **kwargs)
@@ -1233,7 +1238,8 @@ def _transcribe_pcm(raw: bytes, rate: int, wanted: str, language):
     return text, getattr(info, "language", language)
 
 
-def _transcribe_chunked(audio_path: Path, wanted: str, language, rid: str = ""):
+def _transcribe_chunked(audio_path: Path, wanted: str, language, rid: str = "",
+                        translate: bool = False):
     """Long file -> 5-minute chunks: gives real progress and a working cancel.
 
     faster-whisper decodes the whole file before yielding the first segment, so
@@ -1247,7 +1253,8 @@ def _transcribe_chunked(audio_path: Path, wanted: str, language, rid: str = ""):
     if dur <= 600 or _job_cancelled(rid):
         if rid and _job_cancelled(rid):
             raise JobCancelled()
-        return _transcribe_with_whisper(str(audio_path), wanted, language, rid)
+        return _transcribe_with_whisper(
+            str(audio_path), wanted, language, rid, translate=translate)
 
     from unified.audio_splitter import cleanup_chunks, split_audio_with_ffmpeg
     chunks = split_audio_with_ffmpeg(audio_path, chunk_seconds=300, overlap_seconds=0,
@@ -1259,7 +1266,8 @@ def _transcribe_chunked(audio_path: Path, wanted: str, language, rid: str = ""):
             if _job_cancelled(rid):
                 raise JobCancelled()
             text, _lang, segs = _transcribe_with_whisper(
-                str(chunk_path), wanted, language, "", initial_prompt=prev[-300:])
+                str(chunk_path), wanted, language, "",
+                initial_prompt=prev[-300:], translate=translate)
             for seg in segs:
                 segments.append({"start": round(start + seg["start"], 2),
                                  "end": round(min(start + seg["end"], end), 2),
@@ -1273,13 +1281,14 @@ def _transcribe_chunked(audio_path: Path, wanted: str, language, rid: str = ""):
 
 
 async def _transcribe_with_splitting(audio_path: Path, wanted: str, language,
-                                    rid: str = ""):
+                                    rid: str = "", translate: bool = False):
     """Transcribe long audio.
 
     faster-whisper handles long files with its own VAD, so splitting is only
     used for the remote WhisperApi fallback (and for legacy engines).
     """
-    _transcribe_single = lambda path, lang: _transcribe_with_whisper(str(path), wanted, lang, rid)
+    _transcribe_single = lambda path, lang: _transcribe_with_whisper(
+        str(path), wanted, lang, rid, translate=translate)
 
     try:
         import faster_whisper  # noqa: F401
@@ -1298,7 +1307,7 @@ async def _transcribe_with_splitting(audio_path: Path, wanted: str, language,
 
 
 async def _transcribe_with_vad(audio_path: Path, wanted: str, language,
-                               rid: str = "") -> tuple[str, str]:
+                               rid: str = "", translate: bool = False) -> tuple[str, str]:
     """Transcribe only Silero-detected speech segments.
 
     Returns ("", language) when the VAD model is not installed so the caller
@@ -1312,7 +1321,7 @@ async def _transcribe_with_vad(audio_path: Path, wanted: str, language,
 
     def _transcribe_segment(segment_path: str, lang):
         text, out_lang, _ = _transcribe_with_whisper(
-            str(segment_path), wanted, lang, rid)
+            str(segment_path), wanted, lang, rid, translate=translate)
         return text, out_lang
 
     text, out_lang, _segments = await asyncio.to_thread(
@@ -1342,10 +1351,13 @@ async def transcriptions(
     keep_segments: bool = Form(default=False),      # keep segments separate vs merge into one
     use_vad: bool = Form(default=False),            # use Silero VAD to pre-filter speech segments
     post_process_operation: str = Form(default=""), # summary, cleanup, grammar, list, translate, rewrite, meeting_notes
+    translation: bool = Form(default=False),         # /v1/audio/translations
     ):  # End of parameter list
     # Called directly (translations) FastAPI defaults are still Form objects.
     if not isinstance(request_id, str):
         request_id = ""
+    if not isinstance(translation, bool):
+        translation = False
     rid = request_id or f"req-{uuid.uuid4().hex[:8]}"
     # Normalise values that may arrive as FastAPI Form objects when this
     # function is called directly (e.g. from /transcribe) instead of via the
@@ -1433,6 +1445,11 @@ async def transcriptions(
         except Exception:
             pass
         if asr_engine is not None:
+            if translation:
+                return JSONResponse(status_code=503, content={
+                    "error": "translation not supported by this engine",
+                    "detail": "Use whisper-1 with local faster-whisper for "
+                              "/v1/audio/translations."})
             # An explicit engine choice must never fall through to the
             # WhisperApi proxy: that would silently return another engine's
             # output.
@@ -1468,7 +1485,8 @@ async def transcriptions(
                     # chunks audio and reports progress.
                     try:
                         text, lang = await _transcribe_with_vad(
-                            Path(tmp), wanted, language, rid)
+                            Path(tmp), wanted, language, rid,
+                            translate=translation)
                         if text:
                             segments = []
                             engine = "whisper+silero_vad"
@@ -1479,15 +1497,21 @@ async def transcriptions(
                 if not text:
                     if split_enabled:
                         text, lang, segments = await _transcribe_with_splitting(
-                            Path(tmp), wanted, language, rid)
+                            Path(tmp), wanted, language, rid,
+                            translate=translation)
                     else:
                         text, lang, segments = await asyncio.to_thread(
-                            _transcribe_chunked, Path(tmp), wanted, language, rid)
+                            _transcribe_chunked, Path(tmp), wanted, language, rid,
+                            translate=translation)
                     engine = "local"
             except JobCancelled:
                 # Must not fall through to the proxy: the user asked to stop.
                 raise
             except Exception as e:
+                if translation:
+                    return JSONResponse(status_code=503, content={
+                        "error": "translation requires local faster-whisper",
+                        "detail": str(e)[:200]})
                 logger.warning("local whisper missing (%s), proxy %s",
                                  str(e)[:120], _us().WHISPER_SERVICE_URL)
                 proxied = transcribe_via_service(
@@ -1959,7 +1983,7 @@ async def translations(
     r = await transcriptions(file=file, url="", model=model,
                              device="", language=None,
                              response_format="json", auto_split=True,
-                             request_id="")
+                             request_id="", translation=True)
     if isinstance(r, dict) and "text" in r:
         return {"text": r["text"]}
     return r

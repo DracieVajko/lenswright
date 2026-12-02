@@ -96,3 +96,16 @@ def test_task_routes_use_the_shared_scheduler(monkeypatch):
     assert mr.update_task("t1", {"enabled": False})["enabled"] is False
     assert mr.run_task("t1")["ok"] is True
     assert mr.delete_task("t1") == {"id": "t1", "removed": True}
+
+
+def test_lifespan_publishes_the_task_scheduler(tmp_path, monkeypatch):
+    """Regression: lifespan must assign the module global, not a function local."""
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("UNIFIED_NO_ENGINE", "1")
+    monkeypatch.setattr("unified.task_scheduler.TASKS_FILE", tmp_path / "tasks.json")
+    monkeypatch.setattr(us, "_task_scheduler", None, raising=False)
+    with TestClient(us.app) as client:
+        r = client.get("/v1/tasks")
+    assert r.status_code == 200, r.text
+    assert r.json() == {"tasks": []}

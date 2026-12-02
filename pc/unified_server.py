@@ -196,6 +196,7 @@ def _release_idle_asr(limit: int) -> None:
 
 @asynccontextmanager
 async def lifespan(application):
+    global _task_scheduler
     # The old @app.on_event("startup") hook is dead when a lifespan is set;
     # apply settings.local.json here so HF/LLM credentials are loaded first.
     _load_local_settings()
