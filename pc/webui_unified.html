@@ -591,7 +591,14 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 </div>
 
 <div id="formModels" style="display:none">
-<label>Installed / available models</label>
+<label>Creative Studio</label>
+<div class="row" style="margin-bottom:8px">
+<div style="flex:2"><input type="text" id="studioBrief" placeholder="Describe the image you want to make (e.g. anime character, product photo, poster)"></div>
+<div style="max-width:130px"><button class="go" style="margin-top:0" onclick="recommendStudio()">Recommend</button></div>
+</div>
+<div id="studioResult"></div>
+
+<label style="margin-top:14px">Installed / available models</label>
 <div class="row" style="margin-bottom:8px">
 <div><button class="go" style="margin-top:0" onclick="loadCatalog()">Refresh catalog</button></div>
 <div><button class="go" style="margin-top:0;background:var(--accent)" onclick="installMissing()">Download all missing</button></div>
@@ -2401,6 +2408,55 @@ async function loadCatalog(){
   } catch(e){ log('catalog error: '+e); if (box) box.innerHTML = '<div class="empty">Could not load catalog: '+esc(String(e))+'</div>'; }
 }
 function fmtGb(x){ return (x||0).toFixed(2)+' GB'; }
+
+async function recommendStudio(){
+  const box = document.getElementById('studioResult');
+  if (!box) return;
+  const brief = (document.getElementById('studioBrief')?.value || '').trim();
+  if (!brief) { box.innerHTML = '<div class="empty">Describe what you want to make first.</div>'; return; }
+  box.innerHTML = '<div class="skeleton" style="height:42px"></div>';
+  try {
+    const response = await fetch('/v1/studios/recommend', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({brief: brief, platform: 'pc'}),
+    });
+    const j = await response.json();
+    if (!response.ok) throw new Error(j.error || response.statusText);
+    box.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'hint';
+    head.textContent = 'Studio: ' + (j.studios || []).map(s => s.label).join(' · ');
+    box.appendChild(head);
+    for (const m of j.models || []) {
+      const card = document.createElement('div');
+      card.style.cssText = 'padding:6px 0;border-bottom:1px solid var(--border)';
+      const status = m.compatibility?.status || 'UNCHECKED';
+      const badge = document.createElement('span');
+      badge.className = 'state';
+      badge.dataset.state = status === 'SAFE' ? 'running' : 'idle';
+      badge.textContent = status;
+      const name = document.createElement('b');
+      name.textContent = ' ' + (m.name || m.model_id);
+      card.appendChild(badge); card.appendChild(name);
+      const meta = document.createElement('div');
+      meta.className = 'hint';
+      const size = m.download_gb == null ? 'size unknown' : m.download_gb + ' GB';
+      meta.textContent = (m.category || '') + ' · ' + size + ' · ' +
+        (m.license || 'licence unknown');
+      card.appendChild(meta);
+      box.appendChild(card);
+    }
+    for (const w of j.warnings || []) {
+      const row = document.createElement('div');
+      row.className = 'hint';
+      row.textContent = '⚠ ' + w;
+      box.appendChild(row);
+    }
+  } catch (e) {
+    box.innerHTML = '<div class="empty">Recommendation failed: ' + esc(String(e)) + '</div>';
+  }
+}
 
 async function loadCatalogue(){
   const box = document.getElementById('catalogueList');

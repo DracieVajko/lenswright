@@ -2,6 +2,7 @@
 
 Source specification: `docs/specs/2026-12-02-lenswright-runtime-and-catalogue.md`
 Runtime package contract: `docs/RUNTIME-PACKAGES.md`
+Creative Studios: `docs/CREATIVE-STUDIOS.md`
 Curated model data: `data/catalogue/`
 Status: in progress. Every box is evidence-gated: only checked after the linked
 test or measured artifact exists.
@@ -180,10 +181,10 @@ test or measured artifact exists.
 - [ ] 3D Studio (image-to-3D, depth, segmentation; optional package).
 - [ ] Image Tools: upscale, inpaint, outpaint, background removal, face restore, segmentation, ControlNet, editing.
 - [ ] Creative Profiles bundle model + LoRA + sampler + prompt templates + upscale workflow.
-- [ ] Smart model selection from a natural-language brief.
-- [ ] Recommend only device-compatible models/tools.
+- [x] Smart model selection from a natural-language brief.
+- [x] Recommend only device-compatible models/tools.
 - [ ] Export formats and dimensions (1:1, 4:5, 16:9, A4, A3, SVG/PNG/PDF where applicable).
-- [ ] Licence/commercial warning at profile level.
+- [x] Licence/commercial warning at profile level.
 
 ### Model priorities
 
