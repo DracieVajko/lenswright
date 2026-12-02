@@ -74,11 +74,15 @@ class CaptionRequest(BaseModel):
 
 from unified.ffmpeg_tools import (
     compress_video,
+    convert_audio,
+    convert_image,
+    convert_video,
     extract_audio,
     get_media_info,
     get_presets,
     trim_media,
 )
+from unified.resident_model import ModelLoadingError
 from unified.action_extractor import ActionType, ActionExtractor
 from unified.ai_client import get_ai_client
 from unified.action_handlers import route_actions
@@ -91,6 +95,7 @@ from unified.vlm import EngineMissing, caption_image_b64
 
 router = APIRouter()
 HERE = Path(__file__).resolve().parent.parent
+_P = Path
 
 # _us is defined below; router must exist before route decorators.
 ALLOWED_WHISPER = ("tiny", "base", "small", "medium", "turbo", "large",
@@ -99,6 +104,11 @@ ALLOWED_WHISPER = ("tiny", "base", "small", "medium", "turbo", "large",
 def _us():
     import unified_server as us
     return us
+
+
+def _task_scheduler():
+    """The one scheduler started by the server lifespan, not a per-request copy."""
+    return getattr(_us(), "_task_scheduler", None)
 
 def _output_path(rel: str) -> Path:
     """Resolve a client-supplied output path, refusing anything outside output/."""
@@ -304,6 +314,8 @@ async def video_upscale(
             "url": meta.get("url", ""),
             "method": "frame",
         }
+    except ModelLoadingError as e:
+        return _us()._raise_loading(e)
     except Exception as e:
         logger.warning("video upscale failed: %s", str(e)[:200])
         return JSONResponse(status_code=500,
@@ -325,8 +337,9 @@ def upscale_vendors():
 @router.get("/v1/tasks")
 def list_tasks():
     try:
-        from unified.task_scheduler import TaskScheduler
-        sched = TaskScheduler()
+        sched = _task_scheduler()
+        if sched is None:
+            return JSONResponse(status_code=503, content={"error": "task scheduler not running"})
         return {"tasks": sched.list_tasks()}
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)[:200]})
@@ -335,8 +348,9 @@ def list_tasks():
 @router.post("/v1/tasks")
 def create_task(req: dict):
     try:
-        from unified.task_scheduler import TaskScheduler
-        sched = TaskScheduler()
+        sched = _task_scheduler()
+        if sched is None:
+            return JSONResponse(status_code=503, content={"error": "task scheduler not running"})
         return sched.add_task(req)
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)[:200]})
@@ -345,8 +359,9 @@ def create_task(req: dict):
 @router.put("/v1/tasks/{task_id}")
 def update_task(task_id: str, req: dict):
     try:
-        from unified.task_scheduler import TaskScheduler
-        sched = TaskScheduler()
+        sched = _task_scheduler()
+        if sched is None:
+            return JSONResponse(status_code=503, content={"error": "task scheduler not running"})
         result = sched.update_task(task_id, req)
         if result is None:
             return JSONResponse(status_code=404, content={"error": f"task not found: {task_id}"})
@@ -358,8 +373,9 @@ def update_task(task_id: str, req: dict):
 @router.delete("/v1/tasks/{task_id}")
 def delete_task(task_id: str):
     try:
-        from unified.task_scheduler import TaskScheduler
-        sched = TaskScheduler()
+        sched = _task_scheduler()
+        if sched is None:
+            return JSONResponse(status_code=503, content={"error": "task scheduler not running"})
         if not sched.delete_task(task_id):
             return JSONResponse(status_code=404, content={"error": f"task not found: {task_id}"})
         return {"id": task_id, "removed": True}
@@ -370,8 +386,9 @@ def delete_task(task_id: str):
 @router.post("/v1/tasks/{task_id}/run")
 def run_task(task_id: str):
     try:
-        from unified.task_scheduler import TaskScheduler
-        sched = TaskScheduler()
+        sched = _task_scheduler()
+        if sched is None:
+            return JSONResponse(status_code=503, content={"error": "task scheduler not running"})
         result = sched.run_now(task_id)
         if result is None:
             return JSONResponse(status_code=404, content={"error": f"task not found: {task_id}"})
@@ -499,10 +516,6 @@ def face_restore(req: FaceRestoreRequest):
         "error": "will not load",
         "detail": "GFPGAN v1.4 was removed after producing invalid output.",
         "hint": "Use POST /v1/images/restore (restoration) or /v1/images/colorize."})
-    out["request_id"] = rid
-    meta = _store_b64("image", ".png", out.get("image", ""), rid)
-    out["outputs"] = [meta] if meta else []
-    return out
 
 
 class SecretsRequest(BaseModel):
@@ -646,7 +659,9 @@ def chat_completions(body: dict):
     # llama.cpp, OpenAI, Mistral, Gemini, ...). Vision path uses SmolVLM.
     if not image:
         try:
-            from unified.llm_providers import _get_config, process_with_external_llm
+            from unified.llm_providers import (
+                ProviderUnavailable, _get_config, process_with_external_llm,
+            )
             cfg = _get_config()
             if not cfg.get("base_url"):
                 return JSONResponse(status_code=503, content={
@@ -654,9 +669,14 @@ def chat_completions(body: dict):
                     "detail": "Set LENSWRIGHT_LLM_PROVIDER + LENSWRIGHT_LLM_BASE_URL (ollama/lmstudio/openai/mistral/gemini/llamacpp/custom)."})
             instruction = (body.get("instruction") if isinstance(body, dict) else None) or "cleanup"
             target_lang = (body.get("target_lang") if isinstance(body, dict) else None) or "en"
-            out_text = process_with_external_llm(
-                text=text or "", instruction=instruction,
-                target_lang=target_lang, operation=instruction)
+            try:
+                out_text = process_with_external_llm(
+                    text=text or "", instruction=instruction,
+                    target_lang=target_lang, operation=instruction, strict=True)
+            except ProviderUnavailable as e:
+                return JSONResponse(status_code=503, content={
+                    "error": "LLM provider unavailable",
+                    "detail": str(e)[:300]})
             return {
                 "id": f"chatcmpl-{uuid.uuid4().hex[:12]}",
                 "object": "chat.completion",
@@ -749,7 +769,7 @@ def _run_batch(bid: str, jobs: list, stop_on_error: bool) -> None:
             kind = (job.get("type") or job.get("kind") or "").lower()
             try:
                 if kind == "generate":
-                    model_id = _resolve_image_model(job.get("model", ""))
+                    model_id = _us()._resolve_image_model(job.get("model", ""))
                     _us()._manager.ensure("image", model_id)
                     _us()._release_vlm_best_effort()
                     prompt = job.get("prompt", "")
@@ -760,10 +780,12 @@ def _run_batch(bid: str, jobs: list, stop_on_error: bool) -> None:
                                                 job.get("guidance", 1.0),
                                                 int(job.get("seed", 0) or time.time()))
                     if not b64:
-                        b64 = _placeholder_png_b64()
-                        engine = "placeholder"
-                    else:
-                        engine = "diffusers"
+                        results.append({
+                            "index": i, "type": "generate", "ok": False,
+                            "error": (engine or "image engine unavailable")[:300],
+                        })
+                        continue
+                    engine = engine or "diffusers"
                     meta = _store_b64("image", ".png", b64, bid)
                     results.append({"index": i, "type": "generate", "ok": True,
                                     "size": size, "engine": engine,
@@ -1485,9 +1507,11 @@ async def transcriptions(
                     # nothing is kept in RAM locally → release the gate immediately for images
                     _us()._manager.unload("audio-proxied")
                 else:
-                    text, lang = "[unified stub — start the WhisperApi service or install faster-whisper]", language
-                    segments = []
-                    engine = "stub"
+                    return JSONResponse(status_code=503, content={
+                        "error": "will not load",
+                        "reason": "Whisper engine unavailable",
+                        "hint": "Start WhisperApi or install faster-whisper.",
+                    })
         # External LLM post-processing via user-configured provider (Ollama, LM Studio,
         # public API, llama.cpp, etc.). The PC server does NOT download or manage any
         # text-generation model — that is the user's responsibility via their own LLM loader.
@@ -1497,15 +1521,19 @@ async def transcriptions(
                 pp_lang = post_process_lang or lang or "sk"
                 # The provider gate can block for a long time waiting on a
                 # local model slot; keep it off the event loop.
+                original = text
                 text = await asyncio.to_thread(
                     process_with_external_llm, text,
                     instruction=post_process,
                     target_lang=pp_lang,
                     operation=post_process_operation or None,
                 )
-                if text and not text.startswith("[external llm"):
+                if text != original:
                     engine = engine + "+external-llm"
                     logger.info("External LLM post-processing applied: %s", post_process)
+                else:
+                    engine = engine + "+llm-degraded"
+                    logger.warning("External LLM post-processing returned unchanged text")
             except Exception as e:
                 logger.warning("External LLM post-processing failed: %s", str(e)[:200])
 
@@ -1722,13 +1750,17 @@ async def transcribe_batch(
                     try:
                         from unified.llm_providers import process_with_external_llm
                         pp_lang = post_process_lang or lang or "sk"
+                        original = text
                         text = await asyncio.to_thread(
                             process_with_external_llm, text,
                             instruction=post_process,
                             target_lang=pp_lang,
                             operation=post_process_operation or None,
                         )
-                        engine = engine + "+external-llm"
+                        if text != original:
+                            engine = engine + "+external-llm"
+                        else:
+                            engine = engine + "+llm-degraded"
                     except Exception as e:
                         logger.warning(f"External LLM post-processing failed: {e}")
 
@@ -2079,11 +2111,16 @@ async def text_process(
     if not text.strip():
         return JSONResponse(status_code=400, content={"error": "missing text"})
     try:
-        from unified.llm_providers import process_with_external_llm
-        result = process_with_external_llm(
-            text, instruction=instruction, target_lang=target_lang,
-            operation=operation or None,
-        )
+        from unified.llm_providers import ProviderUnavailable, process_with_external_llm
+        try:
+            result = process_with_external_llm(
+                text, instruction=instruction, target_lang=target_lang,
+                operation=operation or None, strict=True,
+            )
+        except ProviderUnavailable as e:
+            return JSONResponse(status_code=503, content={
+                "error": "LLM provider unavailable",
+                "detail": str(e)[:300]})
         cfg = {
             "provider": os.environ.get("LENSWRIGHT_LLM_PROVIDER", "none"),
             "model": os.environ.get("LENSWRIGHT_LLM_MODEL", "gemma4:12b"),

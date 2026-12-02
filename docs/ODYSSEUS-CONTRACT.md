@@ -5,7 +5,9 @@
 > `pc/docs/UNIFIED-CONTRACT.md`; Android parity is tracked in
 > `android/contract-compat.md`.
 
-Base: `http://<host>:8101`. No auth on LAN. All image routes accept `model`
+Base: `http://<host>:8101`. Optional bearer auth: set `LENSWRIGHT_API_TOKEN`
+and send `Authorization: Bearer <token>` on `/v1/*` (except `/health`); default
+off. Bind to 127.0.0.1 unless auth is enabled. All image routes accept `model`
 (registry id, empty = default) and `request_id` (echoed back in every response;
 poll it while waiting).
 

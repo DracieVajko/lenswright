@@ -15,7 +15,7 @@ on `http://127.0.0.1:8101`.
 | POST | `/v1/images/edits` | Image edit | `image`, `prompt`, `mask`. |
 | POST | `/v1/images/inpaint` | — | Lenswright-specific inpainting. |
 | POST | `/v1/images/upscale` | — | Lenswright-specific upscale. |
-| POST | `/v1/chat/completions` | Chat completions | **Vision-only**: requires an image in the message content (`image_url` data:base64). Returns OpenAI-shaped `choices[0].message.content`. Text-only chat requires an external LLM provider (LM Studio / Ollama) configured in Lenswright. |
+| POST | `/v1/chat/completions` | Chat completions | Vision requests use the on-device/PC VLM. Text-only requests route to the configured external LLM provider (LM Studio / Ollama / OpenAI-compatible) and return `503` if that provider is unavailable. |
 | POST | `/v1/ffmpeg/{op}` | — | Media tools (info, convert-*, extract-audio, trim, compress, run). |
 | GET | `/v1/outputs` | — | List produced artifacts. |
 
@@ -46,6 +46,8 @@ print(r.data[0].url)   # or b64_json depending on response
 ```
 
 ## Notes
-- No API key required (local server). Set `api_key="not-needed"` / any string.
-- Authentication is none by default — bind to 127.0.0.1. Use `-Remote` only on a trusted LAN.
+- No API key is required by default (local server). Set `LENSWRIGHT_API_TOKEN`
+  to require `Authorization: Bearer <token>` on `/v1/*` (except `/health`);
+  clients can still send any placeholder key when auth is off.
+- Default bind is `127.0.0.1`. Use `--host 0.0.0.0` only on a trusted LAN with a token.
 - `model` names must match `/v1/models` (e.g. `whisper-1`, image model ids). Unknown names fall back to the default.

@@ -48,6 +48,7 @@ COLORIZE_MODELS = {
 _SESSIONS = {}
 _DEFAULT_MODEL = "deoldify-artistic"
 _ACTIVE_ID = _DEFAULT_MODEL
+_LAST_LOAD_ERROR = ""
 
 # Chroma boost per model. ddcolor-full needs more because the
 # edge-aware smoothing flattens its noisier chroma; artistic is already richer.
@@ -79,11 +80,12 @@ def _ensure_nvidia_dlls():
 
 
 def _get_session(model_id: str = _DEFAULT_MODEL):
-    global _SESSIONS, _ACTIVE_ID
+    global _SESSIONS, _ACTIVE_ID, _LAST_LOAD_ERROR
     if model_id in _SESSIONS:
         return _SESSIONS[model_id][0]
     spec = COLORIZE_MODELS.get(model_id)
     if not spec or not spec["path"].exists():
+        _LAST_LOAD_ERROR = f"{model_id}: model file missing"
         logger.warning("Colorize model not found: %s", spec["path"] if spec else model_id)
         return None
     try:
@@ -93,10 +95,12 @@ def _get_session(model_id: str = _DEFAULT_MODEL):
         session = ort.InferenceSession(str(spec["path"]), providers=providers)
         _SESSIONS[model_id] = (session, providers)
         _ACTIVE_ID = model_id
+        _LAST_LOAD_ERROR = ""
         logger.info("Colorize model loaded: %s", model_id)
         return session
     except Exception as e:
-        logger.error("Colorize model load failed: %s", model_id, e)
+        _LAST_LOAD_ERROR = f"{model_id}: {e}"
+        logger.error("Colorize model load failed: %s: %s", model_id, e)
         return None
 
 
@@ -151,7 +155,9 @@ def colorize_b64(image_b64: str, model_id: str = _DEFAULT_MODEL) -> dict:
     size = spec["size"]
     session = _get_session(model_id if model_id in COLORIZE_MODELS else "ddcolor-full")
     if session is None:
-        raise RuntimeError(f"Colorize model not loaded: {model_id}")
+        raise RuntimeError(
+            f"Colorize model not loaded: {model_id} "
+            f"({_LAST_LOAD_ERROR or 'unknown load error'})")
 
     if mtype == "ddcolor":
         # DDColor: predict ab channels, merge with L from original image.

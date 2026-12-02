@@ -39,12 +39,15 @@ SCHEDULE_MANUAL = "manual"       # only when triggered manually
 class TaskScheduler:
     """Background scheduler for recurring automated tasks."""
 
-    def __init__(self, output_dir: Path | None = None):
+    def __init__(self, output_dir: Path | None = None, transcribe_fn=None, llm_fn=None):
         self.output_dir = Path(output_dir) if output_dir else Path("output")
         self._tasks: list[dict] = []
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
+        self._transcribe_fn = transcribe_fn
+        self._llm_fn = llm_fn
+        self._running: set[str] = set()
         self._load()
 
     def _load(self):
@@ -144,82 +147,157 @@ class TaskScheduler:
         return None
 
     def _run_task(self, task: dict):
-        """Execute a single task's pipeline."""
+        """Execute one task, never concurrently with itself."""
+        task_id = task.get("id", "")
+        with self._lock:
+            if task_id in self._running:
+                return {"ok": False, "error": "task is already running", "steps": []}
+            self._running.add(task_id)
+        try:
+            return self._run_task_inner(task)
+        finally:
+            with self._lock:
+                self._running.discard(task_id)
+
+    def _run_task_inner(self, task: dict):
+        """Execute a single task's pipeline.
+
+        Deletion is deliberately keyed to files whose transcript was written by
+        `save_output`; a failed or missing transcription can never delete a
+        source recording.
+        """
         task_id = task.get("id", "")
         name = task.get("name", task_id)
         logger.info("running task %s: %s", task_id, name)
-        result = {"started": time.time(), "ok": True, "steps": []}
+        result = {"started": time.time(), "ok": True, "steps": [], "errors": []}
+        found_files: list[str] = []
+        transcribed: list[dict] = []
+        processed: list[dict] = []
+        saved_files: list[str] = []
         try:
             for step in task.get("steps", []):
                 step_type = step.get("type", "")
                 if step_type == "check_folder":
                     folder = step.get("folder", "")
                     exts = step.get("extensions", [".mp3", ".wav", ".m4a", ".mp4", ".webm"])
-                    files = []
                     if folder and Path(folder).is_dir():
-                        for f in Path(folder).iterdir():
-                            if f.is_file() and f.suffix.lower() in exts:
-                                files.append(str(f))
-                    result["steps"].append({"step": "check_folder", "files": files, "count": len(files)})
-                    # Store found files for next steps
-                    task["_found_files"] = files
+                        found_files = [
+                            str(f) for f in Path(folder).iterdir()
+                            if f.is_file() and f.suffix.lower() in exts
+                        ]
+                    result["steps"].append({
+                        "step": "check_folder", "files": found_files,
+                        "count": len(found_files),
+                    })
                 elif step_type == "transcribe":
                     model = step.get("model", "turbo")
-                    files = task.get("_found_files", [])
-                    transcribed = []
-                    for fpath in files:
+                    language = step.get("language") or task.get("language") or "sk"
+                    if self._transcribe_fn is None:
+                        msg = "transcribe: no transcription engine configured"
+                        result["errors"].append(msg)
+                        result["steps"].append({"step": "transcribe", "error": msg})
+                        continue
+                    for fpath in found_files:
                         try:
-                            # Call the transcription endpoint internally
-                            import urllib.request, json as _json
-                            # For now, log the intent; actual transcription needs the server
-                            logger.info("would transcribe %s with %s", fpath, model)
-                            transcribed.append({"file": fpath, "model": model, "status": "queued"})
+                            text, out_lang = self._transcribe_fn(fpath, model, language)
+                            if not text or text.startswith(("[error]", "[stub]")):
+                                raise RuntimeError(text or "empty transcript")
+                            transcribed.append({
+                                "file": fpath, "text": text,
+                                "language": out_lang or language, "status": "ok",
+                            })
                         except Exception as e:
-                            logger.warning("transcribe failed for %s: %s", fpath, e)
-                            transcribed.append({"file": fpath, "error": str(e)})
+                            msg = f"transcribe {fpath}: {e}"
+                            logger.warning(msg)
+                            transcribed.append({
+                                "file": fpath, "status": "error", "error": str(e)[:300],
+                            })
+                            result["errors"].append(msg[:300])
                     result["steps"].append({"step": "transcribe", "results": transcribed})
-                    task["_transcribed"] = transcribed
                 elif step_type == "llm_process":
                     prompt = step.get("prompt", "Clean up this transcript.")
                     provider = step.get("provider", "none")
-                    transcribed = task.get("_transcribed", [])
-                    processed = []
-                    for t in transcribed:
-                        if "error" in t:
-                            processed.append(t)
-                            continue
-                        # LLM processing would go here
-                        logger.info("would LLM process %s with %s", t.get("file", ""), provider)
-                        processed.append({**t, "llm_processed": provider != "none"})
+                    if provider in ("", "none", "disabled") or self._llm_fn is None:
+                        processed = [
+                            {**t, "llm_processed": False,
+                             "llm_note": "provider not configured"}
+                            for t in transcribed
+                        ]
+                    else:
+                        for t in transcribed:
+                            if t.get("status") != "ok":
+                                processed.append(t)
+                                continue
+                            try:
+                                out = self._llm_fn(
+                                    t["text"], prompt,
+                                    t.get("language") or "sk",
+                                    step.get("operation"),
+                                )
+                                changed = bool(out) and out != t["text"]
+                                processed.append({
+                                    **t, "text": out or t["text"],
+                                    "llm_processed": changed,
+                                    "llm_note": "" if changed else
+                                    "provider returned unchanged text",
+                                })
+                            except Exception as e:
+                                processed.append({
+                                    **t, "llm_processed": False,
+                                    "llm_error": str(e)[:300],
+                                })
+                                result["errors"].append(
+                                    f"llm_process {t.get('file', '')}: {e}"[:300])
                     result["steps"].append({"step": "llm_process", "results": processed})
-                    task["_processed"] = processed
+                elif step_type == "save_output":
+                    out_dir = Path(step.get("folder") or (self.output_dir / "text"))
+                    out_dir.mkdir(parents=True, exist_ok=True)
+                    items = processed or transcribed
+                    saved: list[str] = []
+                    for t in items:
+                        if t.get("status") == "error" or not t.get("text"):
+                            continue
+                        src = Path(t["file"])
+                        base = src.stem or "transcript"
+                        target = out_dir / f"{base}.txt"
+                        n = 1
+                        while target.exists():
+                            target = out_dir / f"{base}-{n}.txt"
+                            n += 1
+                        try:
+                            target.write_text(t["text"], encoding="utf-8")
+                            saved_files.append(t["file"])
+                            saved.append(str(target))
+                        except Exception as e:
+                            result["errors"].append(
+                                f"save_output {t['file']}: {e}"[:300])
+                    result["steps"].append({
+                        "step": "save_output", "folder": str(out_dir), "saved": saved,
+                    })
                 elif step_type == "delete_source":
-                    files = task.get("_found_files", [])
-                    deleted = []
-                    for fpath in files:
+                    deleted: list[str] = []
+                    for fpath in saved_files:
                         try:
                             Path(fpath).unlink()
                             deleted.append(fpath)
                             logger.info("deleted source: %s", fpath)
                         except Exception as e:
-                            logger.warning("failed to delete %s: %s", fpath, e)
-                    result["steps"].append({"step": "delete_source", "deleted": deleted})
-                elif step_type == "save_output":
-                    # Save transcript to output dir
-                    out_dir = Path(step.get("folder", str(self.output_dir / "text")))
-                    out_dir.mkdir(parents=True, exist_ok=True)
-                    result["steps"].append({"step": "save_output", "folder": str(out_dir)})
+                            result["errors"].append(
+                                f"delete_source {fpath}: {e}"[:300])
+                    result["steps"].append({
+                        "step": "delete_source", "deleted": deleted,
+                        "skipped": [f for f in found_files if f not in saved_files],
+                    })
                 else:
-                    result["steps"].append({"step": step_type, "error": f"unknown step type: {step_type}"})
+                    msg = f"unknown step type: {step_type}"
+                    result["errors"].append(msg)
+                    result["steps"].append({"step": step_type, "error": msg})
         except Exception as e:
             result["ok"] = False
             result["error"] = str(e)
             logger.exception("task %s failed: %s", task_id, e)
-        finally:
-            # Clean up temp keys
-            for k in ("_found_files", "_transcribed", "_processed"):
-                task.pop(k, None)
 
+        result["ok"] = result.get("ok", True) and not result["errors"]
         result["finished"] = time.time()
         result["elapsed"] = round(result["finished"] - result["started"], 1)
 
@@ -269,7 +347,8 @@ class TaskScheduler:
                     continue
                 nxt = self._next_run(task)
                 if nxt is not None and nxt <= now:
-                    # Run in a separate thread to not block the scheduler
-                    threading.Thread(target=self._run_task, args=(task,), daemon=True).start()
+                    # Run inline: one heavy transcription at a time instead of
+                    # an unbounded thread fan-out outside the model gate.
+                    self._run_task(task)
             # Sleep for 30 seconds between checks
             self._stop.wait(30)

@@ -22,3 +22,12 @@ def test_tasks_tab_is_wired_into_the_tab_list():
     assert "'tasks'" in match.group(1), "Tasks button exists but is missing from TABS"
     assert 'id="formTasks"' in html
     assert 'id="tabTasks"' in html
+
+
+def test_task_rows_escape_user_fields_and_use_delegated_actions():
+    """Task names/folders are user-controlled; inline handlers would be stored XSS."""
+    html = TestClient(us.app).get("/webui").text
+    assert "esc(t.name" in html
+    assert 'data-task-action="run"' in html
+    assert 'onclick="runTask(' not in html
+    assert "encodeURIComponent(id)" in html

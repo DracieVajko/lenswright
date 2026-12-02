@@ -17,6 +17,7 @@ import base64
 import io
 import logging
 import os
+import socket
 import threading
 import time
 import uuid
@@ -37,6 +38,7 @@ from fastapi.responses import (
     RedirectResponse,
 )
 from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from unified.engine import init_diffusion_engine, try_real_inpaint
 from unified.registry import build_registry
@@ -96,7 +98,8 @@ def _release_engines(reason: str = ""):
     except Exception:
         pass
     try:
-        release_whisper_cache()
+        from unified import media_routes as _mr
+        _mr.release_whisper_cache()
     except Exception:
         pass
     try:
@@ -212,10 +215,29 @@ async def lifespan(application):
             os.getenv("PORT", "8101"),
         )
     task = asyncio.create_task(_idle_unloader())
-    # Start the task scheduler for recurring automated workflows
+    # Start the task scheduler for recurring automated workflows. The
+    # scheduler gets the real transcription/LLM callbacks so a task can never
+    # delete a source file without first writing its transcript.
     try:
         from unified.task_scheduler import TaskScheduler
-        _task_scheduler = TaskScheduler(output_dir=OUTPUT_DIR)
+        from unified.media_routes import _transcribe_with_whisper
+        from unified.llm_providers import process_with_external_llm
+
+        def _task_transcribe(path, model, language):
+            text, lang, _segments = _transcribe_with_whisper(
+                path, model or "turbo", language or "sk")
+            return text, lang
+
+        def _task_llm(text, instruction, language, operation):
+            return process_with_external_llm(
+                text, instruction=instruction, target_lang=language or "sk",
+                operation=operation)
+
+        _task_scheduler = TaskScheduler(
+            output_dir=OUTPUT_DIR,
+            transcribe_fn=_task_transcribe,
+            llm_fn=_task_llm,
+        )
         _task_scheduler.start()
         logger.info("task scheduler started")
     except Exception as e:
@@ -303,22 +325,48 @@ async def _track_inflight(request, call_next):
         if track:
             _manager.end()
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+def _allowed_hosts() -> list[str]:
+    """Loopback, this machine's LAN addresses, and explicit operator extras.
+
+    Native clients send the server IP as Host, so enumerating the local
+    addresses keeps LAN access working without accepting arbitrary hosts.
+    `testserver` is the Starlette TestClient host used by the test suite.
+    """
+    hosts = ["127.0.0.1", "localhost", "::1", "testserver"]
+    try:
+        name = socket.gethostname()
+        if name and name not in hosts:
+            hosts.append(name)
+        for ip in socket.gethostbyname_ex(name)[2]:
+            if ip and ip not in hosts:
+                hosts.append(ip)
+    except Exception:
+        pass
+    extra = os.getenv("LENSWRIGHT_ALLOWED_HOSTS", "")
+    for host in extra.split(","):
+        host = host.strip()
+        if host and host not in hosts:
+            hosts.append(host)
+    return hosts
+
+
+def _cors_origins() -> list[str]:
+    """Default-deny CORS; browser clients must opt in explicitly."""
+    raw = os.getenv("LENSWRIGHT_CORS_ORIGINS", "")
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=_allowed_hosts())
+_cors_origins_value = _cors_origins()
+if _cors_origins_value:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins_value,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
 # ---------- helpers ----------
-
-def _placeholder_png_b64(size=(64, 64), color=(200, 30, 30)):
-    from PIL import Image
-    buf = io.BytesIO()
-    Image.new("RGB", size, color).save(buf, format="PNG")
-    return base64.b64encode(buf.getvalue()).decode()
-
 
 def _device():
     try:
@@ -785,7 +833,7 @@ def _try_real_generation(model_id, prompt, size, quality, negative_prompt="", gu
     """Try torch diffusers, then the ONNX LCM pipeline.
 
     Returns (b64, engine) so the response never hides which engine produced the
-    pixels; (None, "") means the caller has to use a placeholder.
+    pixels; (None, reason) means the caller must return an honest 503.
     """
     last_err = ""
     try:
@@ -848,8 +896,11 @@ def generations(req: GenRequest):
                                            req.negative_prompt, req.guidance,
                                            seed=int(time.time()) + i * 7919)
         if not b64:
-            b64 = _placeholder_png_b64()
-            engine = engine or "placeholder"
+            return JSONResponse(status_code=503, content={
+                "error": "will not load",
+                "reason": (engine or "image engine unavailable")[:300],
+                "hint": "Install the diffusion/ONNX engine or retry after it loads.",
+            })
         data.append({"b64_json": b64})
         engines.append(engine)
     try:
