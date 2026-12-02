@@ -1773,9 +1773,13 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 switchTo("upscale", req.model)
                 lastHeavyUse = System.currentTimeMillis()
                 val modelId = req.model
-                val useOnnx = modelId == "realesrgan-x4plus-anime-6b"
-                val modelIdForReady = if (useOnnx) "realesrgan-x4plus-anime-6b" else "realesrgan-x4plus-ncnn"
-                this@ApiServer.requireModelReady(modelIdForReady)
+                // The anime asset in ModelCatalog.kt is an NCNN zip, not ONNX.
+                val ncnnModelId = if (modelId == "realesrgan-x4plus-anime-6b") {
+                    "realesrgan-x4plus-anime-6b"
+                } else {
+                    "realesrgan-x4plus-ncnn"
+                }
+                this@ApiServer.requireModelReady(ncnnModelId)
                 val rid = req.request_id.ifEmpty { UUID.randomUUID().toString() }
                 val src = decodeB64Image(req.image)
                 if (src == null) {
@@ -1797,38 +1801,24 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     return@post
                 }
                 val t0 = System.currentTimeMillis()
+                val weightsDir = downloader.modelDir(ncnnModelId)
                 val out = withContext(heavyDispatcher) {
-                    if (useOnnx) {
-                        if (!RealEsrganOnnxEngine.isReady()) {
-                            requireMemory(400, "the Real-ESRGAN Anime 6B engine")
-                            manager.setLoading("realesrgan-x4plus-anime-6b", true)
-                            try {
-                                if (!RealEsrganOnnxEngine.init(ctx, downloader.modelDir("realesrgan-x4plus-anime-6b"))) {
-                                    throw ModelWillNotLoadError("Real-ESRGAN Anime 6B ONNX init failed: " + RealEsrganOnnxEngine.lastError, -1, -1)
-                                }
-                            } finally {
-                                manager.setLoading("realesrgan-x4plus-anime-6b", false)
+                    if (!RealEsrganNcnnEngine.isReadyFor(weightsDir)) {
+                        requireMemory(400, "the Real-ESRGAN engine")
+                        manager.setLoading(ncnnModelId, true)
+                        try {
+                            if (!RealEsrganNcnnEngine.init(ctx, weightsDir)) {
+                                throw ModelWillNotLoadError("Real-ESRGAN NCNN init failed: " + RealEsrganNcnnEngine.lastError, -1, -1)
                             }
+                        } finally {
+                            manager.setLoading(ncnnModelId, false)
                         }
-                        RealEsrganOnnxEngine.upscale(src, req.scale)
-                    } else {
-                        if (!RealEsrganNcnnEngine.isReady()) {
-                            requireMemory(400, "the Real-ESRGAN engine")
-                            manager.setLoading("realesrgan-x4plus-ncnn", true)
-                            try {
-                                if (!RealEsrganNcnnEngine.init(ctx, downloader.modelDir("realesrgan-x4plus-ncnn"))) {
-                                    throw ModelWillNotLoadError("Real-ESRGAN NCNN init failed: " + RealEsrganNcnnEngine.lastError, -1, -1)
-                                }
-                            } finally {
-                                manager.setLoading("realesrgan-x4plus-ncnn", false)
-                            }
-                        }
-                        RealEsrganNcnnEngine.upscale(src, req.scale)
                     }
+                    RealEsrganNcnnEngine.upscale(src, req.scale)
                 }
                 src.recycle()
                 if (out == null) {
-                    throw ModelWillNotLoadError("Real-ESRGAN upscale failed: " + (if (useOnnx) RealEsrganOnnxEngine.lastError else RealEsrganNcnnEngine.lastError), -1, -1)
+                    throw ModelWillNotLoadError("Real-ESRGAN upscale failed: " + RealEsrganNcnnEngine.lastError, -1, -1)
                 }
                 val elapsed = (System.currentTimeMillis() - t0) / 1000.0
                 val b64 = bitmapToB64(out)
@@ -1837,7 +1827,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     "image" to b64,
                     "elapsed" to elapsed,
                     "request_id" to rid,
-                    "engine" to if (useOnnx) "realesrgan-anime-6b-onnx" else "realesrgan-ncnn",
+                    "engine" to if (ncnnModelId == "realesrgan-x4plus-anime-6b")
+                        "realesrgan-anime-ncnn" else "realesrgan-ncnn",
                     "outputs" to outputList(storeB64("image", ".png", b64, rid)),
                 ))
             }

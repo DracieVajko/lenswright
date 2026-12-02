@@ -51,12 +51,27 @@ def search_hf(query: str, limit: int = 20, filter_task: str = "") -> dict:
     return {"query": q, "count": len(out), "models": out}
 
 
-def _catalog_ids() -> set:
+_TASK_GROUPS = ("TASKS", "UPSCALE_TASKS", "VLM_TASKS", "AUDIO_TASKS",
+                "OCR_TASKS", "RESTORATION_TASKS")
+
+
+def _catalog_tasks() -> list:
     try:
         import download_models as dm
-        return {t["id"] for t in (dm.TASKS + dm.UPSCALE_TASKS + dm.VLM_TASKS)}
     except Exception:
-        return set()
+        return []
+    tasks = []
+    for group in _TASK_GROUPS:
+        tasks.extend(getattr(dm, group, []) or [])
+    return tasks
+
+
+def _catalog_ids() -> set:
+    return {t["id"] for t in _catalog_tasks() if t.get("id")}
+
+
+def _catalog_targets() -> set:
+    return {t["target"] for t in _catalog_tasks() if t.get("target")}
 
 
 def _custom_dirs() -> list:
@@ -72,13 +87,7 @@ def _custom_dirs() -> list:
     except Exception as exc:
         logger.debug("models.json not readable: %s", exc)
     # Catalog models (download_models.py) are also not "custom".
-    try:
-        import download_models as dm
-        for t in (dm.TASKS + dm.UPSCALE_TASKS + dm.VLM_TASKS):
-            if t.get("target"):
-                known.add(t["target"])
-    except Exception as exc:
-        logger.debug("model catalog not importable: %s", exc)
+    known.update(_catalog_targets())
     out = []
     if not MODELS_DIR.is_dir():
         return out
@@ -190,7 +199,7 @@ def delete_custom(name: str) -> dict:
     """Delete models/<name>. Refuses catalog models and paths outside models/."""
     if not name or "/" in name or "\\" in name or name in (".", ".."):
         raise ValueError("invalid model name")
-    if name in _catalog_ids():
+    if name in _catalog_ids() or name in _catalog_targets():
         raise ValueError("catalog model: use /v1/models/uninstall instead")
     target = (MODELS_DIR / name).resolve()
     guard = MODELS_DIR.resolve()
