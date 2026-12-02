@@ -34,6 +34,10 @@ No untrusted skill, plugin, or MCP server was executed during the audit.
 | High | Android image routes loaded engines without `ModelManager.switchTo()`. | Generation, edit, inpaint, outpaint, and batch routes now enter through the residency gate. |
 | Medium | Whisper segment failures were parsed as empty successful transcripts. | Error/stub strings now raise a 503; `hasModel()` replaces the native-library flag for idle unload. |
 | Medium | `SherpaOnnxLib` advertised readiness while transcription was a TODO. | `init()` now returns false with an explicit “not implemented” error. |
+| High | SmolVLM and Real-ESRGAN native calls could race `release()` and free a context/net under an in-flight caption or upscale. | Native calls, init, and release are synchronized; readiness is volatile; memory-trim release runs off the Android main thread. |
+| Medium | KittenTTS accepted `speed`/`fmt` but ignored both, and the speech route could label WAV bytes as MP3. | `speed` is passed to `KittenTTS.generate`; the unused format argument is gone; the route always returns `audio/wav`. |
+| Medium | `unified_server.py` and `media_routes.py` kept duplicate request models whose defaults had drifted. | Deleted the five unused copies; one definition per request body remains. |
+| Low | Auth docs still claimed the servers had no token gate, and the WebUI had low-contrast status text and images without alt text. | Auth docs describe the optional bearer gate; the WebUI now passes Lighthouse accessibility/SEO at 100. |
 
 ## Reviewed false positives
 
@@ -80,14 +84,19 @@ No untrusted skill, plugin, or MCP server was executed during the audit.
   individually. SkillEvaluator's security scan was run on the
   `agent-skill-security-audit` and `lenswright` skills; the recursive bundle
   scan reported partial coverage, so the per-skill results are the evidence.
-- **Supply-chain risks requiring a decision:**
-  - `minimax-docx` (MiniMaxAI, MIT): bundles a compiled .NET CLI (7.98 MB) and
-    39 static high findings, mostly partial-reference warnings plus the
-    concealed binary. Verify the binary against upstream or build from source
-    before use.
-  - `playwright-skill` (lackeyjb, MIT): bundles `node_modules` and `.bin`
-    launchers; `package-lock.json` is present. Reinstall from the lockfile or
-    upstream and treat the bundled tree as untrusted.
+- **Supply-chain risks reviewed:**
+  - `minimax-docx` (MiniMaxAI, MIT): the full C# source is present and matches
+    the bundled CLI. It contains no network calls or process execution; the
+    only destructive operations are temp-file deletes. NuGet references are
+    the official `DocumentFormat.OpenXml 3.5.1` and `System.CommandLine 2.0.5`.
+    The bundled binary is a Debug build of that source. Rebuild from source if
+    the binary is not trusted. `setup.ps1` installs .NET/pandoc/LibreOffice
+    through winget/choco/scoop; run it only when those tools are wanted.
+  - `playwright-skill` (lackeyjb, MIT): `package-lock.json` pins
+    `playwright 1.62.1` and `playwright-core 1.62.1` to the npm registry with
+    integrity hashes; no install scripts are declared. `run.js` executes
+    user-supplied browser scripts by design. Reinstall from the lockfile if
+    the bundled tree is not trusted.
   - `project-butler`: memory/self-modification capabilities are intentional but
     high-agency; review before use.
   - `skill-creator`: eval scripts read environment variables; review before
