@@ -86,6 +86,11 @@ def _qwen_model(model_id: str):
     model = _models.get(model_id)
     if model is not None:
         return model
+    # Refuse rather than fault: a load that does not fit can kill the process.
+    from unified.ram import refusal as _ram_refusal
+    msg = _ram_refusal(_dir(model_id), what=f"{model_id} (ASR)")
+    if msg:
+        raise RuntimeError(msg)
     import torch
     from qwen_asr import Qwen3ASRModel
 

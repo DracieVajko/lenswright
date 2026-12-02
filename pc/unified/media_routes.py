@@ -991,6 +991,10 @@ MAX_FILE_SIZE = 500 * 1024 * 1024
 CUSTOM_WHISPER_DIRS = {"ivrit-whisper-turbo": "ivrit-whisper-turbo"}
 
 _WHISPER_CACHE = {}
+# Idle bookkeeping for the resident ASR models: a loaded Whisper copy costs
+# RAM/VRAM until something releases it, and nothing did before this.
+_WHISPER_LAST_USED: dict = {}
+_WHISPER_IN_FLIGHT = 0
 
 # OpenAI realtime transcription WebSocket clients. Tracked separately from
 # inference so an idle client does not keep the resident model loaded.
@@ -1027,12 +1031,40 @@ def _get_whisper_model(source, device: str, compute: str):
         from faster_whisper import WhisperModel
         m = WhisperModel(str(source), device=device, compute_type=compute)
         _WHISPER_CACHE[key] = m
+    _WHISPER_LAST_USED[key] = time.time()
     return m
+
+
+def whisper_resident() -> list:
+    """Sources of the ASR models currently in memory."""
+    return sorted({str(key[0]) for key in _WHISPER_CACHE})
+
+
+def whisper_in_flight() -> int:
+    return _WHISPER_IN_FLIGHT
+
+
+def whisper_idle_seconds() -> float | None:
+    """Seconds since the last finished transcription, or None when idle-empty."""
+    if not _WHISPER_CACHE:
+        return None
+    last = max(_WHISPER_LAST_USED.values(), default=0.0)
+    if not last:
+        return None
+    return max(0.0, time.time() - last)
+
+
+def whisper_touch() -> None:
+    """Mark the resident ASR models as just used (idle unload resets)."""
+    now = time.time()
+    for key in _WHISPER_CACHE:
+        _WHISPER_LAST_USED[key] = now
 
 
 def release_whisper_cache() -> bool:
     had = bool(_WHISPER_CACHE)
     _WHISPER_CACHE.clear()
+    _WHISPER_LAST_USED.clear()
     try:
         import gc
         gc.collect()
@@ -1095,7 +1127,14 @@ def _transcribe_with_whisper(tmp_path: str, wanted: str, language, rid: str = ""
         return text, getattr(info, "language", language), items
 
     try:
-        return _run(_get_whisper_model(source, device, compute), rid)
+        global _WHISPER_IN_FLIGHT
+        _WHISPER_IN_FLIGHT += 1
+        try:
+            return _run(_get_whisper_model(source, device, compute), rid)
+        finally:
+            _WHISPER_IN_FLIGHT -= 1
+            for _key in list(_WHISPER_CACHE):
+                _WHISPER_LAST_USED[_key] = time.time()
     except JobCancelled:
         raise
     except Exception as e:

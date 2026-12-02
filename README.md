@@ -102,14 +102,16 @@ Android exposes the same paths; features that cannot run on the phone return
 `503` with a reason (PC-only OCR models, video upscale, most optional ASR
 engines) instead of faking output.
 
-Heavy models (OCR, VLM, FLUX/restoration) load lazily, and a cold load can take
-minutes. Call `POST /v1/models/warm` first and poll
+Heavy models (OCR, VLM, ASR, Z-Image/restoration) load lazily, and a cold load
+can take minutes. Call `POST /v1/models/warm` first and poll
 `GET /v1/models/warm/{id}` instead of blocking on the first real request. Before
 loading, the server checks free RAM (`/health` → `ram_free_gb`): a checkpoint
-needs roughly twice its size in RAM, and a load that cannot fit is refused with
-`503` and the numbers rather than being attempted. Loaded OCR/VLM weights are
-dropped again after `UNIFIED_IDLE_UNLOAD_SECONDS` (default 900 s) — `/health`
-shows what is resident in `ocr_loaded` / `ocr_idle_seconds`.
+needs roughly 1.5–2x its size in RAM, and a load that cannot fit is refused with
+the numbers (`503`, or `fallback` for the upscale refine) rather than being
+attempted — an oversized load can fault inside `torch_cpu.dll` and kill the
+server. Loaded OCR/VLM weights and Whisper models are dropped again after
+`UNIFIED_IDLE_UNLOAD_SECONDS` (default 900 s); `/health` reports what is
+resident and idle in `ocr_loaded`, `ocr_idle_seconds`, `audio_idle_seconds`.
 
 ## Supported platforms
 
