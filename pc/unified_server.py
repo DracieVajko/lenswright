@@ -837,7 +837,7 @@ def _try_real_generation(model_id, prompt, size, quality, negative_prompt="", gu
             w, h = size.lower().split("x")
             pixels = int(w) * int(h)
         except Exception as e:
-            logger.warning(f"release failed: {e}")
+            logger.warning("canvas size parse failed: %s", e)
         ds.ensure_model_loaded(model_id, pixels)
         out = ds._generate_locked(req)
         imgs = out.get("data", [])
@@ -1012,10 +1012,6 @@ async def edits(
 def inpaint(req: InpaintRequest):
     rid = req.request_id or f"req-{uuid.uuid4().hex[:8]}"
     model_id = _resolve_image_model(req.model)
-    try:
-        _manager.ensure("image", model_id)
-    except ModelLoadingError as e:
-        return _raise_loading(e)
     if not req.image:
         return JSONResponse(status_code=400, content={"error": "missing image b64"})
     t0 = time.time()
@@ -1025,6 +1021,10 @@ def inpaint(req: InpaintRequest):
     _release_sd_best_effort()
     if not req.mask:
         return JSONResponse(status_code=400, content={"error": "missing mask b64"})
+    try:
+        _manager.ensure("image", model_id)
+    except ModelLoadingError as e:
+        return _raise_loading(e)
     # Real pipeline when the engine is loaded (masks = removing people in the
     # background). A failed inpaint must be an honest 503, never the input image.
     if req.mask:
@@ -1183,12 +1183,12 @@ def outpaint(req: OutpaintRequest):
 def harmonize(req: HarmonizeRequest):
     rid = req.request_id or f"req-{uuid.uuid4().hex[:8]}"
     model_id = _resolve_image_model(req.model)
+    if not req.image:
+        return JSONResponse(status_code=400, content={"error": "missing image b64"})
     try:
         _manager.ensure("image", model_id)
     except ModelLoadingError as e:
         return _raise_loading(e)
-    if not req.image:
-        return JSONResponse(status_code=400, content={"error": "missing image b64"})
     t0 = time.time()
     mask = req.mask or req.body_mask or req.seam_mask or ""
     try:
@@ -1210,12 +1210,12 @@ def harmonize(req: HarmonizeRequest):
 def upscale(req: UpscaleRequest):
     rid = req.request_id or f"req-{uuid.uuid4().hex[:8]}"
     model_id = (req.model or "RealESRGAN_x4v3").strip()
+    if not req.image:
+        return JSONResponse(status_code=400, content={"error": "missing image b64"})
     try:
         _manager.ensure("upscale", model_id)
     except ModelLoadingError as e:
         return _raise_loading(e)
-    if not req.image:
-        return JSONResponse(status_code=400, content={"error": "missing image b64"})
     _release_sd_best_effort()
     try:
         out = upscale_image_b64(req.image, req.scale, model_id,
@@ -1238,11 +1238,6 @@ def upscale(req: UpscaleRequest):
     meta = _store_b64("image", ".png", out.get("image", ""), rid)
     out["outputs"] = [meta] if meta else []
     return out
-
-
-VIDEO_MAX_FRAMES_DEFAULT = 900
-VIDEO_MAX_FRAMES = {"z-image-turbo": 24, "zimage": 24, "z-image": 24,
-                    "zimage-turbo": 24}
 
 
 # --- media routes moved to unified.media_routes ---
@@ -1381,7 +1376,7 @@ def _warm_payload(model_id: str) -> dict:
             if not ocr_ready(model_id):
                 entry["state"] = "unloaded"
         except Exception as e:
-            logger.warning(f"release failed: {e}")
+            logger.warning("OCR readiness check failed: %s", e)
     return entry
 
 
@@ -1519,30 +1514,12 @@ def models_delete(req: DeleteModelRequest):
 
 
 from unified.media_routes import (
-    InstallRequest,
-    _chat_vision_parts,
-    _output_path,
     _store_b64,
-    _transcribe_pcm,
-    _transcribe_with_vad,
-    _transcribe_with_whisper,
-    transcribe_alias,
-    transcriptions,
     ALLOWED_WHISPER,
 )
 from unified.media_routes import router as media_router
 
 app.routes.extend(media_router.routes)
-_output_path = _output_path  # keep test/compatibility alias
-_store_b64 = _store_b64
-ALLOWED_WHISPER = ALLOWED_WHISPER
-_transcribe_with_vad = _transcribe_with_vad
-_transcribe_with_whisper = _transcribe_with_whisper
-transcriptions = transcriptions
-_chat_vision_parts = _chat_vision_parts
-_transcribe_pcm = _transcribe_pcm
-transcribe_alias = transcribe_alias
-InstallRequest = InstallRequest
 
 
 def _load_local_settings():

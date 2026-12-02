@@ -119,34 +119,8 @@ def _build_payload(provider: str, model: str, instruction: str, text: str,
         }
         return payload, url
 
-    if provider == "lmstudio":
-        url = f"{endpoint or '/v1/chat/completions'}"
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": instruction},
-                {"role": "user", "content": full_prompt},
-            ],
-            "temperature": 0.7,
-            "stream": False,
-        }
-        return payload, url
-
-    if provider in ("openai", "anthropic", "custom", "mistral", "gemini",
-                    "llamacpp", "ollama-openai", "lmstudio"):
-        url = f"{endpoint or '/v1/chat/completions'}"
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": instruction},
-                {"role": "user", "content": full_prompt},
-            ],
-            "temperature": 0.7,
-            "stream": False,
-        }
-        return payload, url
-
-    # Default: OpenAI-compatible
+    # OpenAI-compatible providers: openai, anthropic proxy, lmstudio, custom,
+    # mistral, gemini, llamacpp and ollama-openai all use this shape.
     url = f"{endpoint or '/v1/chat/completions'}"
     payload = {
         "model": model,

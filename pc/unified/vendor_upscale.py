@@ -13,7 +13,6 @@ import os
 import shutil
 import subprocess
 import logging
-from pathlib import Path
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -184,7 +183,7 @@ def detect_available_upscalers(ffmpeg_path: str = "ffmpeg") -> dict:
 
     # Check Real-ESRGAN (cross-platform fallback)
     try:
-        import unified.upscale as _us
+        import unified.upscale as _us  # noqa: F401  (availability probe)
         result["realesrgan"] = True
     except Exception:
         # Check if realesrgan binary exists
@@ -234,7 +233,7 @@ def build_upscale_ffmpeg_cmd(
     scale: int,
     upscaler: str = "auto",
     ffmpeg_path: str = "ffmpeg",
-) -> list:
+) -> list[str] | None:
     """Build an FFmpeg command for video upscaling using the best available method.
 
     Returns a list of command arguments.

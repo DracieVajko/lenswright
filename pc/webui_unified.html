@@ -1925,6 +1925,7 @@ async function startLiveSource(state, source, lang){
   ws.onopen = function(){
     ws.send(JSON.stringify({type: 'session.update', session: {
       type: 'transcription',
+      live_session_id: st.sid,
       audio: {input: {
         format: {type: 'audio/pcm', rate: 16000},
         transcription: {model: LIVE_MODEL, language: lang || undefined},
