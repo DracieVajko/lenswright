@@ -2640,23 +2640,29 @@ class MainActivity : AppCompatActivity() {
         if (manager.status().active > 0) return
         // LMKD killed the process for low memory during a transcription run.
         // Drop the heavy native engines as soon as the system asks for RAM.
+        // Release off the main thread: engine release() takes the same lock as
+        // an in-flight native call, so it can wait for a caption/upscale to end.
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            try {
-                EngineRelease.releaseForKind("image")
-                log("memory pressure ($level): released image/upscale engines")
-            } catch (e: Exception) {
-                log("trim release failed: ${e.message}")
-            }
+            releaseEnginesAsync("image/upscale") { EngineRelease.releaseForKind("image") }
         }
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
-            try {
+            releaseEnginesAsync("vlm/colorize/audio") {
                 EngineRelease.releaseVlm()
                 EngineRelease.releaseColorize()
                 EngineRelease.releaseForKind("audio")
-            } catch (e: Exception) {
-                log("critical trim release failed: ${e.message}")
             }
         }
+    }
+
+    private fun releaseEnginesAsync(label: String, block: () -> Unit) {
+        Thread {
+            try {
+                block()
+                runOnUiThread { log("memory pressure: released $label") }
+            } catch (e: Exception) {
+                runOnUiThread { log("trim release failed: ${e.message}") }
+            }
+        }.start()
     }
 
     private fun runInpaint() {

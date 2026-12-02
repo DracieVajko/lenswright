@@ -29,8 +29,10 @@ ws://<any-of-them>:8101/v1/realtime   Cindy / OpenAI Realtime ASR
 ```
 
 Windows Firewall must allow inbound TCP 8101 (the existing Lenswright/Odysseus
-rules do). There is **no authentication**: keep 8101 on a trusted LAN or the
-tailnet, never port-forward it to the internet.
+rules do). Authentication is off by default; set `LENSWRIGHT_API_TOKEN` to
+require `Authorization: Bearer <token>` on every `/v1/*` route (`/health`
+stays open). Keep 8101 on a trusted LAN or the tailnet, never port-forward it
+to the internet.
 
 The scripts look for a venv in `pc/.venv` first, then the repo-root `.venv`.
 The old `Start-Diffusion.ps1` / `Stop-Diffusion.ps1` lives in `pc/legacy/`

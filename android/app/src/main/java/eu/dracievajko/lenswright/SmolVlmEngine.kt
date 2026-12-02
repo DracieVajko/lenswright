@@ -28,9 +28,9 @@ object SmolVlmEngine {
     private const val MAX_SIDE = 1024
 
     // llama.cpp context handles (native)
-    private var ctxPtr: Long = 0
+    @Volatile private var ctxPtr: Long = 0
     private var modelDir: File? = null
-    private var isReady = false
+    @Volatile private var isReady = false
     @Volatile var lastError: String = ""
 
     /**
@@ -42,6 +42,7 @@ object SmolVlmEngine {
         private set
 
     /** Initialize the llama.cpp context from GGUF + mmproj. */
+    @Synchronized
     fun init(ctx: Context, dir: File): Boolean {
         if (!nativeAvailable) {
             lastError = "libsmolvlm_jni.so is not bundled in this build (llama.cpp mtmd)"
@@ -80,6 +81,7 @@ object SmolVlmEngine {
     }
 
     /** Release native resources. */
+    @Synchronized
     fun release() {
         if (ctxPtr != 0L) {
             llamaReleaseContext(ctxPtr)
@@ -99,6 +101,7 @@ object SmolVlmEngine {
      * @param maxTokens Maximum tokens to generate.
      * @return Caption text, or null on error (check lastError).
      */
+    @Synchronized
     fun caption(image: Bitmap, prompt: String, maxTokens: Int): String? {
         lastError = ""
         if (!nativeAvailable) {

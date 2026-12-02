@@ -20,10 +20,10 @@ object RealEsrganNcnnEngine {
     private const val OVERLAP = 16
     private const val MAX_SIDE = 8192
 
-    private var netPtr: Long = 0
+    @Volatile private var netPtr: Long = 0
     private var modelDir: File? = null
     private var usingVulkan = false
-    private var isReady = false
+    @Volatile private var isReady = false
     // Some Vulkan drivers (Mali-G925 observed) return a compressed constant
     // frame for this graph. Remember it so every request does not pay for a
     // failing Vulkan pass before the CPU retry.
@@ -50,6 +50,7 @@ object RealEsrganNcnnEngine {
         return param to bin
     }
 
+    @Synchronized
     fun init(ctx: Context, dir: File): Boolean {
         return try {
             modelDir = dir
@@ -80,6 +81,7 @@ object RealEsrganNcnnEngine {
         }
     }
 
+    @Synchronized
     private fun load(param: File, bin: File, vulkan: Boolean): Boolean {
         release()
         netPtr = ncnnLoadNet(param.absolutePath, bin.absolutePath, vulkan)
@@ -94,6 +96,7 @@ object RealEsrganNcnnEngine {
         return true
     }
 
+    @Synchronized
     fun release() {
         if (netPtr != 0L) {
             ncnnReleaseNet(netPtr)
@@ -109,6 +112,7 @@ object RealEsrganNcnnEngine {
     /**
      * Upscale a bitmap (2x/3x/4x). The network is native 4x; 2x/3x downsample.
      */
+    @Synchronized
     fun upscale(src: Bitmap, scale: Int): Bitmap? {
         if (!isReady || netPtr == 0L) {
             lastError = "engine not ready"
