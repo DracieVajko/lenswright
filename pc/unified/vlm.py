@@ -64,8 +64,8 @@ def caption_image_b64(image_b64: str, prompt: str = "Describe the image in detai
             f"python download_models.py {MODEL_ID}")
     t0 = time.time()
     try:
-        from unified.ocr_engine import get_ocr_engine
-        engine = get_ocr_engine(MODEL_ID)
+        from unified.ocr_engine import acquire_ocr_engine
+        engine = acquire_ocr_engine(MODEL_ID)
         if not engine.init():
             raise EngineMissing(f"VLM model failed to load ({MODEL_ID})")
         text = engine.generate_pil(

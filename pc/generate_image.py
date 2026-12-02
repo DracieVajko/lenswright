@@ -31,6 +31,16 @@ def _headers(content_type: str) -> dict:
     return headers
 
 
+def _auth_headers() -> dict:
+    return {"Authorization": f"Bearer {TOKEN}"} if TOKEN else {}
+
+
+def get_url(path: str, timeout: int = 30):
+    """GET with the same bearer token as the POST helpers."""
+    req = urllib.request.Request(SERVER + path, headers=_auth_headers(), method="GET")
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
 def req_json(path, payload, timeout=600):
     r = urllib.request.Request(SERVER + path, data=json.dumps(payload).encode(),
                                headers=_headers("application/json"), method="POST")
@@ -73,12 +83,12 @@ def save_b64(b64, path):
 
 
 def cmd_health(_):
-    with urllib.request.urlopen(SERVER + "/health", timeout=15) as r:
+    with get_url("/health", timeout=15) as r:
         print(json.dumps(json.loads(r.read().decode()), indent=1))
 
 
 def cmd_catalog_models(_):
-    with urllib.request.urlopen(SERVER + "/v1/models", timeout=15) as r:
+    with get_url("/v1/models", timeout=15) as r:
         m = json.loads(r.read().decode())
     for d in m.get("data", []):
         flag = "" if d.get("available", True) else " (MISSING FILES)"
@@ -104,7 +114,7 @@ def cmd_doctor(_):
         ok &= e
         print(f"[{'OK' if e else 'MISSING'}] {name}")
     try:
-        with urllib.request.urlopen(SERVER + "/health", timeout=10) as r:
+        with get_url("/health", timeout=10) as r:
             print("server:", r.status, json.loads(r.read().decode()).get("status"))
     except Exception as e:  # noqa: BLE001
         ok = False
@@ -211,7 +221,7 @@ def cmd_batch_upscale(a):
     state = b
     while True:
         time.sleep(3)
-        with urllib.request.urlopen(SERVER + f"/v1/batch/{bid}", timeout=30) as r:
+        with get_url(f"/v1/batch/{bid}", timeout=30) as r:
             state = json.loads(r.read().decode())
         print(f"  {state.get('done', 0)}/{state.get('total', len(jobs))}")
         if state.get("state") != "running":
@@ -225,7 +235,7 @@ def cmd_batch_upscale(a):
         if not url:
             continue
         name = files[res["index"]].stem + "_upscaled.png"
-        with urllib.request.urlopen(SERVER + url, timeout=120) as r:
+        with get_url(url, timeout=120) as r:
             (outdir / name).write_bytes(r.read())
         print(f"saved -> {outdir / name}")
     print("batch", state.get("state"))
@@ -244,7 +254,7 @@ def cmd_video_upscale(a):
         sys.exit(1)
     out = Path(a.output)
     out.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(SERVER + b["url"], timeout=600) as r:
+    with get_url(b["url"], timeout=600) as r:
         out.write_bytes(r.read())
     print(f"saved -> {out} ({b.get('frames')} frames @ {b.get('fps')} fps, "
           f"{b.get('engine')}, {b.get('elapsed')}s)")
@@ -325,14 +335,14 @@ def cmd_uninstall(a):
 def cmd_status(_):
     import json as _json
     try:
-        with urllib.request.urlopen(SERVER + "/health", timeout=10) as r:
+        with get_url("/health", timeout=10) as r:
             h = _json.loads(r.read().decode())
         print("server:", h.get("status"), "| device:", h.get("device"),
               "| loaded:", h.get("current_model") or h.get("model") or "none")
     except Exception as e:
         print("server: UNREACHABLE", str(e)[:100])
     try:
-        with urllib.request.urlopen(SERVER + "/v1/models/catalog", timeout=10) as r:
+        with get_url("/v1/models/catalog", timeout=10) as r:
             cat = _json.loads(r.read().decode()).get("models", [])
         inst = [m["id"] for m in cat if m["installed"]]
         miss = [m["id"] for m in cat if not m["installed"]]

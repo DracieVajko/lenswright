@@ -157,6 +157,9 @@ sh.Run "powershell.exe $vbsArgs", 0, False
 "@
     Set-Content -Path $vbs -Value $vbsBody -Encoding ASCII
     Write-Host "  wrote $vbs"
+    # The runner defaults to loopback; persist the installer's host choice so
+    # a non-elevated install does not silently bind 0.0.0.0.
+    Set-Content -Path (Join-Path $pcDir "scripts\autostart-host.txt") -Value $BindHost -Encoding ASCII
 
     # Start it now as well so the endpoint is live immediately.
     Start-Process -FilePath "powershell.exe" -ArgumentList $psArgs -WindowStyle Hidden

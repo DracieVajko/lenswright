@@ -55,11 +55,11 @@ def _extract_pdf_text(path: Path, password: str = "") -> str:
 
 def _ocr_image_path(path: Path, language: str = "auto") -> str:
     try:
-        from unified.ocr_engine import get_ocr_engine
+        from unified.ocr_engine import acquire_ocr_engine
     except Exception:
         return ""
     try:
-        engine = get_ocr_engine()
+        engine = acquire_ocr_engine()
         if not engine.is_installed() or not engine.init():
             return ""
         return engine.transcribe(str(path), language=language) or ""

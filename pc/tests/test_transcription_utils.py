@@ -65,3 +65,13 @@ def test_quality_gate_ignores_word_rate_on_very_short_clips():
     segments = [{"start": 0.0, "end": 2.0, "text": "hi"}]
     assert tu.assess_transcript_quality(segments, duration_s=3.0)["ok"] is True
     assert tu.assess_transcript_quality(segments)["ok"] is True
+
+
+def test_merge_transcript_segments_inserts_separator_and_offsets():
+    first = [{"start": 0.0, "end": 2.0, "text": "one"}]
+    second = [{"start": 0.0, "end": 3.0, "text": "two"}]
+    merged = tu.merge_transcript_segments([first, second], separator="---")
+    assert [s["text"] for s in merged] == ["one", "---", "two"]
+    assert merged[1]["start"] == merged[1]["end"] == 2.0
+    assert merged[2]["start"] == 2.0
+    assert merged[2]["end"] == 5.0

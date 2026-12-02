@@ -5,6 +5,12 @@ Set-Location $pcDir
 $log = Join-Path $pcDir "logs\service.out.log"
 New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
 $env:LENSWRIGHT_ASR_MODEL = "turbo"
-# Bind all interfaces for LAN/Tailscale clients. Lenswright has no auth by default:
-# keep 8101 on a trusted LAN/tailnet, never on the public internet.
-& "C:\Python314\python.exe" -m uvicorn unified_server:app --host 0.0.0.0 --port 8101 *>> $log
+# Bind loopback by default. The installer writes autostart-host.txt with the
+# host chosen by -Remote, so LAN binding stays an explicit opt-in.
+$bindHost = "127.0.0.1"
+$hostFile = Join-Path $PSScriptRoot "autostart-host.txt"
+if (Test-Path $hostFile) {
+    $configured = (Get-Content $hostFile -Raw).Trim()
+    if ($configured) { $bindHost = $configured }
+}
+& "C:\Python314\python.exe" -m uvicorn unified_server:app --host $bindHost --port 8101 *>> $log

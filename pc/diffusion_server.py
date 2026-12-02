@@ -22,6 +22,7 @@ sys.modules["xformers.ops"] = type(sys)("xformers.ops")
 sys.modules["xformers.ops.fmha"] = type(sys)("xformers.ops.fmha")
 
 import argparse
+import dataclasses
 import base64
 import gc
 import io
@@ -158,6 +159,15 @@ async def lifespan(application):
 
 app = FastAPI(title="Diffusion Server", lifespan=lifespan)
 
+
+@app.exception_handler(HTTPException)
+async def _http_exception_handler(request, exc):
+    """Keep the error envelope consistent with the unified server."""
+    if isinstance(exc.detail, dict):
+        return JSONResponse(status_code=exc.status_code, content=exc.detail)
+    return JSONResponse(status_code=exc.status_code,
+                        content={"error": str(exc.detail)})
+
 # Conservative defaults — server is designed for server-to-server use from
 # the Odysseus backend. Wildcard CORS + the 127.0.0.1 default bind used to
 # leave the server reachable via DNS-rebinding from any browser tab on the
@@ -216,9 +226,13 @@ def _configure_security_middleware(application, allowed_hosts, allowed_origins):
         class _BearerTokenMiddleware(BaseHTTPMiddleware):
             async def dispatch(self, request, call_next):
                 if (request.method == "OPTIONS"
-                        or request.url.path in ("/health", "/healthz")):
+                        or request.url.path in ("/health", "/healthz")
+                        or not (request.url.path.startswith("/v1/")
+                                or request.url.path in ("/transcribe", "/docs",
+                                                        "/openapi.json", "/redoc"))):
                     return await call_next(request)
-                if request.headers.get("authorization", "") != f"Bearer {token}":
+                if (request.headers.get("authorization", "") != f"Bearer {token}"
+                        and request.cookies.get("lenswright_token", "") != token):
                     return JSONResponse(
                         status_code=401,
                         content={"error": "unauthorized"},
@@ -1194,7 +1208,7 @@ def ensure_model_loaded(requested: str | None, pixels: int = 0) -> str:
     model_id = _resolve_model_id(requested)
     prof = _REGISTRY.get(model_id, {})
     if prof.get("missing"):
-        raise HTTPException(status_code=500, detail={
+        raise HTTPException(status_code=503, detail={
             "error": "Model files missing",
             "model": model_id,
             "path": prof.get("path", ""),
@@ -1738,7 +1752,8 @@ def generate_image(req: ImageRequest):
             except Exception as e:
                 _convert_oom(e, req.request_id)
     if _pipe is None:
-        return {"error": "Model not loaded"}
+        return JSONResponse(status_code=503, content={
+            "error": "will not load", "detail": "model not loaded"})
 
     return _generate_locked(req)
 
@@ -1746,7 +1761,8 @@ def generate_image(req: ImageRequest):
 def _generate_locked(req: ImageRequest):
     """Generation body. Caller must hold _MODEL_LOCK in lazy mode."""
     if _pipe is None:
-        return {"error": "Model not loaded"}
+        return JSONResponse(status_code=503, content={
+            "error": "will not load", "detail": "model not loaded"})
 
     n = int(req.n or 1)
     if n < 1 or n > 4:
@@ -1874,7 +1890,8 @@ async def edit_image(
 async def _run_edit(prompt, raw, n, size, quality, strength, response_format, request_id):
     """Edit body (img2img). Caller must hold _MODEL_LOCK in lazy mode."""
     if _pipe is None:
-        return {"error": "Model not loaded"}
+        return JSONResponse(status_code=503, content={
+            "error": "will not load", "detail": "model not loaded"})
     accepts_image = _pipeline_accepts_arg("image")
     accepts_input_images = _pipeline_accepts_arg("input_images")
 
@@ -2152,7 +2169,8 @@ def _inpaint_locked(req: InpaintRequest):
     """Inpaint body. Caller must hold _MODEL_LOCK in lazy mode (the derived
     inpaint/img2img pipes always belong to the resident base model)."""
     if _pipe is None:
-        return {"error": "Model not loaded"}
+        return JSONResponse(status_code=503, content={
+            "error": "will not load", "detail": "model not loaded"})
 
     from PIL import Image as PILImage
 
@@ -2552,7 +2570,8 @@ def _harmonize_locked(req: HarmonizeRequest):
     Pure Reinhard requests (masks, seam_fix=0) run model-free.
     """
     if _pipe is None and _harmonize_needs_model(req):
-        return {"error": "Model not loaded"}
+        return JSONResponse(status_code=503, content={
+            "error": "will not load", "detail": "model not loaded"})
 
     from PIL import Image as PILImage
 
@@ -2778,6 +2797,7 @@ if __name__ == "__main__":
              "no cross-origin access — only pass this if you need a browser "
              "on a specific origin to call the server.")
     _args = EngineConfig()
+    args = parser.parse_args()
     # Copy parsed args into the dataclass instance (only fields that exist)
     ns = vars(args)
     for field in dataclasses.fields(_args):
