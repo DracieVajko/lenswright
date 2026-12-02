@@ -137,6 +137,7 @@ async def _idle_unloader():
                 _manager.unload("idle")
             # OCR/VLM weights live outside _manager, so they need their own check.
             _release_idle_ocr(IDLE_UNLOAD_SECONDS)
+            _release_idle_asr(IDLE_UNLOAD_SECONDS)
         except Exception as e:
             logger.warning("idle unloader: %s", e)
 
@@ -163,6 +164,31 @@ def _release_idle_ocr(limit: int) -> None:
         _ocr.reset_ocr_engine()
     except Exception as e:
         logger.warning("OCR idle unload failed: %s", e)
+
+
+def _release_idle_asr(limit: int) -> None:
+    """Drop resident Whisper models that sat unused past the limit.
+
+    `_WHISPER_CACHE` survives every request once a model is loaded; before
+    this, one transcription kept RAM (and a CUDA context) until restart.
+    """
+    try:
+        from unified import media_routes as _mr
+        idle = _mr.whisper_idle_seconds()
+        if idle is None or idle < limit:
+            return
+        if _mr.whisper_in_flight() > 0:
+            return
+        if getattr(_mr, "_REALTIME_WS_CONNECTIONS", 0) > 0:
+            return  # a live realtime session still needs the model
+        residents = _mr.whisper_resident()
+        if not residents:
+            return
+        logger.info("ASR idle unload after %.0fs (limit %ss): %s",
+                    idle, limit, ", ".join(residents))
+        _mr.release_whisper_cache()
+    except Exception as e:
+        logger.warning("ASR idle unload failed: %s", e)
 
 
 @asynccontextmanager
@@ -584,6 +610,8 @@ def health():
         "audio_model": whisper_name or reg.get("default_audio_model", "turbo"),
         "audio_loaded": bool(whisper_name) or st["loaded_kind"] == "audio",
         "audio_whisper_models_resident": len(_WHISPER_CACHE),
+        # ASR residency: same idle unload as OCR, reported the same way.
+        **_asr_health(),
         # OCR/VLM residency: these models are loaded outside _manager and are
         # dropped by the idle unloader, not by /v1/cleanup only.
         **_ocr_health(),
@@ -610,6 +638,17 @@ def _ram_free_gb() -> float | None:
         return round(_ram_free_mib() / 1024, 1)
     except Exception:
         return None
+
+
+def _asr_health() -> dict:
+    try:
+        from unified import media_routes as _mr
+        return {
+            "audio_in_flight": _mr.whisper_in_flight(),
+            "audio_idle_seconds": _mr.whisper_idle_seconds(),
+        }
+    except Exception:
+        return {"audio_in_flight": 0, "audio_idle_seconds": None}
 
 
 @app.get("/v1/models")

@@ -22,6 +22,9 @@ import threading
 import time
 from pathlib import Path
 
+from unified import ram as _ram
+from unified.ram import free_ram_gb as _free_ram_gb
+
 logger = logging.getLogger(__name__)
 _HERE = Path(__file__).resolve().parent.parent  # pc/
 
@@ -473,40 +476,9 @@ def ocr_ready(model_id: str = "auto") -> bool:
     return bool(eng is not None and eng._loaded and eng.model is not None)
 
 
-def _free_ram_gb() -> float | None:
-    """Free physical memory in GB, or None when it cannot be measured."""
-    try:
-        import ctypes
-
-        class _MemStatus(ctypes.Structure):
-            _fields_ = [("dwLength", ctypes.c_ulong),
-                        ("dwMemoryLoad", ctypes.c_ulong),
-                        ("ullTotalPhys", ctypes.c_ulonglong),
-                        ("ullAvailPhys", ctypes.c_ulonglong),
-                        ("ullTotalPageFile", ctypes.c_ulonglong),
-                        ("ullAvailPageFile", ctypes.c_ulonglong),
-                        ("ullTotalVirtual", ctypes.c_ulonglong),
-                        ("ullAvailVirtual", ctypes.c_ulonglong),
-                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
-        st = _MemStatus()
-        st.dwLength = ctypes.sizeof(_MemStatus)
-        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
-            return st.ullAvailPhys / (1024 ** 3)
-    except Exception:
-        pass
-    try:
-        with open("/proc/meminfo") as f:
-            for line in f:
-                if line.startswith("MemAvailable:"):
-                    return int(line.split()[1]) / (1024 ** 2)
-    except Exception:
-        pass
-    return None
-
-
 def load_ram_requirement_gb(model_id: str) -> float | None:
     """RAM needed to load a checkpoint: weights x2 (buffer + tensors) + runtime."""
     size = (OCR_SPECS.get(model_id) or {}).get("size_gb")
     if not size:
         return None
-    return round(float(size) * 2.2 + 1.0, 1)
+    return _ram.requirement_gb(float(size), factor=2.2, headroom_gb=1.0)

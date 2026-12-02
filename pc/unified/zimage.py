@@ -94,6 +94,12 @@ def _load():
     if not torch.cuda.is_available():
         raise RuntimeError(
             "Z-Image needs a CUDA GPU; this build has no CUDA device")
+    # Refuse a load that cannot fit instead of faulting inside torch_cpu.dll
+    # and taking the API down with it. Callers fall back to the ESRGAN result.
+    from unified.ram import refusal as _ram_refusal
+    msg = _ram_refusal(get_model_dir(), what="Z-Image")
+    if msg:
+        raise RuntimeError(msg)
     from diffusers import ZImageImg2ImgPipeline
 
     vram_gb = torch.cuda.get_device_properties(0).total_memory / 1e9
