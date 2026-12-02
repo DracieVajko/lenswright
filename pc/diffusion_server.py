@@ -743,6 +743,7 @@ def _discover_models() -> dict:
         "RealESRGAN_x4v3", "swinir-realsr-x4", "Upscale",
         "z-image-turbo", "z-image-turbo-fp8",
         "flux-kontext-dev", "flux-kontext-dev-fp8",
+        "flux2-klein-4b",
         # Removed models: listed so a leftover directory never gets guessed.
         "gfpgan-v1.4", "instruct-pix2pix",
     }
@@ -1014,7 +1015,16 @@ def _ram_free_mib() -> int:
 
 def _weights_gb(model_id: str) -> float:
     try:
-        mp = Path(_REGISTRY[model_id]["path"])
+        return _path_weights_gb(_REGISTRY[model_id]["path"])
+    except Exception as _e:
+        _log_suppressed(_e)
+    return 0.0
+
+
+def _path_weights_gb(model_path: str) -> float:
+    """Weight size of a registry path (directory of safetensors or one file)."""
+    try:
+        mp = Path(model_path)
         if mp.is_dir():
             return sum(f.stat().st_size for f in mp.rglob("*.safetensors")
                        if f.is_file()) / 1e9
@@ -1047,6 +1057,18 @@ def _plan_device(model_id: str, pixels: int = 0) -> dict:
         return {"device": "cuda", "dtype": None, "fit": "vram",
                 "need_mib": need_mib, "vram_free_mib": vram_free}
     ram_free = _ram_free_mib()
+    # Profiles with cpu_offload keep the weights in RAM and stream one module
+    # or layer at a time to the GPU. The whole-model estimate above is the
+    # wrong test for them: only the weights have to fit in RAM.
+    prof = _REGISTRY.get(model_id, {})
+    weights_mib = int(_weights_gb(model_id) * 1024)
+    if prof.get("cpu_offload") and weights_mib > 0 and ram_free >= int(weights_mib * 1.05) + 2048:
+        logger.info("VRAM short for '%s' (need ~%d MiB, free %d MiB) -> CUDA with "
+                    "CPU offload (%d MiB weights, %d MiB RAM free)",
+                    model_id, need_mib, vram_free, weights_mib, ram_free)
+        return {"device": "cuda", "dtype": None, "fit": "offload",
+                "need_mib": need_mib, "vram_free_mib": vram_free,
+                "ram_free_mib": ram_free}
     if need_mib > 0 and ram_free >= need_mib + 2048:
         logger.warning("VRAM short for '%s' (need ~%d MiB, free %d MiB) -> CPU "
                        "fallback from RAM (%d MiB free). This WORKS but is MUCH "
@@ -1352,8 +1374,20 @@ def load_model(device: str | None = None, dtype: str | None = None):
 
         if use_offload and _can_cpu_offload(target_device):
             try:
-                _pipe.enable_model_cpu_offload()
-                logger.info(f"Loaded as {name} with CPU offload")
+                weights_gb = _path_weights_gb(model_path)
+                try:
+                    vram_gb = torch.cuda.get_device_properties(0).total_memory / 1e9
+                except Exception:
+                    vram_gb = 0.0
+                if weights_gb > 0 and vram_gb > 0 and weights_gb > vram_gb * 1.1:
+                    # Whole modules do not fit (FLUX/Z-Image class): stream
+                    # layer by layer so a 6 GB card can still run the model.
+                    _pipe.enable_sequential_cpu_offload()
+                    logger.info(f"Loaded as {name} with sequential CPU offload "
+                                f"({weights_gb:.1f} GB weights > {vram_gb:.1f} GB VRAM)")
+                else:
+                    _pipe.enable_model_cpu_offload()
+                    logger.info(f"Loaded as {name} with CPU offload")
                 return True
             except Exception as e:
                 logger.warning(f"{name} + cpu_offload failed: {e}")
