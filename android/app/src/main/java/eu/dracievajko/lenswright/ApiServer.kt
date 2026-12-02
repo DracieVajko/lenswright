@@ -697,6 +697,45 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     ),
                 )
             }
+            get("/v1/device/profile") {
+                val ctx = appContext ?: run {
+                    call.respond(HttpStatusCode.ServiceUnavailable,
+                        jsonOf("error" to "no app context"))
+                    return@get
+                }
+                call.respond(anyToJson(DeviceProfiler.profile(ctx)))
+            }
+            get("/v1/catalogue/models") {
+                val ctx = appContext ?: run {
+                    call.respond(HttpStatusCode.ServiceUnavailable,
+                        jsonOf("error" to "no app context"))
+                    return@get
+                }
+                val rows = Catalogue.filter(
+                    ctx,
+                    query = call.request.queryParameters["q"] ?: "",
+                    category = call.request.queryParameters["category"] ?: "",
+                    tier = call.request.queryParameters["tier"] ?: "",
+                ).map { it.toMap() }
+                call.respond(jsonOf(
+                    "object" to "list",
+                    "data" to rows,
+                    "count" to rows.size,
+                    "snapshot" to "2026-12-02",
+                    "note" to "catalogue metadata only; installable=false until a verified model package exists",
+                ))
+            }
+            get("/v1/catalogue/models/{id}") {
+                val ctx = appContext ?: run {
+                    call.respond(HttpStatusCode.ServiceUnavailable,
+                        jsonOf("error" to "no app context"))
+                    return@get
+                }
+                val row = Catalogue.find(ctx, call.parameters["id"] ?: "")
+                    ?: return@get call.respond(HttpStatusCode.NotFound,
+                        jsonOf("error" to "unknown catalogue model"))
+                call.respond(anyToJson(row.toMap()))
+            }
             get("/v1/models") {
                 val st = manager.status()
                 val all = downloader.allAssets()

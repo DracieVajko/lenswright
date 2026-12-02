@@ -1155,6 +1155,43 @@ class MainActivity : AppCompatActivity() {
                 chevron.rotation = 90f
             }
         }
+        renderCatalogueSection()
+    }
+
+    /** Curated metadata; never offers an install until a verified package exists. */
+    private fun renderCatalogueSection() {
+        val models = runCatching { Catalogue.load(this) }.getOrElse { return }
+        if (models.isEmpty()) return
+        val header = layoutInflater.inflate(R.layout.item_model_section, modelsContainer, false)
+        header.findViewById<TextView>(R.id.sectionTitle).text = "Catalogue (Android)"
+        header.findViewById<TextView>(R.id.sectionCount).text = models.size.toString()
+        val chevron = header.findViewById<ImageView>(R.id.sectionChevron)
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        header.setOnClickListener { toggleSection("catalogue", chevron, body) }
+        modelsContainer.addView(header)
+        modelsContainer.addView(body)
+        for (model in models) {
+            val row = layoutInflater.inflate(R.layout.item_model, body, false)
+            row.findViewById<TextView>(R.id.modelName).text = "${model.tier} · ${model.name}"
+            val size = model.downloadGb?.let { "$it GB" } ?: "size unknown"
+            val ram = model.freeRamTargetGb?.let { " · $it GB target" } ?: ""
+            row.findViewById<TextView>(R.id.modelMeta).text =
+                "${model.category.replace('_', ' ')} · $size$ram · ${model.license} · ${model.runtime}"
+            val action = row.findViewById<MaterialButton>(R.id.modelAction)
+            action.text = "Source"
+            action.setOnClickListener {
+                if (model.downloadUrl.isNotBlank()) {
+                    startActivity(Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse(model.downloadUrl)))
+                }
+            }
+            row.findViewById<ProgressBar>(R.id.modelProgress).visibility = View.GONE
+            body.addView(row)
+        }
+        if ("catalogue" in expandedKinds) body.visibility = View.VISIBLE
     }
 
 // ---------- collapsible sections (animated) ----------

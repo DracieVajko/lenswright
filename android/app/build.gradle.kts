@@ -178,6 +178,8 @@ implementation("io.ktor:ktor-server-websockets:$ktor")
 
     // JVM unit tests (Task 5: LiveCapture.awaitPending drain contract).
     testImplementation("junit:junit:4.13.2")
+    // Android's org.json is a stub in local JVM tests; use the real implementation.
+    testImplementation("org.json:json:20240303")
 
     // ONNX Runtime GenAI: NOT used. The artifact com.microsoft.onnxruntime:onnxruntime-genai:0.4.0
     // is not published on Maven Central or Google Maven. SmolVlmOnnxEngine.kt only has

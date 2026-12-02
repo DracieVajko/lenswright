@@ -598,6 +598,14 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 </div>
 <div id="modelList"></div>
 
+<label style="margin-top:18px">Curated catalogue · metadata only</label>
+<div class="row" style="margin-bottom:8px">
+<div style="flex:2"><input id="catalogueSearch" type="search" placeholder="Search name, task, licence" oninput="loadCatalogue()"></div>
+<div><select id="catalogueTier" onchange="loadCatalogue()"><option value="">All tiers</option><option value="S">S</option><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></div>
+<div><select id="catalogueCategory" onchange="loadCatalogue()"><option value="">All categories</option><option value="image_generation">Image generation</option><option value="image_generation_editing">Generation + editing</option><option value="vision_language">Vision-language</option><option value="transcription">Transcription</option><option value="ocr">OCR</option><option value="ocr_document_ai">OCR + documents</option><option value="upscaling_restoration">Upscaling/restoration</option><option value="face_restoration">Face restoration</option><option value="colorization">Colorization</option><option value="background_removal">Background removal</option><option value="segmentation">Segmentation</option><option value="vision_language_vision_tasks">Vision tasks</option></select></div>
+</div>
+<div id="catalogueList"></div>
+
 <label style="margin-top:14px">Find models on HuggingFace</label>
 <div class="row">
 <div><input type="text" id="modelQuery" placeholder="e.g. dreamshaper, sdxl, realesrgan, whisper"></div>
@@ -847,7 +855,7 @@ async function deleteTask(id){
 async function cancelModel(id){ try { await fetch('/v1/models/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}); log('stop requested: '+id); setTimeout(loadCatalog, 800); } catch(e){ log('cancel error: '+e); } }
 function saveTranscript(){ const t=document.getElementById('txtout').textContent||''; const blob=new Blob([t],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='transcript_'+Date.now()+'.txt'; a.click(); }
 const TABS = ['overview','txt','tr','up','cap','img','tools','outputs','models','settings','tasks'];
-function showTab(t){ if(t==='tasks') refreshTasks(); if(t==='models'){ loadCatalog(); loadCustom(); } if(t==='settings') loadSettings(); if(t==='tools') refreshToolPresets(); if(t==='outputs') loadOutputs(); if(t==='batch') loadBatch();
+function showTab(t){ if(t==='tasks') refreshTasks(); if(t==='models'){ loadCatalog(); loadCustom(); loadCatalogue(); } if(t==='settings') loadSettings(); if(t==='tools') refreshToolPresets(); if(t==='outputs') loadOutputs(); if(t==='batch') loadBatch();
   // The image model selector only applies to the image tabs; showing it on
   // Transcribe/Upscale/Caption made those tabs look like they used image models.
   const imw = document.getElementById('imagemodelwrap');
@@ -2388,6 +2396,84 @@ async function loadCatalog(){
   } catch(e){ log('catalog error: '+e); if (box) box.innerHTML = '<div class="empty">Could not load catalog: '+esc(String(e))+'</div>'; }
 }
 function fmtGb(x){ return (x||0).toFixed(2)+' GB'; }
+
+async function loadCatalogue(){
+  const box = document.getElementById('catalogueList');
+  if (!box) return;
+  const params = new URLSearchParams({platform: 'pc'});
+  const q = (document.getElementById('catalogueSearch')?.value || '').trim();
+  const tier = document.getElementById('catalogueTier')?.value || '';
+  const category = document.getElementById('catalogueCategory')?.value || '';
+  if (q) params.set('q', q);
+  if (tier) params.set('tier', tier);
+  if (category) params.set('category', category);
+  box.innerHTML = '<div class="skeleton" style="height:42px"></div>';
+  try {
+    const j = await (await fetch('/v1/catalogue/models?' + params.toString())).json();
+    box.innerHTML = '';
+    const rows = j.data || [];
+    if (!rows.length) {
+      box.innerHTML = '<div class="empty">No catalogue models match those filters.</div>';
+      return;
+    }
+    for (const m of rows) box.appendChild(catalogueCard(m));
+  } catch (e) {
+    box.innerHTML = '<div class="empty">Catalogue unavailable: ' + esc(String(e)) + '</div>';
+  }
+}
+
+function catalogueCard(m){
+  const card = document.createElement('div');
+  card.style.cssText = 'padding:8px 0;border-bottom:1px solid var(--border)';
+  const head = document.createElement('div');
+  head.className = 'row-between';
+  const title = document.createElement('div');
+  const badge = document.createElement('span');
+  badge.className = 'state';
+  badge.dataset.state = m.tier === 'S' ? 'running' : 'idle';
+  badge.textContent = m.tier || '?';
+  const name = document.createElement('b');
+  name.textContent = ' ' + (m.name || m.model_id);
+  title.appendChild(badge); title.appendChild(name);
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;gap:6px;align-items:center';
+  const fit = document.createElement('button');
+  fit.className = 'dl'; fit.type = 'button'; fit.textContent = 'Check fit';
+  const out = document.createElement('div');
+  out.className = 'hint'; out.style.margin = '4px 0 0';
+  fit.addEventListener('click', async function(){
+    fit.disabled = true; fit.textContent = 'Checking…';
+    try {
+      const r = await fetch('/v1/catalogue/models/' + encodeURIComponent(m.model_id) +
+                            '/compatibility?platform=pc', {method: 'POST'});
+      const j = await r.json();
+      out.textContent = (j.status || 'UNKNOWN') +
+        (j.warnings && j.warnings.length ? ' · ' + j.warnings[0] :
+         (j.evidence && j.evidence.length ? ' · ' + j.evidence[0] : ''));
+    } catch (e) {
+      out.textContent = 'Compatibility check failed: ' + e;
+    } finally {
+      fit.disabled = false; fit.textContent = 'Check fit';
+    }
+  });
+  actions.appendChild(fit);
+  if (m.download_url) {
+    const src = document.createElement('a');
+    src.className = 'dl ico-btn'; src.href = m.download_url;
+    src.target = '_blank'; src.rel = 'noopener'; src.textContent = 'Source';
+    actions.appendChild(src);
+  }
+  head.appendChild(title); head.appendChild(actions);
+  const meta = document.createElement('div');
+  meta.className = 'hint'; meta.style.margin = '4px 0 0';
+  const size = m.download_gb == null ? 'size unknown' : m.download_gb + ' GB';
+  const ram = m.ram_min_gb == null ? '' : ' · RAM ' + m.ram_min_gb + ' GB+';
+  const vram = m.vram_min_gb == null ? '' : ' · VRAM ' + m.vram_min_gb + ' GB+';
+  meta.textContent = (m.category || '') + ' · ' + size + ram + vram +
+    ' · ' + (m.license || 'licence unknown') + ' · ' + (m.runtime || 'runtime unknown');
+  card.appendChild(head); card.appendChild(meta); card.appendChild(out);
+  return card;
+}
 
 function catalogRow(m){
   const row = document.createElement('div');
