@@ -303,6 +303,13 @@ async def _require_token(request, call_next):
             or path in ("/health", "/healthz")
             or (not path.startswith("/v1/") and path not in ("/transcribe", "/docs", "/openapi.json", "/redoc"))):
         return await call_next(request)
+    # The bundled WebUI's Live block is localhost-only and uses a WebSocket,
+    # which cannot attach an Authorization header. Keep loopback live working;
+    # LAN live clients still need the token.
+    if path.startswith(("/v1/live/", "/v1/realtime")):
+        client_host = request.client.host if request.client else ""
+        if client_host in ("127.0.0.1", "::1"):
+            return await call_next(request)
     if request.headers.get("authorization", "") != f"Bearer {API_TOKEN}":
         return JSONResponse(status_code=401, content={
             "error": "unauthorized",

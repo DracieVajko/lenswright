@@ -13,18 +13,27 @@ import argparse
 import base64
 import io
 import json
+import os
 import sys
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-SERVER = "http://127.0.0.1:8101"
+SERVER = os.environ.get("LENSWRIGHT_SERVER", "http://127.0.0.1:8101").rstrip("/")
+TOKEN = os.environ.get("LENSWRIGHT_API_TOKEN", "").strip()
+
+
+def _headers(content_type: str) -> dict:
+    headers = {"Content-Type": content_type}
+    if TOKEN:
+        headers["Authorization"] = f"Bearer {TOKEN}"
+    return headers
 
 
 def req_json(path, payload, timeout=600):
     r = urllib.request.Request(SERVER + path, data=json.dumps(payload).encode(),
-                               headers={"Content-Type": "application/json"}, method="POST")
+                               headers=_headers("application/json"), method="POST")
     try:
         with urllib.request.urlopen(r, timeout=timeout) as resp:
             return resp.status, json.loads(resp.read().decode())
@@ -45,7 +54,7 @@ def req_multipart(path, fields, files, timeout=600):
                  f"Content-Type: {ctype}\r\n\r\n").encode() + data + b"\r\n"
     body += f"--{bound}--\r\n".encode()
     r = urllib.request.Request(SERVER + path, data=body,
-                               headers={"Content-Type": f"multipart/form-data; boundary={bound}"},
+                               headers=_headers(f"multipart/form-data; boundary={bound}"),
                                method="POST")
     try:
         with urllib.request.urlopen(r, timeout=timeout) as resp:

@@ -209,6 +209,23 @@ def _configure_security_middleware(application, allowed_hosts, allowed_origins):
             allow_methods=["GET", "POST", "OPTIONS"],
             allow_headers=["Authorization", "Content-Type"],
         )
+    token = os.environ.get("LENSWRIGHT_API_TOKEN", "").strip()
+    if token:
+        from starlette.middleware.base import BaseHTTPMiddleware
+
+        class _BearerTokenMiddleware(BaseHTTPMiddleware):
+            async def dispatch(self, request, call_next):
+                if (request.method == "OPTIONS"
+                        or request.url.path in ("/health", "/healthz")):
+                    return await call_next(request)
+                if request.headers.get("authorization", "") != f"Bearer {token}":
+                    return JSONResponse(
+                        status_code=401,
+                        content={"error": "unauthorized"},
+                    )
+                return await call_next(request)
+
+        application.add_middleware(_BearerTokenMiddleware)
 
 
 # Install defaults at module load so importing the app for tests / direct

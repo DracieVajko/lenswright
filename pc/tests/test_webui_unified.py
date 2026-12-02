@@ -31,3 +31,11 @@ def test_task_rows_escape_user_fields_and_use_delegated_actions():
     assert 'data-task-action="run"' in html
     assert 'onclick="runTask(' not in html
     assert "encodeURIComponent(id)" in html
+
+
+def test_webui_supports_optional_bearer_token():
+    """The bundled UI must keep working when LENSWRIGHT_API_TOKEN is enabled."""
+    html = TestClient(us.app).get("/webui").text
+    assert 'id="apiToken"' in html
+    assert "lenswright_api_token" in html
+    assert "Authorization" in html

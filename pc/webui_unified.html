@@ -627,6 +627,9 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 
 <div id="formSettings" style="display:none">
 <label>Server</label>
+<label style="margin-top:14px">API token (optional)</label>
+<input id="apiToken" type="password" placeholder="LENSWRIGHT_API_TOKEN" autocomplete="off">
+<div class="hint">Stored in this browser only; sent as Authorization: Bearer.</div>
 <div data-od-id="server-status" style="margin-bottom:var(--space-4)">
 <div class="eyebrow">Server role &amp; endpoints</div>
 <div class="stat-grid">
@@ -2769,6 +2772,33 @@ function initTabs(){
     }
   }
 }
+// Optional bearer token for LAN/Tailscale deployments. Stored locally and
+// attached to same-origin /v1 requests so the bundled WebUI keeps working
+// when LENSWRIGHT_API_TOKEN is enabled.
+(function initApiToken(){
+  const el = document.getElementById('apiToken');
+  if (el) {
+    el.value = localStorage.getItem('lenswright_api_token') || '';
+    el.addEventListener('change', function(){
+      const value = el.value.trim();
+      if (value) localStorage.setItem('lenswright_api_token', value);
+      else localStorage.removeItem('lenswright_api_token');
+    });
+  }
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = function(input, init){
+    init = init || {};
+    const token = localStorage.getItem('lenswright_api_token');
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (token && url.startsWith('/v1/')) {
+      const headers = new Headers(init.headers || {});
+      if (!headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + token);
+      init.headers = headers;
+    }
+    return originalFetch(input, init);
+  };
+})();
+
 initTabs();
 showTab('overview');
 refresh();
