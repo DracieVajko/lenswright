@@ -42,7 +42,11 @@ object RealEsrganNcnnEngine {
         val param = params.firstOrNull { it.name.equals("realesrgan-x4plus.param", true) }
             ?: params.firstOrNull { it.name.contains("x4plus", true) && !it.name.contains("anime", true) }
             ?: params.firstOrNull { it.name.contains("x4plus", true) }
-            ?: params.first()
+            ?: params.firstOrNull { it.name.contains("x4", true) }
+        if (param == null) {
+            lastError = "no 4x Real-ESRGAN .param in ${dir.absolutePath}"
+            return null
+        }
         val stem = param.nameWithoutExtension
         val bin = dir.walkTopDown().firstOrNull { it.isFile && it.name == "$stem.bin" }
             ?: dir.walkTopDown().firstOrNull { it.isFile && it.name.endsWith(".bin") }
@@ -180,6 +184,11 @@ object RealEsrganNcnnEngine {
                 val outBytes = ncnnUpscaleTile(netPtr, rgb, tw, th)
                 if (outBytes == null) {
                     lastError = "tile ${x},${y} failed"
+                    return null
+                }
+                val expected = tw * 4 * th * 4 * 3
+                if (outBytes.size != expected) {
+                    lastError = "tile ${x},${y} returned ${outBytes.size} bytes, expected $expected"
                     return null
                 }
                 val tilePx = rgbToPixels(outBytes, tw * 4, th * 4)

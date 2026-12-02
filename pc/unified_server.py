@@ -230,10 +230,15 @@ async def lifespan(application):
         def _task_transcribe(path, model, language):
             # Scheduled work must enter the same single-resident gate as the
             # HTTP routes; otherwise it can load Whisper beside an image model.
-            _manager.ensure("audio", model or "turbo")
-            text, lang, _segments = _transcribe_with_whisper(
-                path, model or "turbo", language or "sk")
-            return text, lang
+            wanted = model or "turbo"
+            _manager.ensure("audio", wanted)
+            _manager.set_loading("audio", wanted, True)
+            try:
+                text, lang, _segments = _transcribe_with_whisper(
+                    path, wanted, language or "sk")
+                return text, lang
+            finally:
+                _manager.set_loading("audio", wanted, False)
 
         def _task_llm(text, instruction, language, operation):
             return process_with_external_llm(

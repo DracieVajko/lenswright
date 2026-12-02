@@ -24,7 +24,7 @@ from pathlib import Path
 from unified.audio_splitter import get_audio_duration
 
 from fastapi import APIRouter, File, Form, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
 
@@ -983,6 +983,15 @@ def _store_output(kind: str, ext: str, data: bytes, rid: str = "", stem: str = "
     }
 
 
+def _plain_text_response(text: str, ext: str, rid: str, engine: str, language: str):
+    meta = _store_output("text", ext, text.encode("utf-8"), rid)
+    resp = PlainTextResponse(text)
+    resp.headers["X-Output-Path"] = meta["path"]
+    resp.headers["X-Engine"] = engine
+    resp.headers["X-Language"] = language or "unknown"
+    return resp
+
+
 def _store_b64(kind: str, ext: str, b64: str, rid: str = "") -> dict:
     try:
         raw = base64.b64decode(b64)
@@ -1599,32 +1608,17 @@ async def transcriptions(
             resp_data["outputs"] = [meta]
             return resp_data
         elif output_format_param == "txt":
-            formatted = format_transcription(segments, "txt", language or "unknown")
-            meta = _store_output("text", ".txt", formatted.encode("utf-8"), rid)
-            from fastapi.responses import PlainTextResponse
-            resp = PlainTextResponse(formatted)
-            resp.headers["X-Output-Path"] = meta["path"]
-            resp.headers["X-Engine"] = engine
-            resp.headers["X-Language"] = language or "unknown"
-            return resp
+            return _plain_text_response(
+                format_transcription(segments, "txt", language or "unknown"),
+                ".txt", rid, engine, language)
         elif output_format_param == "md":
-            formatted = format_transcription(segments, "md", language or "unknown")
-            meta = _store_output("text", ".md", formatted.encode("utf-8"), rid)
-            from fastapi.responses import PlainTextResponse
-            resp = PlainTextResponse(formatted)
-            resp.headers["X-Output-Path"] = meta["path"]
-            resp.headers["X-Engine"] = engine
-            resp.headers["X-Language"] = language or "unknown"
-            return resp
+            return _plain_text_response(
+                format_transcription(segments, "md", language or "unknown"),
+                ".md", rid, engine, language)
         elif output_format_param == "srt":
-            formatted = format_transcription(segments, "srt", language or "unknown")
-            meta = _store_output("text", ".srt", formatted.encode("utf-8"), rid)
-            from fastapi.responses import PlainTextResponse
-            resp = PlainTextResponse(formatted)
-            resp.headers["X-Output-Path"] = meta["path"]
-            resp.headers["X-Engine"] = engine
-            resp.headers["X-Language"] = language or "unknown"
-            return resp
+            return _plain_text_response(
+                format_transcription(segments, "srt", language or "unknown"),
+                ".srt", rid, engine, language)
         else:  # json default
             resp_data = {
                 "text": text,
