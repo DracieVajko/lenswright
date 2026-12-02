@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Lenswright local AI workbench: image generation, transcription, upscaling, captioning and media tools on one local API.">
 <title>Lenswright</title>
 <style>
 /* ─────────────────────────────────────────────────────────────────────────
@@ -56,7 +57,7 @@
 
   /* ─── Semantic ────────────────────────────────────────────────────
    * Standard semantic palette against the clean white light world. */
-  --success: #16a34a;
+  --success: #15803d;
   --warn: #eab308;
   --danger: #dc2626;
 
@@ -1089,6 +1090,7 @@ function addCard(src, caption, fname, meta){
   const g = document.getElementById('gallery');
   const fig = document.createElement('figure');
   const img = document.createElement('img'); img.src = src;
+  img.alt = caption || fname || 'Generated image';
   img.loading = 'lazy';
   img.style.cursor = 'zoom-in';
   img.addEventListener('click', function(){
