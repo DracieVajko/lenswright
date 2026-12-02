@@ -250,6 +250,8 @@ button.dl:hover { background: var(--panel2); }
 button.secondary { padding: 9px 12px; min-height: 40px; font-family: var(--font-body); font-size: 12px; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
 button.secondary:hover { background: var(--panel2); }
 button.go { width: 100%; min-height: 44px; margin-top: var(--space-4); padding: 10px 16px; font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500; letter-spacing: -0.01em; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent); color: var(--accent-on); cursor: pointer; transition: background var(--motion-fast) var(--ease-standard); }
+button.go.btn-sage { border-color: var(--sage); border-radius: 9999px; background: var(--sage); color: var(--sage-ink); }
+button.go.btn-sage:hover { border-color: var(--sage); background: color-mix(in oklab, var(--sage), var(--sage-ink) 8%); color: var(--sage-ink); }
 button.go:hover { background: var(--accent-hover); }
 button.go:active { transform: translateY(1px); }
 button:disabled, a[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
@@ -394,7 +396,7 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <input type="number" id="guidance" value="1.0" min="1" max="3" step="0.1" style="width:100%">
 <label>Repeats (number of images, 1-4)</label>
 <input type="number" id="repeats" value="1" min="1" max="4" step="1" style="width:100%">
-<button class="go ico-btn" id="btnTxt" onclick="generateTxt()" style="justify-content:center"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.5"/></svg>Generate</button>
+<button class="go ico-btn btn-sage" id="btnTxt" onclick="generateTxt()" style="justify-content:center"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.5"/></svg>Generate</button>
 </div>
 
 <div id="imageModeBar" class="row" style="display:none;margin-bottom:var(--space-4)">
@@ -813,7 +815,7 @@ async function deleteTask(id){
 }
 async function cancelModel(id){ try { await fetch('/v1/models/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}); log('stop requested: '+id); setTimeout(loadCatalog, 800); } catch(e){ log('cancel error: '+e); } }
 function saveTranscript(){ const t=document.getElementById('txtout').textContent||''; const blob=new Blob([t],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='transcript_'+Date.now()+'.txt'; a.click(); }
-const TABS = ['overview','txt','img','up','tr','cap','tools','outputs','models','settings'];
+const TABS = ['overview','txt','tr','up','cap','img','tools','outputs','models','settings','tasks'];
 function showTab(t){ if(t==='tasks') refreshTasks(); if(t==='models'){ loadCatalog(); loadCustom(); } if(t==='settings') loadSettings(); if(t==='tools') refreshToolPresets(); if(t==='outputs') loadOutputs(); if(t==='batch') loadBatch();
   // The image model selector only applies to the image tabs; showing it on
   // Transcribe/Upscale/Caption made those tabs look like they used image models.

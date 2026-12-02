@@ -1,4 +1,6 @@
-"""Unified WebUI must have 4 tabs: Generate, Edit/Inpaint, Upscale, Transcribe."""
+"""Unified WebUI must expose every real tab, including Tasks."""
+import re
+
 import unified_server as us
 from fastapi.testclient import TestClient
 
@@ -8,5 +10,15 @@ def test_webui_has_unified_tabs():
     r = c.get("/webui")
     assert r.status_code == 200
     html = r.text
-    for tab in ("Transcribe", "Upscale", "Inpaint", "Generate", "Caption", "Tools", "Models", "Settings"):
+    for tab in ("Transcribe", "Upscale", "Inpaint", "Generate", "Caption", "Tools", "Models", "Settings", "Tasks"):
         assert tab in html, f"missing tab {tab}"
+
+
+def test_tasks_tab_is_wired_into_the_tab_list():
+    """A visible tab button and panel are not enough: showTab() only walks TABS."""
+    html = TestClient(us.app).get("/webui").text
+    match = re.search(r"const TABS = \[(.*?)\];", html)
+    assert match, "TABS array not found"
+    assert "'tasks'" in match.group(1), "Tasks button exists but is missing from TABS"
+    assert 'id="formTasks"' in html
+    assert 'id="tabTasks"' in html
