@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -196,6 +197,16 @@ class ModelDownloader(private val ctx: Context) {
 /** All models = built-in catalog + user models. */
     fun allAssets(): List<ModelAsset> = ModelCatalog.assets + customAssets()
 
+    /** Model directories that no current asset or custom entry claims. */
+    fun orphanIds(): List<String> {
+        val known = allAssets().map { it.id }.toSet()
+        return modelsDir().listFiles()
+            ?.filter { it.isDirectory && !it.name.startsWith(".") && it.name !in known }
+            ?.map { it.name }
+            ?.sorted()
+            ?: emptyList()
+    }
+
     fun findAsset(id: String): ModelAsset? = allAssets().firstOrNull { it.id == id }
 
     /**
@@ -299,6 +310,12 @@ class ModelDownloader(private val ctx: Context) {
             st.state = InstallState.CANCELLED
             throw e
         } catch (e: Exception) {
+            if (!currentCoroutineContext().isActive) {
+                // A cancelled socket read surfaces as IOException, not
+                // CancellationException, on some Android versions.
+                st.state = InstallState.CANCELLED
+                throw CancellationException("cancelled ${asset.id}")
+            }
             st.state = InstallState.FAILED
             st.error = e.message ?: e.javaClass.simpleName
             Log.e(TAG, "download ${asset.id} failed: ${e.message}", e)
@@ -339,6 +356,16 @@ class ModelDownloader(private val ctx: Context) {
 
         try {
             val code = conn.responseCode
+            if (code == 401 || code == 403) {
+                throw IOException(
+                    "HTTP $code: access denied for ${file.path}. Add a HuggingFace " +
+                        "token in Settings, accept the model licence, or choose an ungated model.")
+            }
+            if (code == 404) {
+                throw IOException(
+                    "HTTP 404: ${file.path} is missing at ${file.url}. " +
+                        "The catalogue entry is stale.")
+            }
             if (code !in 200..299) throw IOException("HTTP $code for ${file.url}")
 
             val append = code == 206 && existing > 0

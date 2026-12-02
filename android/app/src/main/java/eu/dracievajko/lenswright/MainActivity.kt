@@ -1160,6 +1160,47 @@ class MainActivity : AppCompatActivity() {
             }
         }
         renderCatalogueSection()
+        renderOrphanSection()
+    }
+
+    /** Folders left behind by removed catalogue entries still occupy disk. */
+    private fun renderOrphanSection() {
+        val ids = downloader.orphanIds()
+        if (ids.isEmpty()) return
+        val header = layoutInflater.inflate(R.layout.item_model_section, modelsContainer, false)
+        header.findViewById<TextView>(R.id.sectionTitle).text = "Obsolete downloads"
+        header.findViewById<TextView>(R.id.sectionCount).text = ids.size.toString()
+        val chevron = header.findViewById<ImageView>(R.id.sectionChevron)
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        header.setOnClickListener { toggleSection("orphans", chevron, body) }
+        modelsContainer.addView(header)
+        modelsContainer.addView(body)
+        for (id in ids) {
+            val row = layoutInflater.inflate(R.layout.item_model, body, false)
+            row.findViewById<TextView>(R.id.modelName).text = id
+            row.findViewById<TextView>(R.id.modelMeta).text =
+                "${downloader.installedSizeMb(id)} MB · removed from the catalogue"
+            row.findViewById<ProgressBar>(R.id.modelProgress).visibility = View.GONE
+            val action = row.findViewById<MaterialButton>(R.id.modelAction)
+            action.text = "Delete"
+            action.setOnClickListener {
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Delete $id?")
+                    .setMessage("Removes ${downloader.installedSizeMb(id)} MB from this phone.")
+                    .setPositiveButton("Delete") { _, _ ->
+                        downloader.uninstall(id)
+                        log("deleted obsolete model $id")
+                        renderModels()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            body.addView(row)
+        }
+        if ("orphans" in expandedKinds) body.visibility = View.VISIBLE
     }
 
     /** Curated metadata; never offers an install until a verified package exists. */
@@ -2708,18 +2749,30 @@ class MainActivity : AppCompatActivity() {
         super.onTrimMemory(level)
         // Never free native engines under an in-flight request: that is a UAF.
         if (manager.status().active > 0) return
-        // LMKD killed the process for low memory during a transcription run.
-        // Drop the heavy native engines as soon as the system asks for RAM.
-        // Release off the main thread: engine release() takes the same lock as
-        // an in-flight native call, so it can wait for a caption/upscale to end.
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            releaseEnginesAsync("image/upscale") { EngineRelease.releaseForKind("image") }
-        }
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
-            releaseEnginesAsync("vlm/colorize/audio") {
-                EngineRelease.releaseVlm()
-                EngineRelease.releaseColorize()
-                EngineRelease.releaseForKind("audio")
+        // TRIM_MEMORY_UI_HIDDEN (20) is not memory pressure: it means the UI
+        // went to the background. The numeric levels are not monotonic, so
+        // comparisons like `level >= RUNNING_LOW` misclassify it.
+        when (level) {
+            android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                releaseEnginesAsync("idle image/upscale engines (app hidden)") {
+                    EngineRelease.releaseForKind("image")
+                }
+            }
+            android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                releaseEnginesAsync("image/upscale engines (memory pressure)") {
+                    EngineRelease.releaseForKind("image")
+                }
+            }
+            android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
+            android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
+            android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE,
+            android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> {
+                releaseEnginesAsync("heavy engines (memory pressure)") {
+                    EngineRelease.releaseForKind("image")
+                    EngineRelease.releaseVlm()
+                    EngineRelease.releaseColorize()
+                    EngineRelease.releaseForKind("audio")
+                }
             }
         }
     }
@@ -2728,7 +2781,7 @@ class MainActivity : AppCompatActivity() {
         Thread {
             try {
                 block()
-                runOnUiThread { log("memory pressure: released $label") }
+                runOnUiThread { log("released $label") }
             } catch (e: Exception) {
                 runOnUiThread { log("trim release failed: ${e.message}") }
             }

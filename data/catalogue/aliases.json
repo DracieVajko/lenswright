@@ -21,8 +21,6 @@
     {"local_id": "deoldify-artistic", "catalogue_id": "deoldify", "platform": "pc", "relation": "variant"},
 
     {"local_id": "lcm-dreamshaper-int8-onnx", "catalogue_id": "sd15-lcm-mobile", "platform": "android", "relation": "variant"},
-    {"local_id": "sd15-turbo-onnx", "catalogue_id": "sd15-mobile", "platform": "android", "relation": "variant"},
-    {"local_id": "hyper-sd15-1step-lora", "catalogue_id": "sd15-mobile", "platform": "android", "relation": "variant"},
     {"local_id": "whisper-base", "catalogue_id": "whisper-base-android", "platform": "android", "relation": "packaging"},
     {"local_id": "whisper-small", "catalogue_id": "whisper-small-android", "platform": "android", "relation": "packaging"},
     {"local_id": "realesrgan-x4plus-ncnn", "catalogue_id": "realesrgan-mobile", "platform": "android", "relation": "packaging"},
