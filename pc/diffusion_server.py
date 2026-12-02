@@ -27,6 +27,7 @@ import gc
 import io
 import json
 import logging
+import random
 import threading
 import time
 import uuid
@@ -413,6 +414,10 @@ class ImageRequest(BaseModel):
     n: int = 1
     size: str = "1024x1024"
     quality: str = "medium"
+    # Optional per-request overrides. `seed` makes a run reproducible and is
+    # echoed back so clients can lock and reuse it; `steps` wins over quality.
+    seed: int | None = None
+    steps: int | None = None
     response_format: str = "b64_json"
     request_id: str = ""
 
@@ -429,6 +434,13 @@ def _quality_steps(quality: str) -> int:
     default_steps = _args.steps or 8
     steps_map = {"low": 4, "medium": default_steps, "high": max(30, default_steps), "auto": 12}
     return steps_map.get(quality, default_steps)
+
+
+def _resolve_steps(quality: str, requested: int | None) -> int:
+    """Explicit `steps` wins over the quality preset; keep it in a safe range."""
+    if requested is not None and requested > 0:
+        return max(1, min(100, int(requested)))
+    return _quality_steps(quality)
 
 
 def _guidance_scale() -> float:
@@ -1724,7 +1736,8 @@ def _generate_locked(req: ImageRequest):
         raise HTTPException(status_code=400, detail=f"n must be 1..4, got {req.n}.")
 
     width, height = _require_size(req.size)
-    steps = _quality_steps(req.quality)
+    steps = _resolve_steps(req.quality, req.steps)
+    seed = (int(req.seed) & 0x7FFFFFFF) if req.seed is not None else random.randint(0, 0x7FFFFFFF)
     request_id = _start_progress(req.request_id, steps * max(1, int(req.n or 1)), req.prompt, "generation")
 
     logger.info(f"Generating: {req.prompt[:80]}... ({width}x{height}, {steps} steps) [rid={request_id[:8]}]")
@@ -1737,6 +1750,7 @@ def _generate_locked(req: ImageRequest):
     try:
         for image_index in range(req.n):
             progress_offset = image_index * steps
+            image_seed = (seed + image_index) & 0x7FFFFFFF
             negative_prompt = _default_negative_prompt() if _pipeline_accepts_arg("negative_prompt") else None
             if _is_inpaint_pipe:
                 # Inpaint pipelines need an image + mask — create blank ones for txt2img
@@ -1762,6 +1776,10 @@ def _generate_locked(req: ImageRequest):
                 }
             if negative_prompt:
                 kwargs["negative_prompt"] = negative_prompt
+            if TORCH_AVAILABLE and _pipeline_accepts_arg("generator"):
+                # CPU generator keeps the seed reproducible even when the
+                # pipeline streams layers from CPU (sequential offload).
+                kwargs["generator"] = torch.Generator(device="cpu").manual_seed(image_seed)
             result = _run_pipeline_with_progress(
                 _pipe,
                 request_id,
@@ -1782,6 +1800,11 @@ def _generate_locked(req: ImageRequest):
 
     resp = _image_response(images)
     resp["request_id"] = request_id
+    resp["seed"] = seed
+    resp["seeds"] = [(seed + i) & 0x7FFFFFFF for i in range(len(images))]
+    resp["steps"] = steps
+    resp["size"] = f"{width}x{height}"
+    resp["elapsed"] = round(elapsed, 2)
     return resp
 
 

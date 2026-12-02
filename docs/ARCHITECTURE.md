@@ -98,7 +98,7 @@ android/
 | GET | `/v1/settings` | runtime info |
 
 Common JSON shapes:
-- `generations`: `{prompt, negative_prompt, guidance, size, quality, n, steps, request_id}`
+- `generations`: `{prompt, negative_prompt, guidance, size, quality, n, steps, seed, request_id}`
 - `inpaint`: `{image, mask, prompt, negative_prompt, guidance, mode, color, strength, steps, width, height}`
 - error: `{"error": "...", "reason": "...", "needed_mb": -1, "free_mb": -1}`
 
@@ -311,8 +311,9 @@ Returns `engine=cpu-harmonize`.
 
 ### 5.8 UI actions
 
-- **Generate**: prompt, negative prompt, resolution (256/512/768/custom),
-  quality, steps, guidance → `POST /v1/images/generations` → preview + Save.
+- **Generate**: prompt, sample prompts/styles, aspect + custom size, seed lock,
+  steps, guidance → `POST /v1/images/generations` → preview with size/seed/time
+  badges + Save. Results are indexed for the searchable library.
 - **Transcribe**: file picker (`Recordings`), audio model spinner, language,
   → transcript + Save.
 - **Upscale**: image picker + 2× (engine is experimental; endpoint returns 503).

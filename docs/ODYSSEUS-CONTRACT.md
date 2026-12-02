@@ -16,7 +16,7 @@ poll it while waiting).
 | GET | `/health` | — | `{status, model, current_model, device, available_models, loading, loading_model, busy, queue}` (`device`: cuda/cpu/None) |
 | GET | `/v1/models` | — | `{data:[{id, object, owned_by, available, guessed}], currently_loaded_model, loading, loading_model, missing_models}` |
 | GET | `/v1/images/progress/{request_id}` | — | `{id, status: running\|done\|error\|loading\|unknown, step, total, percent}` (`loading` = cold load in progress, no steps yet) |
-| POST | `/v1/images/generations` | JSON `{model, prompt, n 1..4, size WxH, quality, request_id}` | `{created, data:[{b64_json}], request_id}` |
+| POST | `/v1/images/generations` | JSON `{model, prompt, n 1..4, size WxH, quality, steps?, seed?, request_id}` | `{created, data:[{b64_json}], request_id, seed, seeds, steps, size, elapsed}` |
 | POST | `/v1/images/edits` | multipart `image + prompt, model, n, size, quality, strength 0.1..1, request_id` | same as generations |
 | POST | `/v1/images/inpaint` | JSON `{image b64, mask b64, prompt, width, height, steps, strength, feather, model, request_id}` | `{image b64, elapsed, request_id}` |
 | POST | `/v1/images/harmonize` | JSON `{image b64, prompt, color_match, seam_fix, body_mask?, seam_mask?, mask?, strength?, max_side, steps, model, request_id}` | `{image b64, elapsed, request_id}` |
@@ -25,7 +25,14 @@ poll it while waiting).
 ## Quality → steps
 
 `low=4`, `medium`=profile default (25), `high=30`, `auto=12`. Recommended
-default for clients: `medium`.
+default for clients: `medium`. An explicit `steps` value wins over the quality
+preset and is clamped to `1..100`.
+
+## Seeds
+
+`seed` is optional. When omitted the server generates one and returns it in
+`seed` / `seeds`, so a client can lock and reuse it. With `n > 1`, each image
+uses `seed + index`.
 
 ## Status codes
 
