@@ -39,7 +39,8 @@ Core principles:
 ## 2. Repository map
 
 ```
-pc/unified_server.py              PC FastAPI app (routes, lifespan, middleware)
+pc/unified_server.py              PC FastAPI app (composition root, image routes)
+pc/unified/media_routes.py        PC media/tasks/settings/ffmpeg/live routes
 pc/webui_unified.html             PC WebUI (tabs, console, model manager, themes)
 pc/unified/
   engine.py                    diffusion_server init + inpaint bridge
@@ -49,8 +50,14 @@ pc/unified/
   model_finder.py              HF search + custom URL add/delete
   upscale.py                   Real-ESRGAN (torch) or Pillow fallback
   vlm.py                       Qwen3-VL-2B caption/chat (shared OCR engine)
+  ocr_engine.py                OCR/VLM engine residency
   audio_proxy.py               forward to WhisperApi :4444
   audio_splitter.py            30 s chunking for long audio
+  asr.py                       ASR engine registry (Whisper/Sherpa/...)
+  live_session.py              live transcript files + session store
+  task_scheduler.py            recurring folder-transcription tasks
+  secrets.py                   settings.local.json -> environment
+  update_checker.py            update check/apply
   ffmpeg_tools.py              presets + operations
   ffmpeg_pre.py                normalize audio/video for whisper
   ytdlp.py                     download audio from URL
@@ -59,17 +66,19 @@ models/                        PC weights (not committed)
 testdata/                      sample images/audio/video/prompts
 android/
   app/src/main/java/eu/dracievajko/lenswright/  # applicationId stays eu.odysseus.diffusion by design
-  smolvlm/                    # native VLM module (llama.cpp JNI bridge for SmolVLM2)
-    MainActivity.kt            UI (tabs, actions) + DiffusionService
+    MainActivity.kt            UI (11 tabs, actions, library) + DiffusionService
     ApiServer.kt               Ktor routes + request/response contract
+    EngineRelease.kt           single release owner for native engines
+    LiveCapture.kt             mic/device capture + realtime sockets
     LcmOnnxEngine.kt           ONNX LCM pipeline + inpaint/harmonize
     ImageOps.kt                CPU harmonize
     ModelCatalog.kt            verified model catalog
     ModelDownloader.kt         download engine (resume, manifest, cancel)
-    ModelManager.kt            single-resident gate
+    ModelManager.kt            single-resident gate (mirrors resident_model.py)
     WhisperLib.kt              whisper.cpp JNI wrapper
     AudioDecoder.kt            MediaCodec/WAV -> 16 kHz PCM
-    AppConfig.kt               acceleration setting
+    AppConfig.kt               acceleration/token/LLM settings
+  smolvlm/                    # native VLM module (llama.cpp JNI bridge for SmolVLM2)
 ```
 
 ---

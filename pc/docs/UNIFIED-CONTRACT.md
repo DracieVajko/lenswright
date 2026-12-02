@@ -1,8 +1,12 @@
 # Unified contract (PC :8101, Android :8101) — frozen for Odysseus
 
 Base: `http://<host>:8101` where host is `127.0.0.1`, the LAN IP, or the
-Tailscale IP (the server binds `0.0.0.0`). No auth: trusted LAN/tailnet only.
-All image routes take `model`
+Tailscale IP. The default bind is `127.0.0.1`; pass `--host 0.0.0.0` for LAN.
+Auth is off by default; set `LENSWRIGHT_API_TOKEN` to require
+`Authorization: Bearer <token>` on `/v1/*` (`/health` stays open). The WebUI
+also accepts the token as a `SameSite=Strict` cookie for `<img>`/download
+links. This table covers the core contract; `GET /openapi.json` is the full
+route inventory. All image routes take `model`
 (registry id, empty = default) and `request_id` (echoed back).
 
 Legacy: the old `WhisperApi :4444/v1/audio/*` remains as a shim to `:8101/v1/audio/*`
@@ -140,7 +144,7 @@ catalog entries carry `description`, `license`, `size_gb`, `installed` and
 
 - `200` + data: success.
 - `400`: bad input (missing image, Empty file, bad scale).
-- `415`: unsupported audio format. `413`: >100 MB.
+- `415`: unsupported audio format. `413`: >500 MB.
 - `503 {"error":"loading model","loading_model":..., "retry_after":30}`: cold load — wait, not a failure.
 - `503 {"error":"will not load",...}`: does not fit into VRAM or RAM, or canvas >8192px — it fails fast instead of hanging.
 - `500`: real server error.

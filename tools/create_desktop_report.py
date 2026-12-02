@@ -1,3 +1,8 @@
+"""Personal one-off XLSX report generator; not part of the Lenswright runtime.
+
+Kept for reference under tools/. It uses local Windows paths and is not
+exercised by CI.
+"""
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
