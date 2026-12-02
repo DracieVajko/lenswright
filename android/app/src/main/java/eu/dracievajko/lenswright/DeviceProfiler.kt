@@ -22,12 +22,12 @@ object DeviceProfiler {
         val pkg = ctx.packageManager
         val mi = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
         val stat = runCatching { StatFs(ctx.filesDir.absolutePath) }.getOrNull()
-        val features = pkg.systemAvailableFeatures?.mapNotNull { it.name } ?: emptyList()
+        val features = pkg.systemAvailableFeatures.mapNotNull { it.name }
         val vulkanVersion = pkg.systemAvailableFeatures
-            ?.firstOrNull { it.name == PackageManager.FEATURE_VULKAN_HARDWARE_VERSION }
+            .firstOrNull { it.name == PackageManager.FEATURE_VULKAN_HARDWARE_VERSION }
             ?.version
         val vulkanLevel = pkg.systemAvailableFeatures
-            ?.firstOrNull { it.name == PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL }
+            .firstOrNull { it.name == PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL }
             ?.version
         val thermalStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             pm?.currentThermalStatus
@@ -84,13 +84,16 @@ object DeviceProfiler {
                 "memory_class_mb" to (am?.memoryClass ?: 0),
                 "large_memory_class_mb" to (am?.largeMemoryClass ?: 0),
             ),
-            "gpu" to linkedMapOf(
+            "gpus" to listOf(linkedMapOf(
                 "vendor" to null,
-                "renderer" to null,
+                "name" to null,
+                "dedicated_vram_gb" to null,
+                "free_vram_gb" to null,
                 "gl_es" to (am?.deviceConfigurationInfo?.glEsVersion),
                 "vulkan_version" to vulkanVersion,
                 "vulkan_level" to vulkanLevel,
-            ),
+                "source" to "Android PackageManager/ActivityManager",
+            )),
             "accelerators" to linkedMapOf(
                 "vulkan" to pkg.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION),
                 "npu" to "unknown",
@@ -127,6 +130,8 @@ object DeviceProfiler {
             row("whisper.cpp", "whisper.cpp JNI", libraryPresent("whisper_jni")),
             row("llama.cpp", "llama.cpp JNI", SmolVlmEngine.nativeAvailable),
             row("ncnn", "ncnn JNI", libraryPresent("realesrgan_jni")),
+            row("litert", "LiteRT-LM", classPresent("com.google.ai.edge.litertlm.Engine")),
+            row("mlkit", "ML Kit GenAI", classPresent("com.google.mlkit.genai.prompt.Generation")),
             row("media-codec", "Android MediaCodec", true),
         )
     }

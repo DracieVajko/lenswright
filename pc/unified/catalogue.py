@@ -71,6 +71,10 @@ def list_models(
     category: str | None = None,
     tier: str | None = None,
     q: str | None = None,
+    license: str | None = None,
+    runtime: str | None = None,
+    ram_gb: float | None = None,
+    installed: bool | None = None,
 ) -> list[dict[str, Any]]:
     rows = all_models(platform)
     if category:
@@ -79,6 +83,26 @@ def list_models(
     if tier:
         wanted = tier.strip().upper()
         rows = [r for r in rows if r.get("tier") == wanted]
+    if license:
+        wanted = license.strip().lower()
+        rows = [r for r in rows if wanted in str(r.get("license", "")).lower()]
+    if runtime:
+        wanted = runtime.strip().lower()
+        rows = [r for r in rows if wanted in str(r.get("runtime", "")).lower()]
+    if ram_gb is not None:
+        # Unknown requirements are excluded: they cannot be proven to fit.
+        def fits(row: dict[str, Any]) -> bool:
+            required = row.get("ram_min_gb")
+            if required is None:
+                required = row.get("free_ram_target_gb")
+            try:
+                return required is not None and float(required) <= ram_gb
+            except (TypeError, ValueError):
+                return False
+
+        rows = [r for r in rows if fits(r)]
+    if installed is not None:
+        rows = [r for r in rows if bool(r.get("installed")) is installed]
     if q:
         needle = q.strip().lower()
         if needle:

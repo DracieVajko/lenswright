@@ -10,6 +10,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from unified import resource_budget
+
 logger = logging.getLogger(__name__)
 
 SAFE = "SAFE"
@@ -107,54 +109,35 @@ def evaluate(
     ram_recommended = _number(model.get("ram_recommended_gb"))
     ram_target = _number(model.get("free_ram_target_gb"))
     required_ram = ram_min if ram_min is not None else ram_target
-    if required_ram is None:
-        worse(UNKNOWN_REQUIREMENTS)
-        warnings.append("peak RAM requirement is unknown")
-    elif available_ram is None:
-        worse(UNKNOWN_REQUIREMENTS)
-        warnings.append("available RAM could not be measured")
-    else:
-        reserve = 2.0 if available_ram >= 8 else 1.0
-        if available_ram < required_ram + reserve:
-            worse(UNSAFE_MEMORY)
-            evidence.append(
-                f"available RAM {available_ram:.1f} GB < required "
-                f"{required_ram:.1f} GB + {reserve:.1f} GB reserve")
-        else:
-            evidence.append(f"RAM headroom: {available_ram:.1f} GB available")
-            if ram_recommended is not None and available_ram < ram_recommended:
-                worse(SAFE_REDUCED)
-                warnings.append("below the recommended RAM; expect a reduced profile")
-
     required_vram = _number(model.get("vram_min_gb"))
     recommended_vram = _number(model.get("vram_recommended_gb"))
-    if required_vram is not None and required_vram > 0:
-        free_vram, total_vram = _max_free_vram(profile)
-        if free_vram is None:
-            worse(UNKNOWN_REQUIREMENTS)
-            warnings.append("no GPU VRAM was measured; GPU path is unverified")
-        elif free_vram < required_vram:
-            worse(UNSAFE_MEMORY)
-            evidence.append(
-                f"free VRAM {free_vram:.1f} GB < required {required_vram:.1f} GB")
-        else:
-            evidence.append(f"VRAM headroom: {free_vram:.1f} GB free")
-            if recommended_vram is not None and free_vram < recommended_vram:
-                worse(SAFE_REDUCED)
-                warnings.append("below the recommended VRAM")
-
     download_gb = _number(model.get("download_gb"))
+    free_vram, _total_vram = _max_free_vram(profile)
     free_disk = _number((profile.get("storage") or {}).get("free_gb"))
-    if download_gb is not None and free_disk is not None:
-        if download_gb + 1.0 > free_disk:
-            worse(INSUFFICIENT_DISK)
-            evidence.append(
-                f"download {download_gb:.1f} GB + 1 GB workspace > "
-                f"{free_disk:.1f} GB free")
-        else:
-            evidence.append(f"disk: {free_disk:.1f} GB free")
-    elif download_gb is not None:
-        warnings.append("free disk space could not be measured")
+
+    budget = resource_budget.check_budget(
+        platform=platform,
+        available_ram_gb=available_ram,
+        free_vram_gb=free_vram,
+        free_disk_gb=free_disk,
+        required_ram_gb=required_ram,
+        required_vram_gb=required_vram,
+        download_gb=download_gb,
+    )
+    worse(budget["status"])
+    evidence.extend(budget["evidence"])
+    warnings.extend(budget["warnings"])
+
+    # SAFE_REDUCED requires a tested reduced profile. Without one, a device
+    # below the recommended memory is simply a poor fit.
+    if available_ram is not None and ram_recommended is not None \
+            and available_ram < ram_recommended:
+        worse(TOO_SMALL_OR_INEFFICIENT)
+        warnings.append("below the recommended RAM; no reduced profile is validated")
+    if free_vram is not None and recommended_vram is not None \
+            and free_vram < recommended_vram:
+        worse(TOO_SMALL_OR_INEFFICIENT)
+        warnings.append("below the recommended VRAM; no reduced profile is validated")
 
     runtime_id = _runtime_hint(model)
     rows = runtimes if runtimes is not None else (profile.get("runtimes") or [])
@@ -169,10 +152,9 @@ def evaluate(
         else:
             evidence.append(f"runtime {runtime_id} installed")
     else:
+        worse(UNKNOWN_REQUIREMENTS)
         warnings.append("runtime mapping is not available; backend unverified")
 
-    if status == SAFE and warnings:
-        status = SAFE_REDUCED
     return {
         "model_id": model.get("model_id") or model.get("id"),
         "name": model.get("name") or model.get("label"),

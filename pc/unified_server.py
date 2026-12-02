@@ -824,7 +824,8 @@ def get_runtime(runtime_id: str):
 
 @app.get("/v1/catalogue/models")
 def catalogue_models(platform: str = "", category: str = "", tier: str = "",
-                     q: str = ""):
+                     q: str = "", license: str = "", runtime: str = "",
+                     ram_gb: float | None = None, installed: bool | None = None):
     """Curated catalogue metadata; never implies a model is installed."""
     selected = platform.strip().lower() or None
     if selected and selected not in catalogue_mod.PLATFORMS:
@@ -834,7 +835,8 @@ def catalogue_models(platform: str = "", category: str = "", tier: str = "",
     try:
         rows = catalogue_mod.list_models(
             platform=selected, category=category or None,
-            tier=tier or None, q=q or None)
+            tier=tier or None, q=q or None, license=license or None,
+            runtime=runtime or None, ram_gb=ram_gb, installed=installed)
     except catalogue_mod.CatalogueError as e:
         return JSONResponse(status_code=500, content={"error": str(e)[:200]})
     return {"object": "list", "data": rows, "count": len(rows),

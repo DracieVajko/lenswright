@@ -604,6 +604,11 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <div><select id="catalogueTier" onchange="loadCatalogue()"><option value="">All tiers</option><option value="S">S</option><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></div>
 <div><select id="catalogueCategory" onchange="loadCatalogue()"><option value="">All categories</option><option value="image_generation">Image generation</option><option value="image_generation_editing">Generation + editing</option><option value="vision_language">Vision-language</option><option value="transcription">Transcription</option><option value="ocr">OCR</option><option value="ocr_document_ai">OCR + documents</option><option value="upscaling_restoration">Upscaling/restoration</option><option value="face_restoration">Face restoration</option><option value="colorization">Colorization</option><option value="background_removal">Background removal</option><option value="segmentation">Segmentation</option><option value="vision_language_vision_tasks">Vision tasks</option></select></div>
 </div>
+<div class="row" style="margin-bottom:8px">
+<div style="flex:1"><input id="catalogueLicense" type="text" placeholder="Licence contains… (e.g. Apache, MIT, OpenRAIL)" onchange="loadCatalogue()"></div>
+<div style="flex:1"><input id="catalogueRuntime" type="text" placeholder="Runtime contains… (e.g. ONNX, Diffusers)" onchange="loadCatalogue()"></div>
+<div><select id="catalogueRam" onchange="loadCatalogue()"><option value="">Any device RAM</option><option value="4">4 GB</option><option value="6">6 GB</option><option value="8">8 GB</option><option value="12">12 GB</option><option value="16">16 GB</option><option value="24">24 GB</option><option value="32">32 GB</option></select></div>
+</div>
 <div id="catalogueList"></div>
 
 <label style="margin-top:14px">Find models on HuggingFace</label>
@@ -2404,9 +2409,15 @@ async function loadCatalogue(){
   const q = (document.getElementById('catalogueSearch')?.value || '').trim();
   const tier = document.getElementById('catalogueTier')?.value || '';
   const category = document.getElementById('catalogueCategory')?.value || '';
+  const license = (document.getElementById('catalogueLicense')?.value || '').trim();
+  const runtime = (document.getElementById('catalogueRuntime')?.value || '').trim();
+  const ram = document.getElementById('catalogueRam')?.value || '';
   if (q) params.set('q', q);
   if (tier) params.set('tier', tier);
   if (category) params.set('category', category);
+  if (license) params.set('license', license);
+  if (runtime) params.set('runtime', runtime);
+  if (ram) params.set('ram_gb', ram);
   box.innerHTML = '<div class="skeleton" style="height:42px"></div>';
   try {
     const j = await (await fetch('/v1/catalogue/models?' + params.toString())).json();
@@ -2467,11 +2478,17 @@ function catalogueCard(m){
   const meta = document.createElement('div');
   meta.className = 'hint'; meta.style.margin = '4px 0 0';
   const size = m.download_gb == null ? 'size unknown' : m.download_gb + ' GB';
-  const ram = m.ram_min_gb == null ? '' : ' · RAM ' + m.ram_min_gb + ' GB+';
-  const vram = m.vram_min_gb == null ? '' : ' · VRAM ' + m.vram_min_gb + ' GB+';
+  const ram = m.ram_min_gb == null ? ' · RAM unknown' : ' · RAM ' + m.ram_min_gb + ' GB+';
+  const vram = m.vram_min_gb == null ? ' · VRAM unknown' : ' · VRAM ' + m.vram_min_gb + ' GB+';
   meta.textContent = (m.category || '') + ' · ' + size + ram + vram +
     ' · ' + (m.license || 'licence unknown') + ' · ' + (m.runtime || 'runtime unknown');
-  card.appendChild(head); card.appendChild(meta); card.appendChild(out);
+  const extra = document.createElement('div');
+  extra.className = 'hint';
+  extra.textContent = (m.params ? m.params + ' · ' : '') +
+    'verified: ' + (m.verified || 'unknown') +
+    (m.verified_date ? ' (' + m.verified_date + ')' : '');
+  card.appendChild(head); card.appendChild(meta); card.appendChild(extra);
+  card.appendChild(out);
   return card;
 }
 

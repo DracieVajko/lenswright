@@ -276,7 +276,7 @@ def main():
         img = Image.new("RGB", (256, 256), (255, 255, 255))
         ImageDraw.Draw(img).rectangle([64, 64, 192, 192], fill=(200, 30, 30))
         r = c.post("/v1/chat/completions", json={
-            "model": "smolvlm-500m-gguf", "max_tokens": 32,
+            "model": "smolvlm2-500m-gguf", "max_tokens": 32,
             "messages": [{"role": "user", "content": [
                 {"type": "text", "text": "What colour is the square?"},
                 {"type": "image_url",

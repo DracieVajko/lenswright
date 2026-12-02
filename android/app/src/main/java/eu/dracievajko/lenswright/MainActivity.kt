@@ -49,6 +49,10 @@ import java.util.Locale
 * models) — not DownloadManager, which cannot handle LCM DreamShaper (7 files).
  */
 class MainActivity : AppCompatActivity() {
+    private companion object {
+        const val NO_IMAGE_MODEL = "(no image model installed)"
+    }
+
     private lateinit var manager: ModelManager
     private lateinit var downloader: ModelDownloader
 
@@ -1173,13 +1177,16 @@ class MainActivity : AppCompatActivity() {
         header.setOnClickListener { toggleSection("catalogue", chevron, body) }
         modelsContainer.addView(header)
         modelsContainer.addView(body)
+        val profile = runCatching { DeviceProfiler.profile(this) }.getOrNull()
         for (model in models) {
             val row = layoutInflater.inflate(R.layout.item_model, body, false)
             row.findViewById<TextView>(R.id.modelName).text = "${model.tier} · ${model.name}"
             val size = model.downloadGb?.let { "$it GB" } ?: "size unknown"
             val ram = model.freeRamTargetGb?.let { " · $it GB target" } ?: ""
+            val fit = profile?.let { Compatibility.evaluate(model, it) }
+            val status = fit?.get("status") as? String ?: "UNKNOWN_REQUIREMENTS"
             row.findViewById<TextView>(R.id.modelMeta).text =
-                "${model.category.replace('_', ' ')} · $size$ram · ${model.license} · ${model.runtime}"
+                "$status · ${model.category.replace('_', ' ')} · $size$ram · ${model.runtime}"
             val action = row.findViewById<MaterialButton>(R.id.modelAction)
             action.text = "Source"
             action.setOnClickListener {
@@ -1187,6 +1194,18 @@ class MainActivity : AppCompatActivity() {
                     startActivity(Intent(Intent.ACTION_VIEW,
                         android.net.Uri.parse(model.downloadUrl)))
                 }
+            }
+            row.setOnClickListener {
+                val reasons = (fit?.get("warnings") as? List<*>)?.filterNotNull()
+                    ?.joinToString("\n").orEmpty()
+                val evidence = (fit?.get("evidence") as? List<*>)?.filterNotNull()
+                    ?.joinToString("\n").orEmpty()
+                android.widget.Toast.makeText(
+                    this,
+                    listOf(status, reasons, evidence).filter { it.isNotBlank() }
+                        .joinToString("\n"),
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
             }
             row.findViewById<ProgressBar>(R.id.modelProgress).visibility = View.GONE
             body.addView(row)
@@ -1852,15 +1871,19 @@ class MainActivity : AppCompatActivity() {
                     if (arr != null) {
                         for (i in 0 until arr.length()) {
                             val o = arr.optJSONObject(i) ?: continue
-                            if (o.optString("kind") == "image") ids.add(o.optString("id"))
+                            if (o.optString("kind") == "image" && o.optBoolean("installed")) {
+                                ids.add(o.optString("id"))
+                            }
                         }
                     }
                 } catch (_: Exception) {}
             }
             if (ids.isEmpty()) {
-                ids.addAll(downloader.allAssets().filter { it.kind == "image" }.map { it.id })
+                ids.addAll(downloader.allAssets()
+                    .filter { it.kind == "image" && downloader.isReady(it.id) }
+                    .map { it.id })
             }
-            val finalIds = if (ids.isEmpty()) listOf("(no image model)") else ids
+            val finalIds = if (ids.isEmpty()) listOf(NO_IMAGE_MODEL) else ids
             handler.post {
                 genModel.adapter = android.widget.ArrayAdapter(
                     this, android.R.layout.simple_spinner_dropdown_item, finalIds)
@@ -1874,6 +1897,10 @@ class MainActivity : AppCompatActivity() {
         val p = genParams
         val size = p.sizeString()
         val model = genModel.selectedItem?.toString() ?: ""
+        if (model == NO_IMAGE_MODEL) {
+            toast("Download an image model first")
+            return
+        }
         genStatus.text = "generating…"
         btnGenerate.isEnabled = false
         Thread {

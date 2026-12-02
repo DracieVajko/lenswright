@@ -266,9 +266,10 @@ def device_profile() -> dict[str, Any]:
     profile = {
         "schema_version": SCHEMA_VERSION,
         "captured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "platform": _platform_name(),
+        "platform": "pc",
         "os": {
             "system": platform.system() or "unknown",
+            "family": _platform_name(),
             "release": platform.release() or "unknown",
             "version": platform.version() or "unknown",
             "machine": platform.machine() or "unknown",
