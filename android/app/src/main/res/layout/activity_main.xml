@@ -1722,7 +1722,7 @@
             android:orientation="horizontal"
             android:paddingStart="4dp"
             android:paddingEnd="4dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="4dp" />
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp" />
     </HorizontalScrollView>
 </LinearLayout>
