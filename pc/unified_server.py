@@ -45,6 +45,7 @@ from unified import catalogue as catalogue_mod
 from unified.compatibility import evaluate as evaluate_compatibility
 from unified.device_profile import device_profile
 from unified import doctor as doctor_mod
+from unified import benchmarks as benchmarks_mod
 from unified import runtime_packages as runtime_packages_mod
 from unified import studios as studios_mod
 from unified.registry import build_registry
@@ -997,6 +998,26 @@ def get_device_profile():
 def get_doctor():
     """Read-only diagnostics; never repairs, downloads or loads a model."""
     return doctor_mod.run_doctor()
+
+
+BENCHMARK_STORE = Path(__file__).resolve().parent / "benchmarks" / "records.jsonl"
+
+
+@app.get("/v1/benchmarks")
+def list_benchmarks(kind: str = "", model_id: str = "", limit: int = 100):
+    rows = benchmarks_mod.list_benchmarks(
+        BENCHMARK_STORE, kind=kind or None, model_id=model_id or None,
+        limit=limit)
+    return {"data": rows, "summary": benchmarks_mod.summarize(rows)}
+
+
+@app.post("/v1/benchmarks", status_code=201)
+def post_benchmark(payload: dict):
+    try:
+        stored = benchmarks_mod.record_benchmark(payload, BENCHMARK_STORE)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+    return stored
 
 
 @app.get("/v1/images/progress/{request_id}")
