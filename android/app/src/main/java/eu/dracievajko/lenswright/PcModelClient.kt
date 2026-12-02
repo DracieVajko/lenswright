@@ -2,6 +2,7 @@ package eu.dracievajko.lenswright
 
 import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -16,7 +17,13 @@ import org.json.JSONObject
  */
 object PcModelClient {
 
-    private val client = HttpClient(OkHttp)
+    private val client = HttpClient(OkHttp) {
+        defaultRequest {
+            if (AppConfig.authToken.isNotBlank()) {
+                header(HttpHeaders.Authorization, "Bearer ${AppConfig.authToken}")
+            }
+        }
+    }
 
     private fun baseUrl(): String {
         val host = AppConfig.remoteHost.trim().trimEnd('/')
