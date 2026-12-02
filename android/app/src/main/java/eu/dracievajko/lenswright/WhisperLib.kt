@@ -37,6 +37,9 @@ object WhisperLib {
 
     fun isAvailable(): Boolean = isNativeLoaded
 
+    /** True when a whisper model context is resident (not just the native library). */
+    fun hasModel(): Boolean = synchronized(lock) { cachedCtx != 0L }
+
     /**
      * Transkripcia / preklad zvuku pomocou whisper.cpp.
 * @param modelFile path to the GGML file (e.g. ggml-small-q5_1.bin)
@@ -90,11 +93,12 @@ object WhisperLib {
         translate: Boolean = false,
         offsetSeconds: Double = 0.0,
     ): String {
-        if (!isNativeLoaded) return ""
-        if (!modelFile.exists() || samples.isEmpty()) return ""
+        if (!isNativeLoaded) return "[stub] libwhisper_jni.so is not in the APK"
+        if (!modelFile.exists()) return "[error] model file not found: ${modelFile.absolutePath}"
+        if (samples.isEmpty()) return ""
         synchronized(lock) {
             ensureContext(modelFile)
-            if (cachedCtx == 0L) return ""
+            if (cachedCtx == 0L) return "[error] failed to initialize whisper context"
             val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
             val t0 = System.currentTimeMillis()
             return try {

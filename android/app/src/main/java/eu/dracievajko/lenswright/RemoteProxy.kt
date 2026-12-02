@@ -94,6 +94,10 @@ object RemoteProxy {
                             if (key.equals(HttpHeaders.Connection, ignoreCase = true)) return@forEach
                             values.forEach { v -> append(key, v) }
                         }
+                        if (AppConfig.authToken.isNotBlank()) {
+                            remove(HttpHeaders.Authorization)
+                            append(HttpHeaders.Authorization, "Bearer ${AppConfig.authToken}")
+                        }
                     }
                     if (body != null && body.isNotEmpty()) {
                         setBody(body)

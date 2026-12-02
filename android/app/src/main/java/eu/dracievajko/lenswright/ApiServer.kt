@@ -428,7 +428,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 delay(15_000)
                 val idleMs = System.currentTimeMillis() - maxOf(lastImageUse, lastHeavyUse)
                 val anyReady = LcmOnnxEngine.isReady() || RealEsrganNcnnEngine.isReady() ||
-                    SmolVlmEngine.isReady() || WhisperLib.isAvailable()
+                    SmolVlmEngine.isReady() || WhisperLib.hasModel()
                 if (anyReady && idleMs > 45_000) {
                     withContext(heavyDispatcher) {
                         EngineRelease.releaseAll()
@@ -519,6 +519,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     val ok = auth == "Bearer $token"
                     if (!ok) {
                         call.respond(HttpStatusCode.Unauthorized, jsonOf("error" to "unauthorized"))
+                        finish()
                         return@intercept
                     }
                 }
@@ -2614,6 +2615,10 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
                     translate = translation,
                     offsetSeconds = chunkOffset,
                 )
+                if (raw.startsWith("[error]") || raw.startsWith("[stub]")) {
+                    throw ModelWillNotLoadError(
+                        "segment transcription failed: ${raw.take(200)}", -1, -1)
+                }
                 for (line in raw.lineSequence()) {
                     val parts = line.split('\t')
                     if (parts.size >= 3) {
@@ -2632,6 +2637,10 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
                     language = language.ifEmpty { "sk" },
                     translate = translation,
                 )
+                if (t.startsWith("[error]") || t.startsWith("[stub]")) {
+                    throw ModelWillNotLoadError(
+                        "transcription failed: ${t.take(200)}", -1, -1)
+                }
                 texts.add(t)
             }
             chunkOffset += chunk.size / 16000.0
