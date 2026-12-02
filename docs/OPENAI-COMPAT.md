@@ -11,7 +11,7 @@ on `http://127.0.0.1:8101`.
 | GET | `/v1/models` | List models | Returns image/audio/VLM/OCR models with `id`, `object`, `owned_by`. |
 | POST | `/v1/audio/transcriptions` | Audio transcription | `file` (multipart), `model`, `language`, `response_format` (json/text/srt/vtt). Accepts audio + video containers. Extra Lenswright options: `output_format`, `post_process`, `use_vad`, `max_chars_per_chunk`. |
 | POST | `/v1/audio/translations` | Audio translation | Same as above, translates to English. |
-| POST | `/v1/images/generations` | Image generation | `prompt`, `size`, `n`, `model`. |
+| POST | `/v1/images/generations` | Image generation | `prompt`, `size`, `n`, `model`, plus optional `negative_prompt`, `guidance`, `quality`, `steps`, `seed`. The response echoes `seed`, `seeds`, `steps`, `size`, `elapsed`. |
 | POST | `/v1/images/edits` | Image edit | `image`, `prompt`, `mask`. |
 | POST | `/v1/images/inpaint` | — | Lenswright-specific inpainting. |
 | POST | `/v1/images/upscale` | — | Lenswright-specific upscale. |
