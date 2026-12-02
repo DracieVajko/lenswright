@@ -40,8 +40,6 @@ def _model_dir() -> Path:
     return MODEL_DIRS[0]
 
 
-MODEL_DIR = _model_dir()
-
 _PIPELINE = None
 
 
@@ -79,6 +77,7 @@ def release() -> bool:
     had = _PIPELINE is not None
     _PIPELINE = None
     try:
+        import torch
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
     except Exception:

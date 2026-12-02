@@ -52,7 +52,10 @@ _MODEL_DIR_CACHE = None
 
 def get_model_dir():
     global _MODEL_DIR_CACHE
-    if _MODEL_DIR_CACHE is None:
+    # Re-probe when the cached directory is not a complete snapshot. This is
+    # what lets a FP8 install after startup become visible without a restart.
+    if (_MODEL_DIR_CACHE is None
+            or not (_MODEL_DIR_CACHE / "model_index.json").is_file()):
         _MODEL_DIR_CACHE = _model_dir()
     return _MODEL_DIR_CACHE
 

@@ -20,6 +20,8 @@ _REGISTERED = False
 def register_nvidia_dlls() -> list:
     """Add pip-installed NVIDIA DLL directories to the Windows search path."""
     global _REGISTERED
+    if _REGISTERED:
+        return []
     dirs = []
     if sys.platform != "win32":
         return dirs
