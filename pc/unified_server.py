@@ -576,6 +576,9 @@ def health():
         "in_flight": st.get("in_flight"),
         "idle_seconds": st.get("idle_seconds"),
         "idle_unload_seconds": IDLE_UNLOAD_SECONDS,
+        # Free RAM is what decides whether a heavy load can start at all; a
+        # cold OCR/VLM load needs ~2x its weights. Surface it for probes.
+        "ram_free_gb": _ram_free_gb(),
         "uptime_s": round(time.time() - _START_TS, 1),
         # audio sekcia (WhisperApi kompat)
         "audio_model": whisper_name or reg.get("default_audio_model", "turbo"),
@@ -598,6 +601,15 @@ def _ocr_health() -> dict:
         }
     except Exception:
         return {"ocr_loaded": [], "ocr_in_flight": 0, "ocr_idle_seconds": None}
+
+
+def _ram_free_gb() -> float | None:
+    """Free physical RAM in GB (None when it cannot be measured)."""
+    try:
+        from diffusion_server import _ram_free_mib
+        return round(_ram_free_mib() / 1024, 1)
+    except Exception:
+        return None
 
 
 @app.get("/v1/models")
@@ -1211,12 +1223,12 @@ async def models_warm(req: WarmRequest):
     """
     from unified import ocr_engine as _ocr
 
-    try:
-        model_id = _ocr.resolve_ocr_model(req.model)
-    except Exception as e:
+    requested = (req.model or "auto").strip()
+    if requested.lower() != "auto" and requested not in _ocr.OCR_SPECS:
         return JSONResponse(status_code=400, content={
-            "error": "unknown model", "detail": str(e)[:200],
+            "error": "unknown model", "model": requested,
             "supported": sorted(_ocr.OCR_SPECS)})
+    model_id = _ocr.resolve_ocr_model(requested)
 
     if _ocr.ocr_ready(model_id):
         return {"model": model_id, "kind": "ocr", "state": "ready"}
@@ -1230,20 +1242,22 @@ async def models_warm(req: WarmRequest):
                                  "state": "loading", "error": "",
                                  "started": time.time()}
 
-    async def _load():
-        ok, err = await asyncio.to_thread(_warm_ocr_model, model_id)
-        with _warm_lock:
-            _warm_state[model_id] = {
-                "model": model_id, "kind": "ocr",
-                "state": "ready" if ok else "error",
-                "error": "" if ok else err,
-                "started": _warm_state.get(model_id, {}).get("started", time.time()),
-            }
-
-    asyncio.create_task(_load())
+    asyncio.create_task(warm_ocr_in_background(model_id))
     return JSONResponse(status_code=202, content={
         "model": model_id, "kind": "ocr", "state": "loading",
         "poll": f"/v1/models/warm/{model_id}"})
+
+
+async def warm_ocr_in_background(model_id: str) -> None:
+    """Load the model off the event loop and record the outcome for pollers."""
+    ok, err = await asyncio.to_thread(_warm_ocr_model, model_id)
+    with _warm_lock:
+        _warm_state[model_id] = {
+            "model": model_id, "kind": "ocr",
+            "state": "ready" if ok else "error",
+            "error": "" if ok else err,
+            "started": _warm_state.get(model_id, {}).get("started", time.time()),
+        }
 
 
 def _warm_ocr_model(model_id: str) -> tuple[bool, str]:
