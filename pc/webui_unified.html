@@ -2854,13 +2854,21 @@ function initTabs(){
 // attached to same-origin /v1 requests so the bundled WebUI keeps working
 // when LENSWRIGHT_API_TOKEN is enabled.
 (function initApiToken(){
+  function syncTokenCookie(token){
+    document.cookie = token
+      ? 'lenswright_token=' + encodeURIComponent(token) + '; path=/; SameSite=Strict'
+      : 'lenswright_token=; path=/; Max-Age=0; SameSite=Strict';
+  }
   const el = document.getElementById('apiToken');
   if (el) {
-    el.value = localStorage.getItem('lenswright_api_token') || '';
+    const saved = localStorage.getItem('lenswright_api_token') || '';
+    el.value = saved;
+    syncTokenCookie(saved);
     el.addEventListener('change', function(){
       const value = el.value.trim();
       if (value) localStorage.setItem('lenswright_api_token', value);
       else localStorage.removeItem('lenswright_api_token');
+      syncTokenCookie(value);
     });
   }
   const originalFetch = window.fetch.bind(window);
