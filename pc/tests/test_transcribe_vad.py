@@ -2,7 +2,7 @@
 import asyncio
 from pathlib import Path
 
-from unified_server import _transcribe_with_vad
+from unified.media_routes import _transcribe_with_vad
 
 
 def test_vad_without_model_returns_empty_for_fallback(monkeypatch):
