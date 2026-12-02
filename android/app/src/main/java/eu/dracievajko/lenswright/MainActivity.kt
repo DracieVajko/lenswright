@@ -1555,7 +1555,7 @@ class MainActivity : AppCompatActivity() {
         btnRefreshPcModels.setOnClickListener { refreshPcModels() }
 
         // ---------- LLM provider settings ----------
-        AppConfig.llmProvider = prefs.getString("llm_provider", "gemma") ?: "gemma"
+        AppConfig.llmProvider = prefs.getString("llm_provider", "none") ?: "none"
         AppConfig.llmBaseUrl = prefs.getString("llm_base_url", "") ?: ""
         AppConfig.llmApiKey = prefs.getString("llm_api_key", "") ?: ""
         AppConfig.llmModel = prefs.getString("llm_model", "") ?: ""
@@ -1672,7 +1672,7 @@ class MainActivity : AppCompatActivity() {
             }
             layout.addView(tvAuth)
             layout.addView(etAuth)
-            val etProvider = labeledEdit("Provider (gemma/gemini/openai/mistral/custom/pc)", AppConfig.llmProvider)
+            val etProvider = labeledEdit("Provider (none/gemini/openai/mistral/custom/pc)", AppConfig.llmProvider)
             val etBase = labeledEdit("Base URL (OpenAI-compatible)", AppConfig.llmBaseUrl, "https://api.openai.com/v1")
             val etKey = labeledEdit("API key", AppConfig.llmApiKey, "sk-...")
             val etModel = labeledEdit("Model name", AppConfig.llmModel, "gpt-4o-mini")
@@ -1684,7 +1684,7 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("Save") { _, _ ->
                     val hf = etHf.text.toString().trim()
                     val authToken = etAuth.text.toString().trim()
-                    val provider = etProvider.text.toString().trim().ifEmpty { "gemma" }
+                    val provider = etProvider.text.toString().trim().ifEmpty { "none" }
                     val base = etBase.text.toString().trim()
                     val key = etKey.text.toString().trim()
                     val model = etModel.text.toString().trim()

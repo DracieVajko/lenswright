@@ -6,6 +6,7 @@ Stdlib only (works on system Python without dependencies):
 For Odysseus clients that hardcode :4444 from the WhisperApi era.
 """
 import argparse
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -58,6 +59,9 @@ def main():
     ap.add_argument("--port", type=int, default=4444)
     ap.add_argument("--host", default="127.0.0.1")
     args = ap.parse_args()
+    target_port = urllib.parse.urlparse(args.target).port
+    if target_port == args.port:
+        raise SystemExit("refusing to forward the shim to its own port")
     srv = ThreadingHTTPServer((args.host, args.port), run_shim(args.target))
     print(f"shim {args.host}:{args.port} -> {args.target}", flush=True)
     srv.serve_forever()

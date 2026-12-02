@@ -2751,12 +2751,14 @@ def health():
 
 @app.get("/webui", include_in_schema=False)
 def webui():
-    """Single-file WebUI (text2img + img2img) served same-origin to avoid CORS."""
+    """Single-file WebUI served same-origin to avoid CORS."""
     from fastapi.responses import HTMLResponse
-    html_path = Path(__file__).resolve().parent / "webui.html"
-    if not html_path.exists():
-        raise HTTPException(status_code=404, detail="webui.html not found next to diffusion_server.py")
-    return HTMLResponse(html_path.read_text(encoding="utf-8"))
+    for name in ("webui_unified.html", "webui.html"):
+        html_path = Path(__file__).resolve().parent / name
+        if html_path.exists():
+            return HTMLResponse(html_path.read_text(encoding="utf-8"))
+    raise HTTPException(status_code=404,
+                        detail="webui_unified.html/webui.html not found next to diffusion_server.py")
 
 
 if __name__ == "__main__":
