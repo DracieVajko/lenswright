@@ -96,6 +96,10 @@ Key audio assets:
 marked `runtime_pending`: llama.cpp LFM3-VL support is still in upstream review.
 Its benchmark figures are self-reported, not measured here.
 
+Whisper aliases map PC names (`turbo`, `large`) to Android assets
+(`whisper-large-v3-turbo`, `whisper-large-v3`) and back at the request boundary.
+The response keeps `requested_model` separate from the resolved `model`.
+
 **Qwen-Audio-3.1** is a cloud/API-only product with no open weights; it is not a
 local Android model.
 

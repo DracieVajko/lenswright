@@ -33,7 +33,7 @@ class ModelCatalogNewAssetsTest {
 
     @Test
     fun liquidFusionHasTwoFilesAndNoRuntimeClaim() {
-        val asset = ModelCatalog.find("liquid-fusion-vl-2b-q4-k-m")!!
+        val asset = ModelCatalog.find("liquid-fusion-vl-2b")!!
         assertEquals(2, asset.files.size)
         assertEquals(1410L, asset.sizeMb)
         assertFalse(asset.runsOnDevice)

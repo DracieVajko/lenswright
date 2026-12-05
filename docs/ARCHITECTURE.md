@@ -161,9 +161,14 @@ Both products return transcript artifacts and subtitles from the same request:
   Failure, cancel, 409 and 500 never delete.
 - Progress is reported through `/v1/jobs/{id}`; Android local jobs use an in-app
   progress bus and remote jobs poll PC jobs.
-- The PC folder runner (`pc/scripts/transcribe_recordings.py`) writes
-  `.txt/.srt/.json/.digest.md` and uses a quality gate; it deletes only when all
-  four artifacts exist.
+- Whisper aliases are resolved at the boundary: PC `turbo`/`large` map to Android
+  `whisper-large-v3-turbo`/`whisper-large-v3` and back. Responses keep
+  `requested_model` separate from the resolved `model`.
+- The PC server-side folder runner (`pc/scripts/transcribe_recordings.py` or the
+  Tasks tab) writes `.txt/.srt/.json/.digest.md` and uses a quality gate; it
+  deletes only when all four artifacts exist.
+- The WebUI’s “Upload batch” uses browser-selected files sent to
+  `/v1/audio/transcribe-batch`; it cannot delete a browser-local original.
 
 ### 3.2 Catalogue and evidence vocabulary
 

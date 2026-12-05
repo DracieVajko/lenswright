@@ -43,7 +43,7 @@ Running local AI should not require cloud accounts, subscriptions, or sending pr
 - **Image:** text-to-image, image-to-image (edits), inpaint with mask, harmonize, outpaint (edge-replicated padding), colorize (DDColor/DeOldify), upscale (Real-ESRGAN, SwinIR, Z-Image Turbo refine), face restore
 - **Vision:** caption and chat via Qwen3-VL-2B; OCR and image description via Xiaomi-OCR-0, Granite-Docling, Qwen3-VL-2B, OvisOCR2, GLM-OCR, PaddleOCR-VL, LightOnOCR 2, FireRed-OCR and Qianfan-OCR
 - **Audio:** transcription/translation via faster-whisper (tiny…large/turbo) and optional Cohere Transcribe, Granite Speech, Parakeet, NB-Whisper and ivrit.ai Hebrew; transcript, Markdown, SRT/VTT, JSON or “transcript + subtitles” output; optional LLM post-processing
-- **Transcription workflow:** single-file jobs, folder batches from a configurable path, per-job progress, cancel, output store, and guarded “delete source after success”
+- **Transcription workflow:** single-file jobs, browser upload batches, server-side scheduled folder tasks from a configurable path, per-job progress, cancel, output store, and guarded “delete source after success”
 - **Realtime and live:** OpenAI transcription WebSocket at `/v1/realtime`; `/v1/live/*` sessions with separate microphone/device transcript files
 - **Batch/video:** `/v1/batch` for multiple images or jobs; `/v1/videos/upscale` extracts frames, upscales, and remuxes audio
 - **Media:** FFmpeg presets (convert video/audio/image, extract audio, trim, compress, run, info)
@@ -115,6 +115,12 @@ Every installable model is listed in `GET /v1/models/catalog` with `description`
 `license`, size and install state. Curated records are exposed under
 `GET /v1/catalogue/models` and are always `catalogue_only=true`,
 `installable=false`.
+
+**Whisper ID aliases:** the PC uses faster-whisper IDs (`turbo`, `large`,
+`medium`, …); Android uses asset IDs (`whisper-large-v3-turbo`,
+`whisper-large-v3`, …). Both directions are mapped at the request boundary, so
+the same model name works in Local and Remote modes and the response keeps
+`requested_model` separate from the resolved `model`.
 
 ## API endpoints
 

@@ -1653,6 +1653,8 @@ async def transcriptions(
                 "text": text,
                 "language": lang,
                 "engine": engine,
+                "model": wanted,
+                "requested_model": raw_model,
                 "duration": duration,
                 "segments": segments,
                 "outputs": [txt_meta, srt_meta],
@@ -1666,6 +1668,8 @@ async def transcriptions(
                 "text": text,
                 "language": lang,
                 "engine": engine,
+                "model": wanted,
+                "requested_model": raw_model,
                 "duration": duration,
                 "segments": segments,
                 "outputs": [],
@@ -1697,6 +1701,7 @@ async def transcriptions(
         # Unreachable after _resolve_output_format; keep a JSON fallback.
         resp_data = {
             "text": text, "language": lang, "engine": engine,
+            "model": wanted, "requested_model": raw_model,
             "duration": duration, "segments": segments, "outputs": [],
             "deleted_source": False, "delete_requested": bool(delete_source),
             "warnings": warnings, "actions": action_results if action_results else [],

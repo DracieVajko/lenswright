@@ -2692,12 +2692,14 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             call.respond(HttpStatusCode.UnsupportedMediaType, jsonOf("error" to "unsupported extension .$ext"))
             return
         }
+        val requestedModel = model
+        val modelAsset = WhisperModelAlias.toAsset(model)
 // NVIDIA Nemotron 3.5 ASR has no on-device runtime in this build, so answer
 // honestly instead of silently falling back to whisper (that would return a
 // different engine's transcript under the requested model name).
-        if (model.lowercase().startsWith("nemotron")) {
+        if (modelAsset.lowercase().startsWith("nemotron")) {
             call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
-                "error" to "$model is not available on device",
+                "error" to "$requestedModel is not available on device",
                 "reason" to "the FastConformer-RNNT runtime is not built into the app yet; " +
                     "use whisper-* on Android, or the PC server for Nemotron",
                 "needed_mb" to -1, "free_mb" to -1))
@@ -2709,12 +2711,12 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         val installedAudio = downloader.allAssets()
             .filter { it.kind == "audio" && downloader.isReady(it.id) }
         val effectiveModel = when {
-            downloader.isReady(model) -> model
+            downloader.isReady(modelAsset) -> modelAsset
             installedAudio.isNotEmpty() -> installedAudio.first().id
-            else -> model
+            else -> modelAsset
         }
-        if (effectiveModel != model) {
-            android.util.Log.i("ApiServer", "audio: $model not installed, using $effectiveModel")
+        if (effectiveModel != modelAsset) {
+            android.util.Log.i("ApiServer", "audio: $requestedModel not installed, using $effectiveModel")
         }
 
 switchTo("audio", effectiveModel) // 503 loading while switching image→audio
@@ -2797,7 +2799,7 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
                     "outputs" to listOfNotNull(txtMeta, srtMeta),
                     "language" to language,
                     "model" to effectiveModel,
-                    "requested_model" to model,
+                    "requested_model" to requestedModel,
                     "duration" to (pcmFloats.size / 16000.0),
                     "auto_split" to (chunks.size > 1),
                     "chunks" to chunks.size,
@@ -2820,6 +2822,7 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
             val ext = ".$effectiveFormat"
             val meta = storeText(body, "", ext)
             meta?.get("path")?.let { call.response.headers.append("X-Output-Path", it.toString()) }
+            call.response.headers.append("X-Deleted-Source", "false")
             call.response.headers.append("X-Delete-Requested", deleteSource.toString())
             call.respondText(
                 body,
@@ -2835,7 +2838,7 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
                 "outputs" to outputList(storeText(text, "")),
                 "language" to language,
                 "model" to effectiveModel,
-                "requested_model" to model,
+                "requested_model" to requestedModel,
                 "duration" to (pcmFloats.size / 16000.0),
                 "auto_split" to (chunks.size > 1),
                 "chunks" to chunks.size,

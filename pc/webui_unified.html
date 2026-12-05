@@ -490,7 +490,7 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <div class="row">
 <div><label><input type="checkbox" id="trsplit"> Split into 30s chunks (remote WhisperApi only)</label></div>
 <div><label><input type="checkbox" id="trvad"> Silero VAD (skip silence; falls back to full audio)</label></div>
-<div><label><input type="checkbox" id="trDelete" disabled> Delete source after success <span class="hint">(folder jobs only)</span></label></div>
+<div><label><input type="checkbox" id="trDelete" disabled> Delete source after success <span class="hint">(server-side Tasks only)</span></label></div>
 </div>
 <div class="row">
 <div><label>Post-process (configured LLM provider)</label><select id="trpp"><option value="" selected>none</option><option value="cleanup">cleanup (fix spelling/punctuation)</option><option value="translate">translate</option><option value="summarize">summarize</option><option value="rewrite">rewrite</option></select></div>
@@ -523,10 +523,10 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 </div>
 
 <hr style="border:0;border-top:1px solid var(--border2);margin:16px 0 8px">
-<label style="font-size:14px;font-weight:600;color:var(--text);margin:0">Folder batch (PC)</label>
-<div class="hint">Default folder: <code>C:/Users/DracieVajko/Music/Recordings</code>. The browser file picker selects the folder; the path label is informational.</div>
+<label style="font-size:14px;font-weight:600;color:var(--text);margin:0">Upload batch (PC)</label>
+<div class="hint">The browser uploads the selected files. For a server-side folder job with optional source deletion, use the Tasks tab or the CLI runner. Default folder: <code>~/Music/Recordings</code>.</div>
 <div class="row">
-<div style="flex:2"><label>Folder</label><input id="batchFolder" type="text" value="C:/Users/DracieVajko/Music/Recordings"></div>
+<div style="flex:2"><label>Folder</label><input id="batchFolder" type="text" value="~/Music/Recordings"></div>
 <div><label>Folder picker</label><input id="batchFiles" type="file" webkitdirectory multiple accept="audio/*,video/*"></div>
 </div>
 <div class="row">
@@ -1083,31 +1083,56 @@ async function refresh(){
     }
     const genBtn = document.getElementById('btnTxt');
     if (genBtn) genBtn.disabled = !installedImageModels.length;
-    // Transcription models: installed first, prefer small for SK.
+    // Transcription models: installed only, mirroring Android. Downloads live in Models.
     const trsel = document.getElementById('trmodel');
     const prevTr = trsel.value;
-    const audioSorted = audioModels.slice().sort((a,b) => (b.installed?1:0) - (a.installed?1:0));
-    fillSelect(trsel, audioSorted, 'audio');
+    const installedAudio = audioModels.filter(x => x.installed);
+    fillSelect(trsel, installedAudio, 'audio');
     let savedTr = '';
     try { savedTr = localStorage.getItem('u_trmodel') || ''; } catch(e){}
-    if (audioModels.length) {
-      const prevEntry = audioModels.find(x => x.id === prevTr);
-      const savedEntry = audioModels.find(x => x.id === savedTr);
-      const pref = (prevEntry && prevEntry.installed) ? prevEntry
-        : (savedEntry && savedEntry.installed) ? savedEntry
-        : audioModels.find(x => x.installed)
-        || audioModels.find(x => x.id === 'small')
-        || audioModels[0];
+    if (installedAudio.length) {
+      const prevEntry = installedAudio.find(x => x.id === prevTr);
+      const savedEntry = installedAudio.find(x => x.id === savedTr);
+      const pref = prevEntry || savedEntry || installedAudio[0];
       if (pref) trsel.value = pref.id;
+      trsel.disabled = false;
+    } else {
+      trsel.innerHTML = '<option value="">No installed model</option>';
+      trsel.disabled = true;
     }
-    // Upscale models.
+    const trBtn = document.getElementById('btnTr');
+    if (trBtn) trBtn.disabled = !installedAudio.length;
+    // Upscale models: installed only, mirroring Android.
     const upsel = document.getElementById('upmodel');
-    fillSelect(upsel, upModels, 'upscale');
-    try {
-      const savedUp = localStorage.getItem('u_upmodel');
-      if (savedUp && upModels.some(x => x.id === savedUp)) upsel.value = savedUp;
-    } catch(e){}
+    const installedUp = upModels.filter(x => x.installed);
+    fillSelect(upsel, installedUp, 'upscale');
+    if (installedUp.length) {
+      try {
+        const savedUp = localStorage.getItem('u_upmodel');
+        if (savedUp && installedUp.some(x => x.id === savedUp)) upsel.value = savedUp;
+      } catch(e){}
+      upsel.disabled = false;
+    } else {
+      upsel.innerHTML = '<option value="">No installed model</option>';
+      upsel.disabled = true;
+    }
+    const upBtn = document.getElementById('btnUp');
+    if (upBtn) upBtn.disabled = !installedUp.length;
     syncDownloads();
+    const trHint = document.getElementById('dlAudioHint');
+    if (trHint && !installedAudio.length) {
+      trHint.textContent = 'No audio model installed. Install one in the Models tab before transcribing.';
+      trHint.style.color = 'var(--danger)';
+    } else if (trHint) {
+      trHint.style.color = '';
+    }
+    const upHint = document.getElementById('dlUpscaleHint');
+    if (upHint && !installedUp.length) {
+      upHint.textContent = 'No upscale model installed. Install one in the Models tab.';
+      upHint.style.color = 'var(--danger)';
+    } else if (upHint) {
+      upHint.style.color = '';
+    }
     const miss = m.missing_models || [];
     const w = document.getElementById('warn');
     if (miss.length && !localStorage.getItem('hideMissing')) { w.style.display='block'; w.innerHTML = 'Missing model files: '+esc(miss.join(', '))+' <button onclick="localStorage.setItem(\'hideMissing\',\'1\');document.getElementById(\'warn\').style.display=\'none\'" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:11px">hide</button>'; }
