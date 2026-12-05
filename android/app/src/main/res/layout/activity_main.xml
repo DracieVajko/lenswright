@@ -1013,6 +1013,27 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Recording quality"
+                                android:textColor="@color/lenswright_muted"
+                                android:textSize="11sp" />
+
+                            <Spinner
+                                android:id="@+id/spinnerQuality"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
@@ -1166,6 +1187,28 @@
                             android:layout_marginTop="4dp"
                             android:orientation="horizontal">
 
+                            <Spinner
+                                android:id="@+id/spinnerOutput"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1" />
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/switchDeleteSource"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:text="Delete source"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
+
                             <androidx.appcompat.widget.SwitchCompat
                                 android:id="@+id/switchGemma"
                                 android:layout_width="wrap_content"
@@ -1211,6 +1254,54 @@
                             android:text=""
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Debug console · all actions"
+                                android:textColor="@color/lenswright_text"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnConsoleClear"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:minWidth="0dp"
+                                android:text="Clear"
+                                android:textSize="11sp"
+                                app:cornerRadius="8dp"
+                                app:strokeColor="@color/lenswright_border" />
+                        </LinearLayout>
+
+                        <ScrollView
+                            android:id="@+id/consoleScroll"
+                            android:layout_width="match_parent"
+                            android:layout_height="180dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@color/lenswright_panel"
+                            android:padding="8dp"
+                            android:scrollbars="vertical">
+
+                            <TextView
+                                android:id="@+id/consoleOut"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text=""
+                                android:textColor="@color/lenswright_muted"
+                                android:textIsSelectable="true"
+                                android:textSize="10sp" />
+                        </ScrollView>
 
                         <ScrollView
                             android:id="@+id/transcribeScroll"

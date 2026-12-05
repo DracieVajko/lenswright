@@ -1,7 +1,13 @@
 # Model checklist — what is installed, what works, what to decide
 
-Last inventory: 2026-11-11. Update this file when a model is downloaded,
-removed, or its keep/delete decision changes.
+Last inventory: 2026-11-11; Android audio defaults updated 2026-12-04.
+Update this file when a model is downloaded, removed, or its keep/delete
+decision changes.
+
+Android now defaults to the full `whisper-large-v3-turbo` asset when installed;
+`large-v3`, `q5_0`, `medium`, `small`, `base` and `tiny` are selectable
+optional assets. No on-device load validation was performed for the new
+large variants in this pass.
 
 ## PC (`pc/models`)
 

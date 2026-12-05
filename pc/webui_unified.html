@@ -265,14 +265,14 @@ figure img { width: 100%; display: block; }
 figcaption { font-size: 11px; padding: 10px; color: var(--muted); word-break: break-word; }
 figcaption a, a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-#log { font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; background: var(--input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; min-height: 60px; max-height: 260px; overflow-y: auto; user-select: text; }
+#webConsole { font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; background: var(--input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; min-height: 60px; max-height: 260px; overflow-y: auto; user-select: text; }
 img.preview { max-width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-top: var(--space-2); }
 canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--border); cursor: crosshair; touch-action: none; }
 #txtout, #capout, #toolout { font-size: 13px; background: var(--input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-top: var(--space-3); white-space: pre-wrap; min-height: 48px; }
 .console-panel { background: var(--accent); border-radius: var(--radius-md); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); box-shadow: var(--elev-raised); max-height: 340px; overflow: hidden; }
 .console-panel .eyebrow { color: color-mix(in oklab, var(--accent-on), transparent 45%); }
 .console-panel a { color: var(--accent-on); }
-.console-panel #log { flex: 1; min-height: 180px; background: color-mix(in oklab, var(--accent-on), transparent 94%); border-color: color-mix(in oklab, var(--accent-on), transparent 88%); color: var(--accent-on); }
+.console-panel #webConsole { flex: 1; min-height: 180px; background: color-mix(in oklab, var(--accent-on), transparent 94%); border-color: color-mix(in oklab, var(--accent-on), transparent 88%); color: var(--accent-on); }
 .empty { font-family: var(--font-mono); font-size: 11px; color: var(--muted); border: 1px dashed var(--border); border-radius: var(--radius-sm); padding: var(--space-4); text-align: center; }
 .skeleton { background: var(--skeleton); color: var(--muted); border-radius: var(--radius-sm); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }
@@ -485,11 +485,12 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <div class="row">
 <div><label>Whisper model</label><div class="modelrow"><select id="trmodel" onchange="try{localStorage.setItem('u_trmodel',this.value)}catch(e){}; syncDownloads()"><option value="small">small</option></select><button class="dl" id="dlAudio" onclick="downloadSelected('audio')" style="display:none">Download</button></div><div class="hint" id="dlAudioHint"></div></div>
 <div><label>Language (empty = auto)</label><select id="trlang"><option value="">auto</option><option value="sk">sk</option><option value="cs">cs</option><option value="en">en</option></select></div>
-<div><label>Format</label><select id="trformat"><option value="json" selected>text (json)</option><option value="srt">subtitles (.srt)</option><option value="verbose_json">json + segments</option></select></div>
+<div><label>Output</label><select id="trOutput"><option value="both" selected>transcript + subtitles</option><option value="txt">transcript (.txt)</option><option value="md">transcript (.md)</option><option value="srt">subtitles (.srt)</option><option value="vtt">subtitles (.vtt)</option><option value="json">json</option><option value="verbose_json">json + segments</option></select></div>
 </div>
 <div class="row">
 <div><label><input type="checkbox" id="trsplit"> Split into 30s chunks (remote WhisperApi only)</label></div>
 <div><label><input type="checkbox" id="trvad"> Silero VAD (skip silence; falls back to full audio)</label></div>
+<div><label><input type="checkbox" id="trDelete" disabled> Delete source after success <span class="hint">(folder jobs only)</span></label></div>
 </div>
 <div class="row">
 <div><label>Post-process (configured LLM provider)</label><select id="trpp"><option value="" selected>none</option><option value="cleanup">cleanup (fix spelling/punctuation)</option><option value="translate">translate</option><option value="summarize">summarize</option><option value="rewrite">rewrite</option></select></div>
@@ -520,6 +521,20 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <div><a href="#" id="liveLinkMic" style="display:none;color:var(--accent);font-size:12px" target="_blank" rel="noopener">Open microphone transcript</a></div>
 <div><a href="#" id="liveLinkDevice" style="display:none;color:var(--accent);font-size:12px" target="_blank" rel="noopener">Open device transcript</a></div>
 </div>
+
+<hr style="border:0;border-top:1px solid var(--border2);margin:16px 0 8px">
+<label style="font-size:14px;font-weight:600;color:var(--text);margin:0">Folder batch (PC)</label>
+<div class="hint">Default folder: <code>C:/Users/DracieVajko/Music/Recordings</code>. The browser file picker selects the folder; the path label is informational.</div>
+<div class="row">
+<div style="flex:2"><label>Folder</label><input id="batchFolder" type="text" value="C:/Users/DracieVajko/Music/Recordings"></div>
+<div><label>Folder picker</label><input id="batchFiles" type="file" webkitdirectory multiple accept="audio/*,video/*"></div>
+</div>
+<div class="row">
+<div><button class="go" id="batchRun" onclick="startBatch()">Run folder</button></div>
+<div><button class="go" id="batchCancel" onclick="cancelBatch()" style="background:var(--danger)">Cancel</button></div>
+</div>
+<div class="hint" id="batchProgressText">No batch running.</div>
+<div class="status-block" style="padding:8px"><div id="batchProgress" style="height:6px;width:0%;background:var(--accent);border-radius:99px"></div></div>
 
 <div id="txtout">transcript appears here…</div>
 <a href="#" id="trsave" style="display:none;color:var(--accent);font-size:12px" onclick="saveTranscript();return false">Save transcript</a>
@@ -710,13 +725,13 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <div>
 <div class="panel console-panel">
 <div class="row-between" style="margin-bottom:8px">
-<span class="eyebrow">Console</span>
+<span class="eyebrow">Console · every action</span>
 <span>
 <a class="ico-btn" href="#" onclick="copyLog();return false" style="font-size:11px;margin-right:12px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5h10"/></svg>copy</a>
-<a class="ico-btn" href="#" onclick="clearLog();return false" style="font-size:11px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>clear</a>
+<a class="ico-btn" id="webConsoleClear" href="#" onclick="clearLog();return false" style="font-size:11px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>clear</a>
 </span>
 </div>
-<div id="log" role="log" aria-live="polite">No activity yet. Actions and their results appear here.</div>
+<div id="webConsole" role="log" aria-live="polite">No activity yet. Actions and their results appear here.</div>
 </div>
 <div class="panel" id="recentPanel">
 <div class="row-between" style="margin-bottom:var(--space-3)">
@@ -756,17 +771,57 @@ function toggleTheme(){
   } catch(e){}
 })();
 const LOG_EMPTY = 'No activity yet. Actions and their results appear here.';
-function log(m){
-  const el=document.getElementById('log');
-  const line = new Date().toLocaleTimeString()+' '+m;
-  el.textContent = el.textContent === LOG_EMPTY ? line : line+'\n'+el.textContent;
+const CONSOLE_MAX_LINES = 500;
+function appendConsole(level, action, message){
+  const el=document.getElementById('webConsole');
+  if(!el) return;
+  const ts=new Date().toLocaleTimeString('sk-SK',{hour12:false});
+  const line=`[${ts} ${String(level).toUpperCase()} ${action||'app'}] ${message}`;
+  const body=el.textContent===LOG_EMPTY ? '' : el.textContent;
+  const lines=(body ? body.split('\n') : []);
+  lines.push(line);
+  el.textContent=lines.slice(-CONSOLE_MAX_LINES).join('\n');
+  el.scrollTop=el.scrollHeight;
 }
+function log(m){ appendConsole('INFO','webui',m); }
 async function copyLog(){
-  const t=document.getElementById('log').textContent||'';
+  const t=document.getElementById('webConsole').textContent||'';
   try { await navigator.clipboard.writeText(t); log('console copied to clipboard'); }
   catch(e){ log('clipboard unavailable: '+e+' — select the console text and copy manually'); }
 }
-function clearLog(){ document.getElementById('log').textContent = LOG_EMPTY; }
+function clearLog(){
+  const el=document.getElementById('webConsole');
+  el.textContent=LOG_EMPTY;
+  appendConsole('INFO','console','cleared');
+}
+document.addEventListener('click', (e)=>{
+  const b=e.target.closest('button');
+  if(b) appendConsole('BTN', b.id || (b.textContent||'').trim().slice(0,40), 'clicked');
+}, true);
+document.addEventListener('change', (e)=>{
+  const t=e.target;
+  if(t && (t.tagName==='SELECT' || t.type==='checkbox' || t.type==='file')){
+    const v=t.type==='file' ? `${t.files ? t.files.length : 0} file(s)` : (t.type==='checkbox' ? t.checked : t.value);
+    appendConsole('INFO', t.id || t.name || 'field', `changed → ${v}`);
+  }
+}, true);
+(function(){
+  const nativeFetch=window.fetch.bind(window);
+  window.fetch=async function(input, init){
+    const url=typeof input==='string' ? input : (input && input.url) || '';
+    const method=(init && init.method) || 'GET';
+    appendConsole('INFO','http',`→ ${method} ${url}`);
+    try {
+      const r=await nativeFetch(input, init);
+      appendConsole(r.ok?'SUCCESS':'ERROR','http',`← ${r.status} ${method} ${url}`);
+      return r;
+    } catch(err){
+      appendConsole('ERROR','http',`× ${method} ${url}: ${err && err.message ? err.message : err}`);
+      throw err;
+    }
+  };
+})();
+appendConsole('INFO','app','WebUI loaded');
 
 async function refreshTasks(){
   try {
@@ -1536,8 +1591,11 @@ async function generateTr(){
   const split = document.getElementById('trsplit').checked;
   fd.append('auto_split', split ? 'true' : 'false');
   fd.append('use_vad', document.getElementById('trvad').checked ? 'true' : 'false');
-  const fmt = document.getElementById('trformat').value;
-  fd.append('response_format', fmt);
+  const output = document.getElementById('trOutput').value || 'both';
+  const responseFormat = output === 'both' ? 'json' : output;
+  fd.append('output_format', output);
+  fd.append('response_format', responseFormat);
+  fd.append('delete_source', document.getElementById('trDelete').checked ? 'true' : 'false');
   const pp = document.getElementById('trpp').value;
   if (pp) {
     fd.append('post_process', pp);
@@ -1545,29 +1603,80 @@ async function generateTr(){
     fd.append('post_process_lang', document.getElementById('trpplang').value || 'sk');
   }
   btn.disabled = true; btn.textContent = pp ? 'Transcribing + LLM…' : 'Transcribing…';
-  log('POST /v1/audio/transcriptions model='+model+' file='+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB) split='+split);
+  appendConsole('INFO','transcribe',`POST /v1/audio/transcriptions model=${model} output=${output} file=${f.name} (${(f.size/1024/1024).toFixed(1)} MB)`);
   const t0 = Date.now();
   try {
     const r = await fetch('/v1/audio/transcriptions',{method:'POST',body:fd});
     const secs = ((Date.now()-t0)/1000).toFixed(1);
-    if(fmt === 'srt' || fmt === 'vtt'){
+    if(['txt','md','srt','vtt'].includes(output)){
       const body = await r.text();
-      if(!r.ok){ log('ERROR '+r.status+': '+body.slice(0,300)); alert('Error '+r.status); return; }
-      document.getElementById('txtout').textContent = '['+fmt+' · '+secs+'s]\n'+body;
+      if(!r.ok){ appendConsole('ERROR','transcribe',`HTTP ${r.status}: ${body.slice(0,300)}`); alert('Error '+r.status); return; }
+      document.getElementById('txtout').textContent = `[${output} · ${secs}s]\n${body}`;
       document.getElementById('trsave').style.display='inline';
-      log('subtitles in '+secs+'s ('+body.split('\n').length+' lines)');
+      appendConsole('SUCCESS','transcribe',`${output} written in ${secs}s (${body.split('\n').length} lines)`);
       return;
     }
     const j = await r.json();
-    if(!r.ok){ log('ERROR '+r.status+': '+JSON.stringify(j).slice(0,500)); alert('Error '+r.status); return; }
-    document.getElementById('txtout').textContent = '['+(j.language||'?')+' · '+(j.engine||'?')+' · '+secs+'s]\n'+(j.text||'(empty)');
+    if(!r.ok){ appendConsole('ERROR','transcribe',`HTTP ${r.status}: ${JSON.stringify(j).slice(0,500)}`); alert('Error '+r.status); return; }
+    const outputs = Array.isArray(j.outputs) ? j.outputs : [];
+    document.getElementById('txtout').textContent = '['+(j.language||'?')+' · '+(j.engine||'?')+' · '+secs+'s]\n'+(j.text||'(empty)')+
+      (outputs.length ? '\n\nOutputs:\n'+outputs.map(o=>'- '+o.path).join('\n') : '');
     document.getElementById('trsave').style.display='inline';
-    log('transcribed in '+secs+'s engine='+(j.engine||'?'));
-  } catch(e){ log('ERROR: '+e); } finally {
+    appendConsole('SUCCESS','transcribe',`done in ${secs}s engine=${j.engine||'?'} outputs=${outputs.map(o=>o.path).join(', ')||'none'}`);
+    if(j.deleted_source) appendConsole('WARN','transcribe','source deleted after outputs were saved');
+    if(j.delete_requested && !j.deleted_source) appendConsole('WARN','transcribe','delete requested but ignored (upload has no source path)');
+    (j.warnings||[]).forEach(w=>appendConsole('WARN','transcribe',w));
+  } catch(e){ appendConsole('ERROR','transcribe',String(e)); } finally {
     btn.disabled=false; btn.textContent='Transcribe';
     document.getElementById('trstop').style.display='none';
     refresh();
   }
+}
+
+let batchAbort=null;
+function batchProgress(pct, text){
+  const bar=document.getElementById('batchProgress');
+  const label=document.getElementById('batchProgressText');
+  if(bar) bar.style.width=Math.max(0,Math.min(100,pct))+'%';
+  if(label) label.textContent=text;
+}
+async function startBatch(){
+  const input=document.getElementById('batchFiles');
+  const files=input && input.files ? Array.from(input.files) : [];
+  if(!files.length){ appendConsole('WARN','batch','no folder or files selected'); alert('Choose a folder first'); return; }
+  const output=document.getElementById('trOutput').value || 'both';
+  const batchFmt=['md','srt','json'].includes(output) ? output : 'txt';
+  if(output!==batchFmt) appendConsole('WARN','batch',`${output} is not supported by batch; using ${batchFmt}`);
+  const fd=new FormData();
+  files.forEach(f=>fd.append('files', f, f.name));
+  fd.append('model', document.getElementById('trmodel').value || 'small');
+  fd.append('language', document.getElementById('trlang').value || 'sk');
+  fd.append('output_format', batchFmt);
+  fd.append('response_format', batchFmt === 'json' ? 'json' : 'text');
+  fd.append('auto_split', document.getElementById('trsplit').checked ? 'true' : 'false');
+  fd.append('request_id', rid());
+  batchAbort=new AbortController();
+  const btn=document.getElementById('batchRun'); btn.disabled=true;
+  batchProgress(5,`Uploading ${files.length} file(s)…`);
+  appendConsole('INFO','batch',`start folder=${document.getElementById('batchFolder').value} files=${files.length} model=${fd.get('model')} output=${batchFmt}`);
+  try {
+    const r=await fetch('/v1/audio/transcribe-batch',{method:'POST',body:fd,signal:batchAbort.signal});
+    const j=await r.json();
+    batchProgress(100,`Finished: ${j.successful||0} ok, ${j.failed||0} failed`);
+    appendConsole(r.ok?'SUCCESS':'ERROR','batch',`HTTP ${r.status} total=${j.total||0} successful=${j.successful||0} failed=${j.failed||0}`);
+    (j.results||[]).forEach(x=>appendConsole(x.status==='success'?'SUCCESS':'ERROR','batch',`${x.name}: ${x.status}${x.error?' — '+x.error:''}`));
+    const out=document.getElementById('txtout');
+    if(out) out.textContent='[batch · '+new Date().toLocaleTimeString()+' ]\n'+(j.combined_text||'(no combined text)');
+  } catch(e){
+    if(e && e.name==='AbortError'){ batchProgress(0,'Cancelled.'); appendConsole('WARN','batch','cancelled by user'); }
+    else { batchProgress(0,'Failed.'); appendConsole('ERROR','batch',String(e)); }
+  } finally {
+    btn.disabled=false; batchAbort=null; refresh();
+  }
+}
+function cancelBatch(){
+  if(batchAbort){ batchAbort.abort(); appendConsole('BTN','batch','cancel requested'); }
+  else appendConsole('WARN','batch','no batch running');
 }
 
 // ---- Live transcription (localhost only) ----

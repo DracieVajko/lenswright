@@ -87,12 +87,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var audioFileLabel: TextView
     private lateinit var spinnerModel: android.widget.Spinner
     private lateinit var spinnerLang: android.widget.Spinner
+    private lateinit var spinnerOutput: android.widget.Spinner
+    private lateinit var spinnerQuality: android.widget.Spinner
+    private lateinit var switchDeleteSource: androidx.appcompat.widget.SwitchCompat
     private lateinit var switchGemma: androidx.appcompat.widget.SwitchCompat
     private lateinit var spinnerGemmaMode: android.widget.Spinner
     private lateinit var btnTranscribe: MaterialButton
     private lateinit var transcribeOut: android.widget.EditText
     private lateinit var transcribeProgress: android.widget.ProgressBar
     private lateinit var transcribeStatus: TextView
+    private lateinit var consoleOut: TextView
+    private lateinit var consoleScroll: android.widget.ScrollView
+    private lateinit var btnConsoleClear: MaterialButton
     private lateinit var btnClearTranscript: MaterialButton
     private lateinit var btnPickImage: MaterialButton
     private lateinit var imageFileLabel: TextView
@@ -370,12 +376,29 @@ class MainActivity : AppCompatActivity() {
         audioFileLabel = findViewById(R.id.audioFileLabel)
         spinnerModel = findViewById(R.id.spinnerModel)
         spinnerLang = findViewById(R.id.spinnerLang)
+        spinnerOutput = findViewById(R.id.spinnerOutput)
+        spinnerQuality = findViewById(R.id.spinnerQuality)
+        switchDeleteSource = findViewById(R.id.switchDeleteSource)
         switchGemma = findViewById(R.id.switchGemma)
         spinnerGemmaMode = findViewById(R.id.spinnerGemmaMode)
         btnTranscribe = findViewById(R.id.btnTranscribe)
         transcribeOut = findViewById(R.id.transcribeOut)
         transcribeProgress = findViewById(R.id.transcribeProgress)
         transcribeStatus = findViewById(R.id.transcribeStatus)
+        consoleOut = findViewById(R.id.consoleOut)
+        consoleScroll = findViewById(R.id.consoleScroll)
+        btnConsoleClear = findViewById(R.id.btnConsoleClear)
+        btnConsoleClear.setOnClickListener {
+            ConsoleLogger.clear()
+            consoleOut.text = ""
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_console_clear", "clicked")
+        }
+        ConsoleLogger.setSink { entry -> handler.post { appendConsole(entry) } }
+        ConsoleLogger.log(
+            ConsoleLogger.Level.INFO,
+            "app",
+            "MainActivity created · mode=${AppConfig.connectionMode} host=${AppConfig.remoteHost.ifBlank { "local" }}",
+        )
         btnClearTranscript = findViewById(R.id.btnClearTranscript)
         btnPickImage = findViewById(R.id.btnPickImage)
         imageFileLabel = findViewById(R.id.imageFileLabel)
@@ -997,6 +1020,45 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun refreshAudioModels() {
+        val local = downloader.allAssets().filter { it.kind == "audio" }
+        val mode = AppConfig.connectionMode
+        val previous = spinnerModel.selectedItem?.toString()
+        if (mode == "local") {
+            applyAudioPicker(ModelPicker.build(local, emptyList(), mode, { downloader.isReady(it) }, previous))
+            return
+        }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            val pc = runCatching { PcModelClient.listModels() }.getOrElse { emptyList() }
+            applyAudioPicker(ModelPicker.build(local, pc, mode, { downloader.isReady(it) }, previous))
+        }
+    }
+
+    private fun applyAudioPicker(result: ModelPicker.PickerResult) {
+        val items = if (result.empty) listOf("No installed model")
+        else result.choices.map { it.id }
+        spinnerModel.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, items)
+        spinnerLiveModel.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, items)
+        if (!result.empty) {
+            val index = result.choices.indexOfFirst { it.id == result.selectedId }.coerceAtLeast(0)
+            spinnerModel.setSelection(index)
+            spinnerLiveModel.setSelection(index)
+            transcribeStatus.text = ""
+            btnTranscribe.isEnabled = true
+            ConsoleLogger.log(
+                ConsoleLogger.Level.INFO,
+                "models",
+                "installed audio models: ${result.choices.joinToString { it.id }} · selected=${result.selectedId}",
+            )
+        } else {
+            transcribeStatus.text = "No installed model. Install one in Models."
+            btnTranscribe.isEnabled = false
+            ConsoleLogger.log(ConsoleLogger.Level.WARN, "models", "no installed audio model; transcribe disabled")
+        }
+    }
+
     private fun refreshPcModels() {
         val host = AppConfig.remoteHost.trim()
         if (host.isBlank()) {
@@ -1205,7 +1267,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Curated metadata; never offers an install until a verified package exists. */
     private fun renderCatalogueSection() {
-        val models = runCatching { Catalogue.load(this) }.getOrElse { return }
+        val models = runCatching { Catalogue.loadWithOverlay(this) }.getOrElse { return }
         if (models.isEmpty()) return
         val header = layoutInflater.inflate(R.layout.item_model_section, modelsContainer, false)
         header.findViewById<TextView>(R.id.sectionTitle).text = "Catalogue (Android)"
@@ -1354,6 +1416,7 @@ class MainActivity : AppCompatActivity() {
                 action.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_red))
                 action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
                 action.setOnClickListener {
+                    ConsoleLogger.log(ConsoleLogger.Level.BTN, "model_cancel", asset.id)
                     downloader.cancel(asset.id)
                     log("cancelled ${asset.id}")
                     renderModelRow(asset)
@@ -1406,7 +1469,13 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Remove") { _, _ ->
                 val ok = downloader.uninstall(asset.id)
                 log(if (ok) "removed ${asset.id}" else "remove ${asset.id} FAILED")
+                ConsoleLogger.log(
+                    if (ok) ConsoleLogger.Level.SUCCESS else ConsoleLogger.Level.ERROR,
+                    "model_uninstall",
+                    "${asset.id} ${if (ok) "removed" else "FAILED"}",
+                )
                 renderModelRow(asset)
+                refreshAudioModels()
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -1418,10 +1487,16 @@ class MainActivity : AppCompatActivity() {
             return
         }
         try {
+            ConsoleLogger.log(
+                ConsoleLogger.Level.INFO,
+                "model_download",
+                "enqueue ${asset.id} (${asset.sizeMb} MB, ${asset.files.size} files)",
+            )
             downloader.enqueue(asset)
             log("downloading ${asset.id} (${asset.sizeMb} MB, ${asset.files.size} files)…")
             renderModelRow(asset)
         } catch (e: Exception) {
+            ConsoleLogger.log(ConsoleLogger.Level.ERROR, "model_download", "${asset.id}: ${e.message}")
             log("download ${asset.id} failed: ${e.message}")
         }
     }
@@ -1442,9 +1517,15 @@ class MainActivity : AppCompatActivity() {
                 finishedNotified.add("$assetId:${p.state}")
             ) {
                 val asset = downloader.findAsset(assetId) ?: continue
-                if (p.state == InstallState.DONE) log("${assetId} READY")
-                else log("${assetId} FAILED: ${p.error}")
+                if (p.state == InstallState.DONE) {
+                    log("${assetId} READY")
+                    ConsoleLogger.log(ConsoleLogger.Level.SUCCESS, "model_download", "${assetId} READY")
+                } else {
+                    log("${assetId} FAILED: ${p.error}")
+                    ConsoleLogger.log(ConsoleLogger.Level.ERROR, "model_download", "${assetId} FAILED: ${p.error}")
+                }
                 renderModelRow(asset)
+                refreshAudioModels()
             }
         }
     }
@@ -1593,6 +1674,13 @@ class MainActivity : AppCompatActivity() {
         spinnerLang.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item,
             listOf("sk", "cs", "en", "de", "fr", "es", "it", "pl", "ru", "uk", "hu", "auto"))
+        spinnerOutput.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("both", "txt", "md", "srt", "vtt", "json"))
+        spinnerQuality.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("spare", "standard", "high"))
+        spinnerQuality.setSelection(1)
         spinnerLiveModel.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, audio.map { it.id })
         spinnerLiveLang.adapter = android.widget.ArrayAdapter(
@@ -1649,6 +1737,7 @@ class MainActivity : AppCompatActivity() {
         spinnerConnectionMode.setSelection(connModes.indexOfFirst { it.first == savedMode }.coerceAtLeast(0))
         editRemoteHost.setText(savedHost)
         updateRemoteStatusText()
+        refreshAudioModels()
         if (AppConfig.remoteHost.trim().isNotBlank()) {
             cardPcModels.visibility = View.VISIBLE
             refreshPcModels()
@@ -1726,6 +1815,8 @@ class MainActivity : AppCompatActivity() {
                 AppConfig.connectionMode = mode
                 updateRemoteStatusText()
                 refreshGenerateModels()
+                refreshAudioModels()
+                ConsoleLogger.log(ConsoleLogger.Level.BTN, "connection_mode", mode)
                 log("connection mode -> $mode")
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
@@ -1820,20 +1911,35 @@ class MainActivity : AppCompatActivity() {
 
         settingsReady = true
 
-        btnPickAudio.setOnClickListener { openDocument("*/*", "Recordings", pickAudio) }
+        btnPickAudio.setOnClickListener {
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_pick_audio", "clicked")
+            openDocument("*/*", "Recordings", pickAudio)
+        }
         btnRecordAudio.setOnClickListener { toggleRecording() }
-        btnPickImageCaption.setOnClickListener { openDocument("image/*", "Pictures", pickImage) }
-        btnPickImage.setOnClickListener { openDocument("image/*", "Pictures", pickImage) }
+        btnPickImageCaption.setOnClickListener {
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_pick_caption", "clicked")
+            openDocument("image/*", "Pictures", pickImage)
+        }
+        btnPickImage.setOnClickListener {
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_pick_image", "clicked")
+            openDocument("image/*", "Pictures", pickImage)
+        }
 
         findViewById<View>(R.id.btnSamplePrompts).setOnClickListener { showSamplePrompts() }
         findViewById<View>(R.id.btnAddStyles).setOnClickListener { showStyles() }
-        btnGenerate.setOnClickListener { runGenerate() }
+        btnGenerate.setOnClickListener {
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_generate", "clicked")
+            runGenerate()
+        }
         btnParameters.setOnClickListener { showGenerateParams() }
         genParamsSummary.setOnClickListener { showGenerateParams() }
         btnOpenLibrary.setOnClickListener { openOutputsTab() }
         loadGenerateParams()
         updateParamsSummary()
-        btnTranscribe.setOnClickListener { runTranscribe() }
+        btnTranscribe.setOnClickListener {
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_transcribe", "clicked")
+            runTranscribe()
+        }
         btnLiveStart.setOnClickListener { beginLiveStart() }
         btnLiveStop.setOnClickListener {
             Thread {
@@ -2357,9 +2463,19 @@ class MainActivity : AppCompatActivity() {
         val uri = audioUri ?: run { toast("Pick or record an audio file first"); return }
         val model = spinnerModel.selectedItem?.toString() ?: ""
         val lang = spinnerLang.selectedItem?.toString() ?: "sk"
+        val output = spinnerOutput.selectedItem?.toString() ?: "both"
+        val responseFormat = if (output == "both") "json" else output
+        val deleteRequested = switchDeleteSource.isChecked
+        ConsoleLogger.log(
+            ConsoleLogger.Level.INFO,
+            "transcribe",
+            "start model=$model lang=$lang output=$output deleteSource=$deleteRequested source=$uri",
+        )
         transcribeOut.setText("")
         transcribeStatus.text = "transcribing…"
         transcribeProgress.visibility = android.view.View.VISIBLE
+        transcribeProgress.isIndeterminate = false
+        transcribeProgress.progress = 10
         btnTranscribe.isEnabled = false
         btnSaveTranscript.visibility = android.view.View.GONE
         Thread {
@@ -2377,17 +2493,42 @@ class MainActivity : AppCompatActivity() {
                 return@Thread
             }
             val name = uri.lastPathSegment ?: "audio.wav"
-            handler.post { transcribeStatus.text = "uploading ${bytes.size / 1024} KB…" }
+            handler.post {
+                transcribeStatus.text = "uploading ${bytes.size / 1024} KB…"
+                transcribeProgress.progress = 20
+            }
             val resp = httpMultipart(
-                "http://127.0.0.1:8101/v1/audio/transcriptions",
-                mapOf("model" to model, "language" to lang),
+                "${activeBaseUrl()}/v1/audio/transcriptions",
+                mapOf(
+                    "model" to model,
+                    "language" to lang,
+                    "output_format" to output,
+                    "response_format" to responseFormat,
+                    "delete_source" to deleteRequested.toString(),
+                ),
                 "file", name, "application/octet-stream", bytes,
             )
             handler.post {
                 btnTranscribe.isEnabled = true
-                transcribeProgress.visibility = android.view.View.GONE
+                transcribeProgress.progress = 90
                 if (resp == null) {
+                    transcribeProgress.visibility = android.view.View.GONE
                     transcribeStatus.text = "error: no response"
+                    ConsoleLogger.log(ConsoleLogger.Level.ERROR, "transcribe", "no response")
+                    return@post
+                }
+                if (output in setOf("txt", "md", "srt", "vtt")) {
+                    lastTranscript = resp
+                    transcribeOut.setText(resp)
+                    transcribeStatus.text = "done: ${resp.length} chars ($output)"
+                    transcribeProgress.progress = 100
+                    transcribeProgress.postDelayed({ transcribeProgress.visibility = android.view.View.GONE }, 600)
+                    btnSaveTranscript.visibility = android.view.View.VISIBLE
+                    ConsoleLogger.log(
+                        ConsoleLogger.Level.SUCCESS,
+                        "transcribe",
+                        "done ${resp.length} chars ($output); source kept because delete needs confirmed JSON outputs",
+                    )
                     return@post
                 }
                 try {
@@ -2485,19 +2626,70 @@ class MainActivity : AppCompatActivity() {
                             transcribeProgress.visibility = android.view.View.GONE
                         }
                         lastTranscript = finalText
-                        lastTranscript = finalText
                         transcribeOut.setText(finalText)
                         transcribeStatus.text = "done: ${finalText.length} chars, " +
                             "${j.optInt("chunks", 1)} chunk(s)$ppNote"
+                        val outputPaths = mutableListOf<String>()
+                        val outputArray = j.optJSONArray("outputs")
+                        if (outputArray != null) {
+                            for (i in 0 until outputArray.length()) {
+                                outputArray.optJSONObject(i)?.optString("path")?.takeIf { it.isNotBlank() }
+                                    ?.let { outputPaths.add(it) }
+                            }
+                        }
+                        val deletedByServer = j.optBoolean("deleted_source", false)
+                        if (deleteRequested && !deletedByServer) {
+                            if (DeleteSourceGuard.shouldDelete(true, outputPaths, "done") && deleteSourceUri(uri)) {
+                                ConsoleLogger.log(
+                                    ConsoleLogger.Level.WARN,
+                                    "transcribe",
+                                    "source deleted after outputs: ${outputPaths.joinToString()}",
+                                )
+                            } else {
+                                ConsoleLogger.log(
+                                    ConsoleLogger.Level.WARN,
+                                    "transcribe",
+                                    "delete requested but source kept (no confirmed output path)",
+                                )
+                            }
+                        }
+                        ConsoleLogger.log(
+                            ConsoleLogger.Level.SUCCESS,
+                            "transcribe",
+                            "done ${finalText.length} chars · ${j.optInt("chunks", 1)} chunk(s) · ${j.optString("model", model)}$ppNote",
+                        )
+                        transcribeProgress.progress = 100
+                        transcribeProgress.postDelayed({ transcribeProgress.visibility = android.view.View.GONE }, 600)
                         btnSaveTranscript.visibility = android.view.View.VISIBLE
                     } else {
                         transcribeStatus.text = "error: " + j.optString("error", resp)
+                        ConsoleLogger.log(
+                            ConsoleLogger.Level.ERROR,
+                            "transcribe",
+                            "server error: ${j.optString("error", resp).take(300)}",
+                        )
                     }
                 } catch (e: Exception) {
                     transcribeStatus.text = "error: ${e.message}"
+                    ConsoleLogger.log(ConsoleLogger.Level.ERROR, "transcribe", "parse error: ${e.message}")
                 }
             }
         }.start()
+    }
+
+    private fun deleteSourceUri(uri: android.net.Uri): Boolean {
+        return try {
+            val ok = if (uri.scheme == "file") {
+                uri.path?.let { java.io.File(it).delete() } ?: false
+            } else {
+                contentResolver.delete(uri, null, null) > 0
+            }
+            if (ok) audioUri = null
+            ok
+        } catch (e: Exception) {
+            ConsoleLogger.log(ConsoleLogger.Level.ERROR, "transcribe", "delete source failed: ${e.message}")
+            false
+        }
     }
 
     private fun toggleRecording() {
@@ -2523,21 +2715,44 @@ class MainActivity : AppCompatActivity() {
                 @Suppress("DEPRECATION")
                 android.media.MediaRecorder()
             }
-            mediaRecorder!!.apply {
-                setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
-                setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
-                setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
-                setAudioEncodingBitRate(128000)
-                setAudioSamplingRate(44100)
-                setOutputFile(recordingFile!!.absolutePath)
-                prepare()
-                start()
+            val requestedQuality = spinnerQuality.selectedItem?.toString() ?: "standard"
+            var (bitRate, sampleRate) = RecordingQuality.preset(requestedQuality)
+            fun configure(br: Int, sr: Int) {
+                mediaRecorder!!.apply {
+                    setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+                    setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+                    setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+                    setAudioEncodingBitRate(br)
+                    setAudioSamplingRate(sr)
+                    setOutputFile(recordingFile!!.absolutePath)
+                }
             }
+            try {
+                configure(bitRate, sampleRate)
+                mediaRecorder!!.prepare()
+            } catch (e: Exception) {
+                ConsoleLogger.log(
+                    ConsoleLogger.Level.WARN,
+                    "recording",
+                    "quality $requestedQuality failed (${e.message}); falling back to standard",
+                )
+                bitRate = 128000
+                sampleRate = 44100
+                configure(bitRate, sampleRate)
+                mediaRecorder!!.prepare()
+            }
+            mediaRecorder!!.start()
             isRecording = true
             btnRecordAudio.text = "Stop"
-            audioFileLabel.text = "recording..."
+            audioFileLabel.text = "recording... ($requestedQuality ${bitRate / 1000} kbps / ${sampleRate / 1000} kHz)"
+            ConsoleLogger.log(
+                ConsoleLogger.Level.SUCCESS,
+                "recording",
+                "started → ${recordingFile?.name} · $requestedQuality ${bitRate / 1000} kbps / $sampleRate Hz",
+            )
             toast("Recording started")
         } catch (e: Exception) {
+            ConsoleLogger.log(ConsoleLogger.Level.ERROR, "recording", "start failed: ${e.message}")
             toast("record failed: ${e.message}")
             mediaRecorder?.release()
             mediaRecorder = null
@@ -2567,8 +2782,10 @@ class MainActivity : AppCompatActivity() {
         if (f != null && f.exists() && f.length() > 0) {
             audioUri = android.net.Uri.fromFile(f)
             audioFileLabel.text = "recorded: ${f.name} (${f.length() / 1024} KB)"
+            ConsoleLogger.log(ConsoleLogger.Level.SUCCESS, "recording", "saved ${f.name} (${f.length() / 1024} KB)")
             toast("Recording saved, ready to transcribe")
         } else {
+            ConsoleLogger.log(ConsoleLogger.Level.WARN, "recording", "empty recording discarded")
             toast("recording empty")
             f?.delete()
         }
@@ -3016,6 +3233,7 @@ class MainActivity : AppCompatActivity() {
     // ---------- log ----------
 
     private fun log(msg: String) {
+        ConsoleLogger.log(ConsoleLogger.Level.INFO, "activity", msg)
         val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
         logLines.addFirst("$ts  $msg")
         // keep full history since app start (no 40-line cap)
@@ -3044,6 +3262,14 @@ class MainActivity : AppCompatActivity() {
         "sk" -> "Slovak"; "cs" -> "Czech"; "en" -> "English"; "de" -> "German"
         "fr" -> "French"; "es" -> "Spanish"; "it" -> "Italian"; "pl" -> "Polish"
         "ru" -> "Russian"; "uk" -> "Ukrainian"; "hu" -> "Hungarian"; else -> code
+    }
+
+    private fun appendConsole(entry: ConsoleLogger.Entry) {
+        consoleOut.append("${entry.ts} ${entry.level.name} ${entry.action}: ${entry.message}\n")
+        if (consoleOut.text.length > 60000) {
+            consoleOut.text = consoleOut.text.takeLast(60000)
+        }
+        consoleScroll.post { consoleScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()

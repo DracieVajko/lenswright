@@ -996,6 +996,51 @@ def _plain_text_response(text: str, ext: str, rid: str, engine: str, language: s
     return resp
 
 
+def _resolve_output_format(response_format: str, output_format: str) -> str:
+    """Resolve Lenswright output_format with OpenAI response_format compatibility."""
+    fmt = (response_format or "json").strip().lower()
+    out = (output_format or "txt").strip().lower()
+    if out not in ("txt", "md", "srt", "vtt", "json", "verbose_json", "both"):
+        out = "txt"
+    if out == "txt":
+        if fmt in ("json", "verbose_json"):
+            out = "json"
+        elif fmt == "text":
+            out = "txt"
+        elif fmt in ("srt", "vtt"):
+            out = fmt
+    return out
+
+
+def _delete_source_if_allowed(path: Path | None, delete_requested: bool,
+                              outputs: list[dict], job_state: str) -> bool:
+    """Delete a real source only after a successful job produced an artifact."""
+    if path is None or not delete_requested or job_state != "done":
+        return False
+    if not outputs or not any(int(o.get("size", 0) or 0) > 0 for o in outputs):
+        return False
+    try:
+        Path(path).unlink(missing_ok=True)
+        return True
+    except OSError as exc:
+        logger.warning("delete_source failed for %s: %s", path, exc)
+        return False
+
+
+def _text_and_headers(text: str, ext: str, rid: str, engine: str,
+                      language: str, delete_path: Path | None,
+                      delete_requested: bool) -> PlainTextResponse:
+    meta = _store_output("text", ext, text.encode("utf-8"), rid)
+    deleted = _delete_source_if_allowed(delete_path, delete_requested, [meta], "done")
+    resp = PlainTextResponse(text)
+    resp.headers["X-Output-Path"] = meta["path"]
+    resp.headers["X-Engine"] = engine
+    resp.headers["X-Language"] = language or "unknown"
+    resp.headers["X-Deleted-Source"] = "true" if deleted else "false"
+    resp.headers["X-Delete-Requested"] = "true" if delete_requested else "false"
+    return resp
+
+
 def _store_b64(kind: str, ext: str, b64: str, rid: str = "") -> dict:
     try:
         raw = base64.b64decode(b64)
@@ -1351,10 +1396,11 @@ async def transcriptions(
     ai_provider: str = Form(default=""),
     ai_model: str = Form(default=""),
     # --- New OCR/transcription options ---
-    output_format: str = Form(default="txt"),       # txt, md, srt, json
+    output_format: str = Form(default="txt"),       # txt, md, srt, vtt, json, both
     use_vad: bool = Form(default=False),            # use Silero VAD to pre-filter speech segments
     post_process_operation: str = Form(default=""), # summary, cleanup, grammar, list, translate, rewrite, meeting_notes
     translation: bool = Form(default=False),         # /v1/audio/translations
+    delete_source: bool = Form(default=False),      # folder jobs only; uploads have no source path
     ):  # End of parameter list
     # Called directly (translations) FastAPI defaults are still Form objects.
     if not isinstance(request_id, str):
@@ -1375,6 +1421,8 @@ async def transcriptions(
         response_format = "json"
     if not isinstance(output_format, str):
         output_format = "txt"
+    if not isinstance(delete_source, bool):
+        delete_source = False
     if not isinstance(post_process, str):
         post_process = ""
     if not isinstance(post_process_lang, str):
@@ -1586,29 +1634,44 @@ async def transcriptions(
         else:
             action_results = []
         _job_finish(rid, "done")
-        fmt = (response_format or "json").strip().lower()
-        output_format_param = (output_format or "txt").strip().lower()
-        if output_format_param not in ("txt", "md", "srt", "json"):
-            output_format_param = "txt"
-        # OpenAI-compatible clients send response_format=json/text; honour it
-        # when the Lenswright-specific output_format was left at its default.
-        if (output_format or "txt").strip().lower() == "txt":
-            if fmt in ("json", "verbose_json"):
-                output_format_param = "json"
-            elif fmt == "text":
-                output_format_param = "txt"
+        output_format_param = _resolve_output_format(response_format, output_format)
+        warnings: list[str] = []
+        if delete_source:
+            warnings.append("delete_source ignored: uploads have no source path")
         # Build segments list from text if no segments (e.g., whisper-service)
         if not segments and text:
             segments = [{"text": text, "start": 0.0, "end": duration_hint or 0.0}]
-        # Format output
-        if output_format_param == "json":
+        duration = get_audio_duration(Path(tmp)) if tmp else 0.0
+        # Format output. `both` is the only JSON-shaped multi-artifact response;
+        # single-format text responses keep the OpenAI-compatible plain body.
+        if output_format_param == "both":
+            txt_body = format_transcription(segments, "txt", language or "unknown")
+            srt_body = format_transcription(segments, "srt", language or "unknown")
+            txt_meta = _store_output("text", ".txt", txt_body.encode("utf-8"), rid)
+            srt_meta = _store_output("text", ".srt", srt_body.encode("utf-8"), rid)
+            return {
+                "text": text,
+                "language": lang,
+                "engine": engine,
+                "duration": duration,
+                "segments": segments,
+                "outputs": [txt_meta, srt_meta],
+                "deleted_source": False,
+                "delete_requested": bool(delete_source),
+                "warnings": warnings,
+                "actions": action_results if action_results else [],
+            }
+        if output_format_param in ("json", "verbose_json"):
             resp_data = {
                 "text": text,
                 "language": lang,
                 "engine": engine,
-                "duration": get_audio_duration(Path(tmp)) if tmp else 0.0,
+                "duration": duration,
                 "segments": segments,
                 "outputs": [],
+                "deleted_source": False,
+                "delete_requested": bool(delete_source),
+                "warnings": warnings,
                 "actions": action_results if action_results else [],
             }
             payload = {k: v for k, v in resp_data.items() if k != "outputs"}
@@ -1619,36 +1682,30 @@ async def transcriptions(
             )
             resp_data["outputs"] = [meta]
             return resp_data
-        elif output_format_param == "txt":
-            return _plain_text_response(
-                format_transcription(segments, "txt", language or "unknown"),
-                ".txt", rid, engine, language)
-        elif output_format_param == "md":
-            return _plain_text_response(
-                format_transcription(segments, "md", language or "unknown"),
-                ".md", rid, engine, language)
-        elif output_format_param == "srt":
-            return _plain_text_response(
-                format_transcription(segments, "srt", language or "unknown"),
-                ".srt", rid, engine, language)
-        else:  # json default
-            resp_data = {
-                "text": text,
-                "language": lang,
-                "engine": engine,
-                "duration": get_audio_duration(Path(tmp)) if tmp else 0.0,
-                "segments": segments,
-                "outputs": [],
-                "actions": action_results if action_results else [],
-            }
-            payload = {k: v for k, v in resp_data.items() if k != "outputs"}
-            meta = _store_output(
-                "text", ".json",
-                json.dumps(payload, ensure_ascii=False, indent=1).encode("utf-8"),
-                rid,
-            )
-            resp_data["outputs"] = [meta]
-            return resp_data
+        if output_format_param == "txt":
+            body = format_transcription(segments, "txt", language or "unknown")
+            return _text_and_headers(body, ".txt", rid, engine, language, None, bool(delete_source))
+        if output_format_param == "md":
+            body = format_transcription(segments, "md", language or "unknown")
+            return _text_and_headers(body, ".md", rid, engine, language, None, bool(delete_source))
+        if output_format_param == "srt":
+            body = format_transcription(segments, "srt", language or "unknown")
+            return _text_and_headers(body, ".srt", rid, engine, language, None, bool(delete_source))
+        if output_format_param == "vtt":
+            body = _segments_to_vtt(segments)
+            return _text_and_headers(body, ".vtt", rid, engine, language, None, bool(delete_source))
+        # Unreachable after _resolve_output_format; keep a JSON fallback.
+        resp_data = {
+            "text": text, "language": lang, "engine": engine,
+            "duration": duration, "segments": segments, "outputs": [],
+            "deleted_source": False, "delete_requested": bool(delete_source),
+            "warnings": warnings, "actions": action_results if action_results else [],
+        }
+        payload = {k: v for k, v in resp_data.items() if k != "outputs"}
+        meta = _store_output("text", ".json",
+                             json.dumps(payload, ensure_ascii=False, indent=1).encode("utf-8"), rid)
+        resp_data["outputs"] = [meta]
+        return resp_data
     except JobCancelled:
         _job_finish(rid, "cancelled")
         return JSONResponse(status_code=409, content={
