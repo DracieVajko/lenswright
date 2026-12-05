@@ -189,7 +189,7 @@ release and an Android AAB must be measured separately.
 
 ### Verification after changes
 
-- PC: `python -m pytest pc/tests -q` → **392 passed, 3 skipped**.
+- PC: `python -m pytest pc/tests -q` → **393 passed, 3 skipped**.
 - Android: `:app:testDebugUnitTest :app:assembleDebug` → **BUILD SUCCESSFUL**.
 - Android lint: `:app:lintDebug` → **BUILD SUCCESSFUL**, 0 errors, 308 warnings.
 - Catalogue hygiene: **4 passed**.
