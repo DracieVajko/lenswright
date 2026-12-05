@@ -48,6 +48,14 @@ pc/unified/
   resident_model.py             single-resident gate + idle unload
   model_catalog.py            PC install/uninstall/state (pc/download_models.py)
   model_finder.py              HF search + custom URL add/delete
+  catalogue.py                 curated catalogue + additions overlay
+  runtime_registry.py          runtime manifests/inventory
+  runtime_packages.py          optional package staging/rollback
+  device_profile.py            PC device profile
+  compatibility.py             conservative compatibility evaluation
+  doctor.py                    read-only diagnostics
+  benchmarks.py                reproducible benchmark records
+  studios.py                   Creative Studio bundles and brief scoring
   upscale.py                   Real-ESRGAN (torch) or Pillow fallback
   vlm.py                       Qwen3-VL-2B caption/chat (shared OCR engine)
   ocr_engine.py                OCR/VLM engine residency
@@ -62,12 +70,16 @@ pc/unified/
   ffmpeg_pre.py                normalize audio/video for whisper
   ytdlp.py                     download audio from URL
 pc/download_models.py             PC model download tasks (snapshot/file/url)
-models/                        PC weights (not committed)
+pc/models/                     PC weights (not committed)
 testdata/                      sample images/audio/video/prompts
 android/
   app/src/main/java/eu/dracievajko/lenswright/  # applicationId stays eu.odysseus.diffusion by design
-    MainActivity.kt            UI (11 tabs, actions, library) + DiffusionService
+    MainActivity.kt            UI (11 tabs, actions, library, console) + DiffusionService
     ApiServer.kt               Ktor routes + request/response contract
+    AudioContract.kt           output/delete/quality pure contract
+    ConsoleLogger.kt           app-wide bounded console + redaction
+    ModelPicker.kt             installed-only picker logic
+    Catalogue.kt               Android catalogue + overlay
     EngineRelease.kt           single release owner for native engines
     LiveCapture.kt             mic/device capture + realtime sockets
     LcmOnnxEngine.kt           ONNX LCM pipeline + inpaint/harmonize
@@ -77,6 +89,7 @@ android/
     ModelManager.kt            single-resident gate (mirrors resident_model.py)
     WhisperLib.kt              whisper.cpp JNI wrapper
     AudioDecoder.kt            MediaCodec/WAV -> 16 kHz PCM
+    TaskWorker.kt              SAF folder transcription pipeline
     AppConfig.kt               acceleration/token/LLM settings
   smolvlm/                    # native VLM module (llama.cpp JNI bridge for SmolVLM2)
 ```
@@ -87,8 +100,8 @@ android/
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/health` | status, loaded model, available models |
-| GET | `/v1/models` | model list + kinds |
+| GET | `/health`, `/healthz` | status, loaded model, RAM, engines |
+| GET | `/v1/models` | installable model list + kinds |
 | GET | `/v1/models/catalog` | catalog + install state + engine |
 | POST | `/v1/models/install` | start download `{"id": ...}` |
 | GET | `/v1/models/progress/{id}` | download progress |
@@ -97,27 +110,75 @@ android/
 | POST | `/v1/models/add` | custom model (PC: `repo_id`; Android: `url`) |
 | GET | `/v1/models/custom` | custom models |
 | POST | `/v1/models/delete` | delete custom model |
+| GET | `/v1/models/warm`, `/v1/models/warm/{id}` | warm-up state |
+| GET | `/v1/catalogue/models`, `/v1/catalogue/categories` | curated metadata, filters, aliases |
+| GET | `/v1/catalogue/models/{id}/compatibility` | device-fit evaluation |
+| GET | `/v1/runtimes`, `/v1/runtimes/catalog` | runtime inventory |
+| GET | `/v1/runtime-packages` | optional runtime packages |
+| GET | `/v1/device/profile` | structured PC/Android device profile |
+| GET | `/v1/doctor` | read-only diagnostics and evidence |
+| GET | `/v1/benchmarks` | reproducible benchmark records |
+| GET | `/v1/studios`, `/v1/studios/recommend` | Creative Studio bundles and brief scoring |
 | POST | `/v1/images/generations` | txt2img |
 | POST | `/v1/images/edits` | img2img (multipart) |
 | POST | `/v1/images/inpaint` | inpaint with mask |
+| POST | `/v1/images/outpaint` | edge-replicated padding |
 | POST | `/v1/images/harmonize` | color match + seam fix |
 | POST | `/v1/images/upscale` | upscale |
 | POST | `/v1/images/caption` | VLM caption |
+| POST | `/v1/images/colorize`, `/restore`, `/face-restore` | color/restore operations |
 | POST | `/v1/chat/completions` | VLM chat |
-| POST | `/v1/audio/transcriptions` | speech to text |
+| POST | `/v1/audio/transcriptions` | speech to text, output formats |
 | POST | `/v1/audio/translations` | speech to English |
+| POST | `/v1/audio/transcribe-batch` | multi-file upload batch |
+| GET | `/v1/jobs/{id}`, `/v1/jobs/{id}/cancel` | progress and cancellation |
+| GET | `/v1/outputs`, `/v1/outputs/{path}` | stored artifacts |
 | POST | `/v1/live/sessions` | create a live session + two empty text files |
 | POST | `/v1/live/sessions/{sid}/append` | append one transcript line (`mic`/`device`) |
 | POST | `/v1/live/sessions/{sid}/close` | flush and close both files |
 | GET | `/v1/live/sessions/{sid}` | status, per-source line counts, descriptors |
 | GET | `/v1/ffmpeg/presets` | preset catalog |
-| POST | `/v1/ffmpeg/{op}` | convert/trim/compress/extract/info |
+| POST | `/v1/ffmpeg/{op}` | convert/trim/compress/extract/run/info |
 | GET | `/v1/settings` | runtime info |
+| GET | `/v1/tasks`, `/v1/tasks/{id}` | scheduled folder jobs |
+| GET | `/webui` | PC WebUI |
 
 Common JSON shapes:
 - `generations`: `{prompt, negative_prompt, guidance, size, quality, n, steps, seed, request_id}`
 - `inpaint`: `{image, mask, prompt, negative_prompt, guidance, mode, color, strength, steps, width, height}`
-- error: `{"error": "...", "reason": "...", "needed_mb": -1, "free_mb": -1}`
+- `transcription`: `{text, language, engine, model, requested_model, duration, segments, outputs, deleted_source, delete_requested, warnings}`
+- `error`: `{"error": "...", "reason": "...", "needed_mb": -1, "free_mb": -1}`
+
+### 3.1 Transcription contract
+
+Both products return transcript artifacts and subtitles from the same request:
+
+- `output_format`: `txt`, `md`, `srt`, `vtt`, `json`, `verbose_json`, `both`.
+- `both` = `.txt` + `.srt`; other formats are separate.
+- `delete_source` is true only when the app owns the source path/URI. A
+  browser upload has no source path, so the PC single-file form disables it.
+- Deletion requires at least one stored, non-empty output and `state=done`.
+  Failure, cancel, 409 and 500 never delete.
+- Progress is reported through `/v1/jobs/{id}`; Android local jobs use an in-app
+  progress bus and remote jobs poll PC jobs.
+- The PC folder runner (`pc/scripts/transcribe_recordings.py`) writes
+  `.txt/.srt/.json/.digest.md` and uses a quality gate; it deletes only when all
+  four artifacts exist.
+
+### 3.2 Catalogue and evidence vocabulary
+
+- Install sources of truth remain `pc/download_models.py`,
+  `pc/unified/model_catalog.py` and Android `ModelCatalog.kt`.
+- Curated records live in `data/catalogue/` and are metadata only:
+  `catalogue_only=true`, `installable=false`.
+- Additions live in `data/catalogue/additions.json` and
+  `android/app/src/main/assets/catalogue/additions.json`, merged after the
+  byte-identical Playwright snapshot.
+- Evidence states are `DETECTED`, `API_AVAILABLE`, `RUNTIME_INSTALLED`,
+  `INITIALIZED`, `EXECUTED`, `VALIDATED`; only `VALIDATED` means confirmed
+  support.
+- Liquid Fusion VL 2B is downloadable (`Q4_K_M + mmproj`) but
+  `runtime_pending`; Qwen-Audio-3.1 is cloud/API-only.
 
 ---
 
@@ -289,10 +350,15 @@ release memory:
 2. `handleAudio` splits the PCM into **30 s chunks** when needed.
 3. `WhisperLib` (JNI `libwhisper_jni.so`) runs whisper.cpp with the GGML model.
 4. Text chunks are concatenated; the response includes `model`, `chunks`,
-   `duration`, `auto_split`.
+   `duration`, `auto_split`, `outputs`, `deleted_source`, `delete_requested` and
+   `warnings`.
+5. `output_format` selects txt/md/srt/vtt/json/verbose_json/both. The `both`
+   branch writes `.txt` + `.srt`; segment mode feeds the subtitle builders.
+6. The UI deletes the selected URI only after a confirmed output list; the
+   server never assumes it owns a client URI.
 
-Default model: `whisper-large-v3-turbo-q5_0` (547 MB). If the requested model is
-not installed, the smallest installed audio model is used.
+Default model: full `whisper-large-v3-turbo` (1.55 GB). If it is not installed,
+the smallest installed audio model is used and the substitution is logged.
 
 ### 5.5 Image pipeline
 

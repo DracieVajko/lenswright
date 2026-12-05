@@ -1,111 +1,177 @@
-# Odysseus Diffusion — Android scaffold (Kotlin + Ktor, same-contract)
+# Lenswright for Android
 
-Local inference server on the phone. Same contract as `docs/ODYSSEUS-CONTRACT.md`
-+ `POST /v1/images/upscale` + `POST /v1/audio/*` (see `contract-compat.md`).
-Base: `http://<phone>:8101`. Authentication is off by default; the Settings
-token gates `/v1/*` with `Authorization: Bearer <token>` (`/health` stays
-open). Keep the phone on a trusted LAN or tailnet.
+A fully native, local-first AI app and on-device server. It does **not** require
+the PC product and does not ship a WebUI. Models are downloaded on demand and the
+app works offline afterwards. Optional Local / Remote / Auto modes can forward
+heavy non-live requests to a PC server.
 
-## Research verdicts (binding, from the 2026-10-15 plan)
+- Runtime: Kotlin, Ktor, ONNX Runtime, whisper.cpp, LiteRT-LM, llama.cpp
+- Package name: `eu.odysseus.diffusion` (kept for upgrade compatibility)
+- Kotlin namespace: `eu.dracievajko.lenswright`
+- Minimum Android: 10 (API 29)
+- ABI: `arm64-v8a`
+- Current release: see `VERSION` in the repository root
 
-| Decision | Reason |
+## Features
+
+| Area | Current implementation |
 |---|---|
-| Image model: **LCM-Dreamshaper INT8 (NCNN/Vulkan)** = main candidate — **source NOT YET VERIFIED** | The only SD1.5 + LCM combo that actually runs on mobile within the RAM limit; the `ncnn/lcm-...` repo does not exist (404), the URL will be added only with evidence |
-| Steps cap **4–8** on mobile (LCM mode) | More steps = OOM + minutes on Adreno/Mali; the server caps it |
-| Backend **NCNN + Vulkan**, NOT NNAPI | NNAPI is deprecated / inconsistent on SD operators |
-| Audio model: **whisper small q5_1 minimum for SK** (whisper.cpp JNI, PIN in `ModelCatalog`) | tiny/base have unusable WER for Slovak; q5_0 for small does not exist |
-| ffmpeg-kit: **REMOVED** (ruling 2026-10-16) | Min artifacts pulled from Central (404), JitPack 401; decoding is handled by `AudioDecoder` (MediaCodec), zero license risk |
-| SD-Turbo: non-commercial license — NOT default | Only as an opt-in experiment |
-| SSD-1B / SDXL / PaliGemma-3B / Moondream2: **PC-only / V2 at the earliest** | They do not fit into the ~3–4 GB mobile budget; SmolVLM2 is the Android caption/chat runtime |
+| Image generation | ONNX Runtime LCM-Dreamshaper / LCM-SD 1.5 |
+| Edits / inpaint / harmonize / outpaint | ONNX Runtime + latent/CPU image operations |
+| Upscale | Real-ESRGAN NCNN or ONNX when weights are installed |
+| Colorize | DeOldify / DDColor ONNX |
+| Transcription | whisper.cpp JNI, 30 s auto-split chunks |
+| Subtitles | SRT/VTT, transcript + subtitles, JSON/verbose segments |
+| Recording | AAC quality presets: spare / standard / high |
+| Source deletion | Optional, only after confirmed output |
+| OCR | Xiaomi-OCR-0 via LiteRT-LM (arm64, CPU) |
+| Caption / chat | SmolVLM2 via bundled llama.cpp VLM runtime when model is installed |
+| Realtime | OpenAI transcription WebSocket `/v1/realtime` |
+| Live capture | Microphone + device playback capture, separate transcript files |
+| Media tools | MediaCodec/MediaMuxer convert, trim, compress, extract |
+| Models | Lazy, resumable, SHA-256 checked where pinned, `.READY` manifests |
+| Catalogue | Curated Android records + verified install assets |
+| Tasks | WorkManager SAF-folder transcription, optional source deletion |
+| Remote | Local / Remote / Auto with PC `/v1` forwarding |
 
-## RAM budget (why single-resident even on mobile)
+## Build
 
-SD INT8 (~2.5 GB) + Whisper small (~350 MB) + Real-ESRGAN (~150 MB) at once
-exceed the 12 GB limit of the phone together with the other apps. `ModelManager`
-therefore keeps **max 1 heavy model resident**; switching = unload + load,
-concurrent requests during a load get `503 loading` (retry_after 30), not
-corrupt output.
-
-## Models are NOT in the APK
-
-The APK contains only code. Weights are downloaded on first launch via the
-`ModelDownloader` stub into `app/files/models/` (DownloadManager + checksum +
-resume). Without a downloaded model the server returns `503 will-not-load`.
-
-## Structure
-
-```
-android/
-  settings.gradle.kts
-  build.gradle.kts            # root (AGP versions)
-  gradle.properties
-  app/build.gradle.kts        # Min/LGPL deps, abiFilters
-  app/src/main/AndroidManifest.xml
-  app/src/main/java/eu/dracievajko/lenswright/
-    MainActivity.kt           # UI: 11 tabs, actions, live capture, library
-    ApiServer.kt              # Ktor routes, same paths as server :8101
-    EngineRelease.kt          # single release owner for native engines
-    LiveCapture.kt            # mic/device capture + realtime sockets
-    ModelCatalog.kt           # verified model URLs and file lists
-    ModelDownloader.kt        # resumable downloads + install state
-    ModelManager.kt           # single-resident gate (mirrors pc/unified/resident_model.py)
-    # 35 Kotlin files total; this list shows the entry points
-  contract-compat.md          # curl compatibility checklist
-  README.md                   # this file
-```
-
-## Build (verified locally: BUILD SUCCESSFUL, 35 tasks)
+Requirements: JDK 17, Android SDK 34, Gradle wrapper 8.10.2. NDK r27 and CMake
+3.22.1 are needed for whisper.cpp/Real-ESRGAN native builds; without them the app
+still builds and the native engines return an honest 503.
 
 ```powershell
 cd android
-.\gradlew.bat :app:assembleDebug
-adb install app/build/outputs/apk/debug/app-debug.apk
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --no-daemon
+adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-The Gradle wrapper is PINned to 8.10.2 (AGP 8.5.2 cannot handle Gradle 9.x).
-Important: **the Gradle JDK must be 17** (Android Studio → Settings → Build Tools
-→ Gradle → Gradle JDK). With JDK 25 `:app:compileDebugKotlin` fails
-(`IllegalArgumentException: 25.0.3` in the Kotlin daemon). APK ~24 MB, without models.
+Lint:
 
-## Native JNI build (whisper.cpp, arm64-v8a)
+```powershell
+.\gradlew.bat :app:lintDebug --no-daemon
+```
+
+Last verified locally: unit tests and debug APK **BUILD SUCCESSFUL**; lint
+**0 errors** with warnings.
+
+If the native sources are missing:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/fetch_third_party.ps1
+powershell -ExecutionPolicy Bypass -File tools/fetch_ncnn.ps1
+```
+
+## First run
+
+1. Open **Server** and press **START**.
+2. Open **Models** and install the model families you need.
+3. Open **Transcribe**, choose a file or record audio, choose output and quality,
+   then run.
+4. Everything works offline after the model download.
+
+Model weights are never in the APK. A missing model or runtime returns `503` with
+a reason rather than falling back silently.
+
+## Model catalogue
+
+The install source of truth is `ModelCatalog.kt`. Every entry has an exact file
+list, size and (where available) SHA-256. The curated catalogue in
+`assets/catalogue/android_catalogue.json` is metadata-only; additions live in
+`assets/catalogue/additions.json`.
+
+Key audio assets:
+
+| Asset | Size | Notes |
+|---|---:|---|
+| `whisper-large-v3-turbo` | 1.55 GB | default full turbo |
+| `whisper-large-v3` | 2.95 GB | highest accuracy, high RAM |
+| `whisper-large-v3-turbo-q5_0` | 547 MB | fast fallback |
+| `whisper-medium` | 1.5 GB | balanced |
+| `whisper-small` | 465 MB | lower memory |
+| `whisper-base` | 141 MB | fastest useful baseline |
+| `whisper-tiny` | 74 MB | minimum footprint |
+
+**Liquid Fusion VL 2B** (`Q4_K_M + mmproj`) is downloadable and hash-pinned but
+marked `runtime_pending`: llama.cpp LFM3-VL support is still in upstream review.
+Its benchmark figures are self-reported, not measured here.
+
+**Qwen-Audio-3.1** is a cloud/API-only product with no open weights; it is not a
+local Android model.
+
+See [`docs/ANDROID-DOWNLOAD-CATALOGUE.md`](../docs/ANDROID-DOWNLOAD-CATALOGUE.md)
+and [`docs/RUNTIME-CATALOGUE-CHECKLIST.md`](../docs/RUNTIME-CATALOGUE-CHECKLIST.md).
+
+## UI
+
+Native tab bar: **Server / Generate / Transcribe / Upscale / Caption / Edit &
+Inpaint / Tools / Tasks / Outputs / Models / Settings**.
+
+- **Transcribe:** installed-only model picker, language, output format, quality,
+  VAD/auto-split, delete-source toggle, progress and a scrollable debug console.
+- **Models:** collapsible sections, install/uninstall/cancel, download progress,
+  installed-only use in task pickers, custom URL models, obsolete-download cleanup.
+- **Console:** bounded app-wide history mirrored to Logcat; redacts bearer tokens
+  and API keys.
+- **Outputs:** search, filter, preview, share/delete.
+
+## API
+
+Base: `http://<phone>:8101`. The app binds `0.0.0.0:8101` so LAN clients can
+attach. Authentication is off by default; set a token in Settings to require
+`Authorization: Bearer <token>` on `/v1/*`; `/health` stays open.
+
+Core routes:
+
+```text
+GET  /health
+GET  /v1/models
+GET  /v1/models/catalog
+POST /v1/models/install | uninstall | cancel | add | delete
+GET  /v1/models/progress/{id}
+
+POST /v1/images/generations | edits | inpaint | outpaint | upscale | caption | ocr | colorize
+POST /v1/audio/transcriptions | translations
+POST /v1/chat/completions
+POST /v1/batch
+GET  /v1/ffmpeg/presets
+POST /v1/ffmpeg/{op}
+WS   /v1/realtime
+```
+
+Transcription uses `response_format` and `output_format` (`txt`, `md`, `srt`,
+`vtt`, `json`, `both`). `delete_source` is advisory to the app; the Android server
+returns artifacts, and the UI deletes the picked/recorded URI only after a
+confirmed JSON output list.
+
+Features that cannot run on the phone return `503` with a reason, including
+PC-only OCR models, video upscale and optional ASR engines other than whisper.cpp.
+
+## Local / Remote / Auto
+
+- **Local:** all work stays on the phone (default).
+- **Remote:** non-live requests forward to the configured PC server; an
+  unreachable PC returns 502 instead of silently running locally.
+- **Auto:** tries the PC first and falls back to local only when the PC is
+  unreachable.
+
+`/v1/live/*` and `/v1/realtime` always stay local. Remote mode model pickers use
+the PC’s installed flags; local mode uses `ModelDownloader.isReady()`.
+
+## Tests
 
 ```powershell
 cd android
-powershell -ExecutionPolicy Bypass -File tools/fetch_third_party.ps1  # whisper.cpp v1.9.5
-# + NDK r27 and CMake 3.22.1 via SDK Manager (ndkVersion PIN in app/build.gradle.kts)
-.\gradlew.bat :app:assembleDebug   # also builds libwhisper.so into the APK
+.\gradlew.bat :app:testDebugUnitTest --no-daemon
 ```
 
-`app/src/main/cpp/`: `whisper_jni.cpp` (thin bridge over the stable C API —
-init_from_file/full/segments/free) + `CMakeLists.txt` (whisper.cpp as a
-static lib, output `libwhisper.so`). CMake is wired in **only when the NDK is
-present** (`SDK/ndk/<ver>` or `ANDROID_NDK_HOME`), otherwise a pure Kotlin build
-with a warning — `WhisperLib` then takes the stub path. For a full audio build
-install **NDK r27 + CMake 3.22.1** (SDK Manager) and rebuild.
+JVM tests cover catalogue parsing, compatibility, output contracts, model-picker
+fallback, console redaction, PC model JSON/status handling and asset pins.
+On-device suites under `tests/` require an attached phone and installed models.
 
-## Operating mode
+## Documentation
 
-The Android app is a **standalone local server** by default. Every request is
-served on the phone; no network connection is needed. If a feature cannot run on
-the device, the endpoint returns `503 will-not-load` with a clear reason.
-
-### Remote PC connection (optional)
-
-The app can optionally connect to a PC server for heavy features (FLUX
-restoration, large models) that don't fit on the phone. Configure in
-**Settings**:
-
-- **Connection mode**: Local (offline, default) / Remote (forward to PC) / Auto (forward to PC, fall back to local if unreachable)
-- **PC server URL**: e.g. `http://192.168.1.100:8101` or `http://100.x.y.z:8101` (Tailscale)
-
-In Remote mode, all non-live requests are forwarded to the PC server; an
-unreachable PC returns 502 instead of silently running on the phone. In Auto
-mode the app forwards first and falls back to local only when the PC is
-unreachable. Local mode never leaves the phone. `/v1/live/*` and `/v1/realtime`
-always stay local.
-
-## Ktor routes (full match with the server)
-
-GET /health, GET /v1/models, POST /v1/images/generations|edits,
-POST /v1/images/inpaint|harmonize|upscale, POST /v1/audio/transcriptions|translations,
-GET /v1/images/progress/{id}
+- [`docs/ANDROID.md`](docs/ANDROID.md) — engines, models, API and limits
+- [`contract-compat.md`](contract-compat.md) — compatibility checklist
+- [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) — shared architecture
+- [`../docs/ONDEVICE-PLAN.md`](../docs/ONDEVICE-PLAN.md) — on-device roadmap

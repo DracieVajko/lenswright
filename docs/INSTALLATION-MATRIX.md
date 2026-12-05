@@ -5,6 +5,11 @@ This matrix records **candidate** backends and the evidence level. A cell marked
 Lenswright has initialized or validated it. Only `VALIDATED` evidence from this
 repository counts as confirmed support.
 
+Step-by-step installation lives in [`../README.md`](../README.md),
+[`../pc/docs/INSTALL.md`](../pc/docs/INSTALL.md),
+[`../android/README.md`](../android/README.md) and
+[`../android/docs/ANDROID.md`](../android/docs/ANDROID.md).
+
 ## PC
 
 | OS | Hardware | Candidate backends | Evidence |

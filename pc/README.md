@@ -10,7 +10,8 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 copy models.json.example models.json      # adjust if needed
-python download_models.py --preset odysseus-default
+python download_models.py --list          # optional: inspect models
+python download_models.py --preset odysseus-default   # optional: ~19 GB image set
 python -m uvicorn unified_server:app --host 127.0.0.1 --port 8101
 ```
 
@@ -70,10 +71,25 @@ pip install onnxruntime-directml
 - VLM: `download_models.py --preset vlm`.
 - Colorize: `python download_models.py ddcolor-tiny` (DDColor, ~130 MB, Apache-2.0).
 
+## Transcription and batch work
+
+The WebUI Transcribe tab supports single files and folder batches:
+
+- output: transcript, Markdown, SRT/VTT, JSON, or transcript + SRT;
+- optional Silero VAD and 30 s splitting;
+- LLM cleanup/translation/summary through the configured provider;
+- per-job progress via `/v1/jobs/{id}`, cancel, and stored outputs under `output/`;
+- folder batches use `pc/scripts/transcribe_recordings.py`, write `.txt/.srt/.json/.digest.md`
+  next to the source, and delete the source only after all four artifacts exist.
+
+A folder job defaults to `~/Music/Recordings`; use `--root` to point it at another
+directory. The WebUI single-file upload cannot delete the browser's original file,
+so the delete toggle is folder-job only.
+
 ## Tests
 
 ```powershell
-python -m pytest tests -q                  # unit tests (44)
+python -m pytest tests -q                  # full PC suite
 python tools/test_pc_features.py           # e2e against :8200
 python tools/test_ffmpeg_presets.py
 python tools/test_pc_states.py
@@ -130,7 +146,11 @@ token exposes an unauthenticated API to the network; do **not** expose port
 
 ## Docs
 
+- `docs/INSTALL.md` — current Windows/Linux/macOS installation and service setup.
 - `docs/ADMIN-SETUP.md` — service install, legacy removal, verification.
 - `docs/UNIFIED-OPS.md` — operations, CLI, models, GPU, FFmpeg.
 - `docs/UNIFIED-CONTRACT.md` — API contract.
+- `docs/ASR-MODELS.md` / `docs/OCR-MODELS.md` — model tables.
+- `../docs/ARCHITECTURE.md` — shared PC/Android architecture.
+- `../docs/RUNTIME-CATALOGUE-CHECKLIST.md` — runtime/catalogue status.
 - `../docs/ODYSSEUS-CONTRACT.md` — shared integration contract.

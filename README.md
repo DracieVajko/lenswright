@@ -40,27 +40,32 @@ Running local AI should not require cloud accounts, subscriptions, or sending pr
 
 ### PC server (`pc/`)
 
-- **Image:** text-to-image, image-to-image (edits), inpaint with mask, harmonize, outpaint (edge-replicated padding), colorize (DDColor full), upscale (Real-ESRGAN, SwinIR, Z-Image Turbo refine)
+- **Image:** text-to-image, image-to-image (edits), inpaint with mask, harmonize, outpaint (edge-replicated padding), colorize (DDColor/DeOldify), upscale (Real-ESRGAN, SwinIR, Z-Image Turbo refine), face restore
 - **Vision:** caption and chat via Qwen3-VL-2B; OCR and image description via Xiaomi-OCR-0, Granite-Docling, Qwen3-VL-2B, OvisOCR2, GLM-OCR, PaddleOCR-VL, LightOnOCR 2, FireRed-OCR and Qianfan-OCR
-- **Audio:** transcription/translation via faster-whisper (tiny…large/turbo) and optional Cohere Transcribe, Granite Speech, Parakeet, NB-Whisper and ivrit.ai Hebrew
-- **Batch/video:** `/v1/batch` for multiple images; `/v1/videos/upscale` extracts frames, upscales, and remuxes audio
-- **Realtime:** OpenAI transcription WebSocket at `/v1/realtime` (Cindy and other realtime ASR clients)
-- **Media:** FFmpeg presets (convert video/audio/image, extract audio, trim, compress, info)
-- **Models:** lazy download from Hugging Face / direct URLs, resume, cancellation, `.READY` manifests
-- **WebUI:** single-file HTML/CSS/JS at `/webui`, dark/light theme, model catalog, outputs gallery, job queue
+- **Audio:** transcription/translation via faster-whisper (tiny…large/turbo) and optional Cohere Transcribe, Granite Speech, Parakeet, NB-Whisper and ivrit.ai Hebrew; transcript, Markdown, SRT/VTT, JSON or “transcript + subtitles” output; optional LLM post-processing
+- **Transcription workflow:** single-file jobs, folder batches from a configurable path, per-job progress, cancel, output store, and guarded “delete source after success”
+- **Realtime and live:** OpenAI transcription WebSocket at `/v1/realtime`; `/v1/live/*` sessions with separate microphone/device transcript files
+- **Batch/video:** `/v1/batch` for multiple images or jobs; `/v1/videos/upscale` extracts frames, upscales, and remuxes audio
+- **Media:** FFmpeg presets (convert video/audio/image, extract audio, trim, compress, run, info)
+- **Models and runtimes:** lazy download from Hugging Face/direct URLs, resume, cancellation, verified `.READY` manifests, optional runtime package records, catalogue browser, and compatibility metadata
+- **Operations:** device profile, runtime inventory, doctor, benchmark records, diagnostics preview, Creative Studio recommendations
+- **WebUI:** single-file HTML/CSS/JS at `/webui`, dark/light theme, model catalog, outputs gallery, job queue, folder-batch panel and a scrollable action console
 - **Service:** auto-start at boot/login via systemd (Linux), launchd (macOS), NSSM (Windows)
 
 ### Android app (`android/`)
 
-- Fully native, **no WebUI, no PC dependency** — everything runs on the phone
-- **Image:** text-to-image, inpaint, harmonize via ONNX Runtime LCM (QDQ, NCNN/Vulkan)
-- **Audio:** transcription and translation via whisper.cpp JNI (30 s chunks, auto-split)
+- Fully native, **no WebUI, no PC dependency** — offline by default, models downloaded once
+- **Image:** text-to-image, edits, inpaint, harmonize, outpaint and colorize via ONNX Runtime LCM; Real-ESRGAN NCNN/ONNX upscaling
+- **Audio:** transcription and translation via whisper.cpp JNI (30 s chunks, auto-split); full turbo as the default asset, with large-v3, q5_0, medium, small, base and tiny optional
+- **Transcription UI:** transcript/SRT/VTT output, “transcript + subtitles”, recording-quality presets, optional delete-source-after-success, per-job progress and an app-wide scrollable debug console
 - **OCR:** Xiaomi-OCR-0 via LiteRT-LM; PC-only OCR models return an honest 503 with the model list
-- **Caption/chat:** SmolVLM2 routes (`/v1/images/caption`, `/v1/chat/completions`) when the on-device VLM runtime is available, otherwise 503 with a reason
+- **Caption/chat:** SmolVLM2 routes (`/v1/images/caption`, `/v1/chat/completions`) when the bundled llama.cpp VLM runtime and model are available, otherwise 503 with a reason
 - **Realtime:** OpenAI transcription WebSocket at `/v1/realtime` (whisper.cpp on commit)
-- **Models:** downloaded lazily into app storage, never in the APK
+- **Models:** installed-only dropdowns, resumable downloads, SHA-256 verification, `.READY` manifests, catalogue browser and obsolete-download cleanup; weights are never in the APK
+- **Catalogue:** curated Android records plus verified install assets; Liquid Fusion VL 2B is downloadable but marked `runtime_pending`
 - **Server:** foreground Ktor service, keeps running when backgrounded
-- **Modes:** Local / Remote (PC server) / Auto (try local, then PC). Non-live requests may be forwarded to a configured PC server; /v1/live/* and /v1/realtime intentionally bypass forwarding.
+- **Modes:** Local / Remote (PC server) / Auto (try local, then PC). Non-live requests may be forwarded to a configured PC server; `/v1/live/*` and `/v1/realtime` intentionally bypass forwarding.
+- **Folder tasks:** scheduled SAF-folder transcription with optional source deletion after saved output
 
 ### Shared principles
 
@@ -70,21 +75,46 @@ Running local AI should not require cloud accounts, subscriptions, or sending pr
 - **Lazy models:** weights are never bundled; downloaded on demand
 - **LAN-only, optional bearer token:** set `LENSWRIGHT_API_TOKEN` to require `Authorization: Bearer <token>` on `/v1/*`; without it the server is unauthenticated, so do not expose ports to the internet; use Tailscale or your LAN firewall
 
-## Models
+## Models and catalogue
 
-Full tables with languages, speed, size, licence and status:
+Lenswright separates three things:
+
+1. **Installable model assets** — `pc/download_models.py`, `pc/unified/model_catalog.py` and Android `ModelCatalog.kt`.
+2. **Curated catalogue metadata** — `data/catalogue/` (30 PC + 19 Android snapshot records, plus a separate additions overlay).
+3. **Verified evidence** — SHA-256 pins and file sizes. A catalogue record is not an install claim.
+
+Current snapshot:
+
+- **PC catalogue:** 32 records (30 supplied + Liquid Fusion and the Qwen-Audio-3.1 cloud note).
+- **Android catalogue:** 20 records (19 supplied + Liquid Fusion).
+- **PC installable catalog:** 41 entries.
+- **Android static installable assets:** 18 entries.
+
+Full model tables:
 
 - **OCR / document / image understanding:** [`pc/docs/OCR-MODELS.md`](pc/docs/OCR-MODELS.md)
 - **Speech recognition:** [`pc/docs/ASR-MODELS.md`](pc/docs/ASR-MODELS.md)
+- **Android downloads and URL verification:** [`docs/ANDROID-DOWNLOAD-CATALOGUE.md`](docs/ANDROID-DOWNLOAD-CATALOGUE.md)
+- **Runtime/catalogue migration status:** [`docs/RUNTIME-CATALOGUE-CHECKLIST.md`](docs/RUNTIME-CATALOGUE-CHECKLIST.md)
 
-PC OCR: Xiaomi-OCR-0 (fast text), Granite-Docling-258M (pages → DocTags/Markdown),
-Qwen3-VL-2B (OCR + description), OvisOCR2, GLM-OCR, PaddleOCR-VL,
-LightOnOCR 2, FireRed-OCR, Qianfan-OCR (192 languages). PC ASR: Whisper,
-Cohere, Granite Speech, Parakeet, NB-Whisper, ivrit.ai Hebrew.
-Android OCR is Xiaomi-OCR-0 (LiteRT-LM); Android VLM is SmolVLM2.
+PC OCR includes Xiaomi-OCR-0, Granite-Docling-258M, Qwen3-VL-2B,
+OvisOCR2, GLM-OCR, PaddleOCR-VL, LightOnOCR 2, FireRed-OCR and Qianfan-OCR.
+PC ASR includes Whisper, Cohere, Granite Speech, Parakeet, NB-Whisper and
+ivrit.ai Hebrew. Android OCR is Xiaomi-OCR-0 (LiteRT-LM); Android VLM is
+SmolVLM2.
 
-Every model is listed in `GET /v1/models/catalog` with `description`, `license`,
-`size_gb` and install state, so clients and the WebUI can show the same labels.
+**Liquid Fusion VL 2B** (`adriandj3/Liquid-Fusion-VL-2B`) is listed on both
+platforms with pinned `Q4_K_M` and `mmproj` files. It is downloadable, but
+**runtime execution is not validated**: llama.cpp LFM3-VL support is still in
+upstream review. Its model-card benchmarks are self-reported.
+
+**Qwen-Audio-3.1** is recorded as a **cloud/API-only** product. No official open
+weights exist; the local open ASR line is Qwen3-ASR 0.6B/1.7B.
+
+Every installable model is listed in `GET /v1/models/catalog` with `description`,
+`license`, size and install state. Curated records are exposed under
+`GET /v1/catalogue/models` and are always `catalogue_only=true`,
+`installable=false`.
 
 ## API endpoints
 
@@ -92,19 +122,33 @@ OpenAI-compatible, same shape on PC and Android:
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/health`, `/v1/models`, `/v1/models/catalog` | status, models, descriptions |
-| POST | `/v1/images/generations`, `/edits`, `/inpaint`, `/upscale`, `/caption`, `/ocr` | images, OCR, description |
-| POST | `/v1/audio/transcriptions`, `/translations`, `/speech` | ASR, TTS |
+| GET | `/health`, `/healthz` | liveness, loaded model, RAM/engine state |
+| GET | `/v1/models`, `/v1/models/catalog` | installable model list and catalogue install state |
+| POST | `/v1/models/install`, `/uninstall`, `/cancel` | model lifecycle |
+| GET | `/v1/models/progress/{id}`, `/status/{id}` | download/install state |
+| GET | `/v1/catalogue/models`, `/categories` | curated metadata, filters and aliases |
+| GET | `/v1/runtimes`, `/v1/runtime-packages` | runtime inventory and optional packages |
+| GET | `/v1/device/profile`, `/v1/doctor` | device profile and read-only diagnostics |
+| GET | `/v1/benchmarks`, `/v1/studios` | benchmark records and Creative Studio bundles |
+| POST | `/v1/images/generations`, `/edits`, `/inpaint`, `/outpaint`, `/upscale`, `/caption`, `/ocr`, `/colorize`, `/restore`, `/face-restore` | image and vision operations |
+| POST | `/v1/audio/transcriptions`, `/translations`, `/speech`, `/transcribe-batch` | ASR, TTS and batch transcription |
 | POST | `/v1/chat/completions` | VLM chat |
 | POST | `/v1/models/warm` | preload a heavy OCR/VLM model (`202` + poll) |
-| GET | `/v1/models/warm`, `/v1/models/warm/{id}` | warm-up state: `loading`, `ready`, `unloaded`, `error` |
-| POST | `/v1/batch`, `/v1/videos/upscale` | batch images, video upscale (PC) |
+| GET | `/v1/models/warm`, `/v1/models/warm/{id}` | warm-up state |
+| POST | `/v1/batch`, `/v1/videos/upscale` | generic batch jobs and PC video upscale |
+| GET | `/v1/jobs/{id}`, `/v1/outputs` | job progress, stored outputs |
+| POST/GET | `/v1/live/sessions/*` | live transcript sessions and files |
 | WS | `/v1/realtime` | OpenAI transcription session |
+| GET | `/v1/tasks`, `/v1/settings`, `/v1/ffmpeg/presets` | scheduled tasks, runtime settings, media presets |
+| POST | `/v1/documents/extract`, `/v1/text/process` | document extraction and LLM text processing |
+| GET/PUT | `/v1/settings/secrets` | masked HF/LLM secret settings |
+| GET/POST | `/v1/update/check`, `/v1/update/apply` | update check/apply |
 | GET | `/webui` | PC WebUI |
 
-Android exposes the same paths; features that cannot run on the phone return
-`503` with a reason (PC-only OCR models, video upscale, most optional ASR
-engines) instead of faking output.
+Android exposes the same core paths; features that cannot run on the phone
+return `503` with a reason (PC-only OCR models, video upscale, most optional ASR
+engines) instead of faking output. The full PC route inventory is in
+`pc/docs/UNIFIED-CONTRACT.md` and `GET /openapi.json`.
 
 Heavy models (OCR, VLM, ASR, Z-Image/restoration) load lazily, and a cold load
 can take minutes. Call `POST /v1/models/warm` first and poll
@@ -121,7 +165,7 @@ resident and idle in `ocr_loaded`, `ocr_idle_seconds`, `audio_idle_seconds`.
 
 | Platform | PC server | Android app |
 |---|---|---|
-| Windows | ✅ (Python 3.11+, NSSM service) | ✅ (APK, arm64-v8a, Android 10+) |
+| Windows | ✅ (Python 3.12, NSSM service) | ✅ (APK, arm64-v8a, Android 10+) |
 | Linux | ✅ (systemd user unit) | ❌ |
 | macOS | ✅ (launchd agent) | ❌ |
 | GPU | CUDA / DirectML via ONNX Runtime; torch CUDA if installed | NNAPI (GPU/NPU) via ONNX Runtime |
@@ -132,12 +176,16 @@ resident and idle in `ocr_loaded`, `ocr_idle_seconds`, `audio_idle_seconds`.
 ### PC
 
 ```powershell
-# Windows
+# Windows, Python 3.12
 cd pc
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python download_models.py --preset odysseus-default   # optional, downloads models
+
+# Optional: inspect and download models; the server starts without weights
+python download_models.py --list
+python download_models.py --preset odysseus-default
+
 python -m uvicorn unified_server:app --host 127.0.0.1 --port 8101
 ```
 
@@ -153,17 +201,28 @@ cd pc
 ./scripts/stop-lenswright.sh
 ```
 
+Step-by-step PC setup, GPU notes and service installation:
+[`pc/docs/INSTALL.md`](pc/docs/INSTALL.md).
+
 ### Android
 
 Install the APK from GitHub Releases (push a tag → CI builds and attaches `lenswright-vX.Y.Z-release.apk`), or build locally:
 
 ```powershell
 cd android
-.\gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-Open the app, go to the **Server** tab, press **START**, then download the models you need from the model list. The app is fully offline afterwards.
+Requirements: JDK 17 and Android SDK 34. Native whisper.cpp/Real-ESRGAN builds
+need NDK r27 and CMake 3.22.1; without them the app still builds, but the native
+engine reports an honest 503.
+
+Open the app, go to **Server**, press **START**, then install models from the
+Models tab. Downloads resume and are hash-checked where a SHA-256 is pinned.
+The app is fully offline afterwards. Details:
+[`android/README.md`](android/README.md) and
+[`android/docs/ANDROID.md`](android/docs/ANDROID.md).
 
 ## GPU (optional, PC)
 
@@ -220,14 +279,32 @@ curl http://127.0.0.1:8101/v1/models
 ## Development setup
 
 ```bash
-# PC tests
-cd pc
-python -m pytest tests -q
+# PC suite (last verified: 393 passed, 3 skipped)
+python -m pytest pc/tests -q
 
-# Android build
+# Android unit tests, lint and debug APK
 cd android
-.\gradlew.bat :app:assembleDebug   # requires JDK 17, Gradle 8.10.2
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --no-daemon
+.\gradlew.bat :app:lintDebug --no-daemon
 ```
+
+The Android unit suite covers catalogue parsing, compatibility, model-picker
+fallback, console redaction, output contracts and model assets. Device/runtime
+validation is separate: no on-device claim is made without an attached phone and
+an actual model load.
+
+Documentation map:
+
+| Document | Purpose |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | end-to-end PC/Android architecture |
+| [`pc/docs/INSTALL.md`](pc/docs/INSTALL.md) | PC installation and service setup |
+| [`pc/docs/UNIFIED-CONTRACT.md`](pc/docs/UNIFIED-CONTRACT.md) | API contract |
+| [`android/README.md`](android/README.md) | Android build and runtime |
+| [`android/docs/ANDROID.md`](android/docs/ANDROID.md) | Android engines, models and limits |
+| [`docs/RUNTIME-CATALOGUE-CHECKLIST.md`](docs/RUNTIME-CATALOGUE-CHECKLIST.md) | runtime/catalogue status |
+| [`docs/REPOSITORY-AUDIT.md`](docs/REPOSITORY-AUDIT.md) | quality/security audit |
+| [`docs/CHECKLIST.md`](docs/CHECKLIST.md) | project task history |
 
 ## Roadmap
 
@@ -240,11 +317,15 @@ See `docs/ONDEVICE-PLAN.md` and `docs/RESEARCH-IMPROVEMENTS.md` for the full pla
 ## Known limitations
 
 - Android VLM (caption/chat): SmolVLM2 is optional; without the GGUF/mmproj it returns `503`
-- Android upscale: Real-ESRGAN ncnn/ONNX when weights are installed; otherwise `503`
+- Android upscale: Real-ESRGAN NCNN/ONNX when weights are installed; otherwise `503`
 - Android FFmpeg: MediaCodec/MediaMuxer tools cover convert/trim/compress; advanced filters return `503`
+- Android `large-v3` and Liquid Fusion are not validated on a real phone in this repository; expect memory pressure on smaller devices
+- Liquid Fusion execution is `runtime_pending` until llama.cpp LFM3-VL support is bundled
+- Android folder batches use the existing Tasks/WorkManager flow; there is no separate one-tap folder button on the Transcribe tab
 - PC without torch: SDXL / AbsoluteReality / Animagine / Juggernaut cannot run; only LCM ONNX is available
 - PC CPU-only onnxruntime: image generation is CPU-bound; install `onnxruntime-gpu` or `onnxruntime-directml` for GPU
 - MP3 192/320 on a 16 kHz mono source are capped by libmp3lame (~160 kbps)
+- Android lint passes with warnings; ML Kit/LiteRT Kotlin metadata warnings remain dependency-version noise
 
 ## Contribution guidelines
 
