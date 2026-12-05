@@ -19,3 +19,13 @@ def test_pc_catalogue_merges_overlay_without_changing_snapshot():
     assert liquid["catalogue_only"] is True
     assert liquid["installable"] is False
     assert liquid["runtime_state"] == "runtime_pending"
+
+
+def test_pc_installable_catalog_has_liquid_fusion_download():
+    from unified import model_catalog
+
+    rows = {r["id"]: r for r in model_catalog.catalog()}
+    assert "liquid-fusion-vl-2b" in rows
+    row = rows["liquid-fusion-vl-2b"]
+    assert row["downloadable"] is True
+    assert row["has_source"] is True

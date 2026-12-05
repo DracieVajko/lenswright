@@ -115,7 +115,16 @@ PRESETS = {
 # PC caption/chat use Qwen3-VL-2B (listed under OCR_TASKS so one copy serves
 # OCR, description, caption and vision chat). SmolVLM was removed from the PC
 # catalog after Qwen won the comparison; Android keeps its own SmolVLM2 runtime.
-VLM_TASKS = []
+VLM_TASKS = [
+    {"id": "liquid-fusion-vl-2b", "kind": "snapshot",
+     "repo": "adriandj3/Liquid-Fusion-VL-2B", "target": "liquid-fusion-vl-2b",
+     "min_gb": 1.4,
+     "allow": ["Liquid-Fusion-VL-2B-Q4_K_M.gguf",
+               "mmproj-Liquid-Fusion-VL-2B-F16.gguf"],
+     "license": "LFM Open License v1.0 (commercial-use threshold applies)",
+     "note": "runtime_pending: llama.cpp LFM3-VL support is still upstream review. "
+             "Q4_K_M + mmproj only; benchmarks are self-reported."},
+]
 
 # OCR: Xiaomi Nemotron-3.5-OCR-0 (Qwen3.5-0.8B based, ~1.67 GB)
 OCR_TASKS = [
