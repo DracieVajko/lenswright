@@ -15,8 +15,9 @@ from unified.transcription_utils import (
 )
 from unified_server import _transcribe_with_whisper
 
-VIDEO = Path(r"D:\AI\Lenswright\testdata\video\test_1min.mp4")
-AUDIO_OUT = Path(r"D:\AI\Lenswright\testdata\video\test_1min_audio.wav")
+REPO = Path(__file__).resolve().parents[3]
+VIDEO = REPO / "testdata" / "video" / "test_1min.mp4"
+AUDIO_OUT = REPO / "testdata" / "video" / "test_1min_audio.wav"
 
 results = {}
 

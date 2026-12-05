@@ -29,4 +29,15 @@
     <string name="server_stopped">Server gestoppt</string>
     <string name="server_running">Server läuft</string>
     <string name="server_starting">Server startet…</string>
+    <string name="app_name">Lenswright</string>
+    <string name="tab_tasks">Aufgaben</string>
+    <string name="tab_outputs">Ausgaben</string>
+    <string name="tab_models">Modelle</string>
+    <string name="tab_settings">Einstellungen</string>
+    <string name="title_tasks">Geplante Aufgaben</string>
+    <string name="tasks_hint">Scannt einen ausgewählten Ordner, transkribiert neue Audiodateien und speichert den Text unter Download/Lenswright. Android kann den Lauf verzögern; das Mindestintervall beträgt 15 Minuten. Unterordner werden nicht gescannt.</string>
+    <string name="tasks_empty">Noch keine Aufgaben. Füge eine Aufgabe für die automatische Transkription eines Aufnahmeordners hinzu.</string>
+    <string name="action_add_task">+ Aufgabe hinzufügen</string>
+    <string name="btn_colorize">Kolorieren (DeOldify)</string>
+    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
 </resources>

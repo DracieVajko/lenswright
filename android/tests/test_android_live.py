@@ -13,6 +13,7 @@ silently.
 import argparse
 import base64
 import io
+import os
 import shutil
 import subprocess
 import sys
@@ -59,7 +60,9 @@ def main():
     args = ap.parse_args()
     c = httpx.Client(base_url=args.base.rstrip("/"), timeout=1800)
 
-    ADB = shutil.which("adb") or r"C:\Users\DracieVajko\AppData\Local\Android\Sdk\platform-tools\adb.exe"
+    sdk = (os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME")
+           or str(Path(os.environ.get("LOCALAPPDATA", "")) / "Android" / "Sdk"))
+    ADB = shutil.which("adb") or str(Path(sdk) / "platform-tools" / "adb.exe")
 
     def restart_server():
         """Force-stop and restart the Lenswright app server via adb."""

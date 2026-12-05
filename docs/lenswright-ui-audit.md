@@ -2,7 +2,7 @@
 
 ## 0. Context
 
-- **Scope:** the real Lenswright repository at `D:\AI\Lenswright`. PC target: `pc/webui_unified.html` (single static file, inline `<style>`/`<script>`, 10 tabs, no build step). Android target: the native app (`MainActivity.kt`, `res/layout/activity_main.xml`, `res/values/*`). The separate Open Design prototypes in this workspace were not changed.
+- **Scope:** this Lenswright repository. PC target: `pc/webui_unified.html` (single static file, inline `<style>`/`<script>`, 10 tabs, no build step). Android target: the native app (`MainActivity.kt`, `res/layout/activity_main.xml`, `res/values/*`). The separate Open Design prototypes in this workspace were not changed.
 - **Design source:** the active "Together AI" design system is bundled with Open Design, not stored in either product. The repository already had matching neutral tokens (`#F6F8FA`, `#FFFFFF`, `#0969DA`, `#30363D`); the work keeps and centralises those values rather than introducing a new palette.
 - **Non-negotiables honoured:** all 10 tabs, all element ids, all button/input/selector behaviour, the Live transcription block and its localhost-only guard, the API contract in `pc/docs/UNIFIED-CONTRACT.md`, English-only UI text, no new dependency, single-file WebUI.
 - **Evidence limits:** screenshots mentioned in the brief were not attached, so screenshot-based statements are absent. The server was not started and no browser session was opened in this turn; live behaviour is marked **not verified** below. Android was not compiled, per the standing instruction that the build is handled elsewhere.

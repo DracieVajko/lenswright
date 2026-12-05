@@ -33,9 +33,9 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(r"D:\Projekty\AI Income Challenge")
+ROOT = Path(os.environ.get("LENSWRIGHT_ASR_ROOT", Path.cwd()))
 OUT_DIR = ROOT / "_transcripts"
-MODEL_DIR = r"D:\AI\Lenswright\pc\models\faster-whisper-large"
+MODEL_DIR = str(Path(__file__).resolve().parents[1] / "models" / "faster-whisper-large")
 FFMPEG = "ffmpeg"
 TMP_DIR = Path(os.environ.get("TEMP", ".")) / "lenswright_asr"
 EXTS = {".mp4", ".mkv", ".mov", ".avi", ".webm", ".flv", ".wmv", ".m4v",

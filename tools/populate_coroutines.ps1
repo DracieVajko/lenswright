@@ -1,5 +1,6 @@
 $cache = "$env:USERPROFILE\.gradle\caches\modules-2\files-2.1"
-$tmp = "C:\Users\DracieVajko\AppData\Local\Temp\opencode"
+$tmp = Join-Path $env:TEMP "opencode"
+New-Item -ItemType Directory -Force $tmp | Out-Null
 $items = @(
   @{g="org.jetbrains.kotlinx"; a="kotlinx-coroutines-android"; v="1.11.0"; e="jar"},
   @{g="org.jetbrains.kotlinx"; a="kotlinx-coroutines-core-jvm"; v="1.11.0"; e="jar"}

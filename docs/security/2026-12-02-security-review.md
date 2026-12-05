@@ -5,9 +5,9 @@ No untrusted skill, plugin, or MCP server was executed during the audit.
 
 ## Scope
 
-- `D:\AI\Lenswright` (PC server, WebUI, Android app)
-- `C:\Users\DracieVajko\.config\opencode` (config, skills, custom tools)
-- `C:\Users\DracieVajko\Downloads\PC_Commands\AI\MySkillInstructionPromptsPresets\skills`
+- This repository (PC server, WebUI, Android app)
+- The local OpenCode config, skills and custom tools directory
+- The local skill instruction source directory
 - Not in scope: live penetration testing, production data, on-device Android
   runtime, and any remote service not named here.
 
@@ -128,7 +128,7 @@ No untrusted skill, plugin, or MCP server was executed during the audit.
 ## Verification
 
 ```text
-safe-anything D:\AI\Lenswright --json      25 findings, all triaged
+safe-anything . --json                     25 findings, all triaged
 semgrep --config p/python ... pc           0 findings
 gitleaks detect --source .                 0 leaks (279 commits)
 pytest -q                                  267 passed, 3 skipped

@@ -1,5 +1,6 @@
 package eu.dracievajko.lenswright
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -388,6 +389,7 @@ object LiveCapture {
      * config with no matching filters captures all playback; the system already
      * excludes apps that opt out of playback capture.
      */
+    @SuppressLint("MissingPermission")
     private fun buildRecord(source: String, proj: MediaProjection?): AudioRecord? {
         val format = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)

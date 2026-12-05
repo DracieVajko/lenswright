@@ -8,7 +8,6 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -32,34 +31,17 @@ object PcModelClient {
 
     /** Fetch the PC's installed + catalog models. */
     suspend fun listModels(): List<PcModel> = withContext(Dispatchers.IO) {
-        val url = "${baseUrl()}/v1/models"
-        val resp = client.get(url)
-        val body = resp.bodyAsText()
-        val arr = JSONArray(body.substring(body.indexOf('['), body.lastIndexOf(']') + 1))
-        val result = mutableListOf<PcModel>()
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            result.add(PcModel(
-                id = o.optString("id"),
-                kind = o.optString("kind", "image"),
-                label = o.optString("label", o.optString("id")),
-                engine = o.optString("engine", ""),
-                installed = o.optBoolean("installed", false),
-                available = o.optBoolean("available", false),
-                sizeMb = o.optInt("size_mb", 0),
-                installState = o.optString("install_state", "idle"),
-                installProgress = o.optInt("install_progress", 0),
-                downloadable = o.optBoolean("downloadable", false),
-            ))
-        }
-        result
+        val resp = client.get("${baseUrl()}/v1/models")
+        val body = PcModelJson.requireSuccess(resp.status.value, resp.bodyAsText())
+        PcModelJson.parseModels(body)
     }
 
     /** Fetch the PC's installable catalog. */
     suspend fun catalog(): Pair<List<PcModel>, List<String>> = withContext(Dispatchers.IO) {
         val url = "${baseUrl()}/v1/models/catalog"
         val resp = client.get(url)
-        val body = JSONObject(resp.bodyAsText())
+        val raw = PcModelJson.requireSuccess(resp.status.value, resp.bodyAsText())
+        val body = JSONObject(raw)
         val models = body.getJSONArray("models")
         val result = mutableListOf<PcModel>()
         for (i in 0 until models.length()) {
@@ -92,9 +74,9 @@ object PcModelClient {
         val url = "${baseUrl()}/v1/models/install"
         val resp = client.post(url) {
             contentType(ContentType.Application.Json)
-            setBody("""{"id":"$modelId"}""")
+            setBody(PcModelJson.modelId(modelId))
         }
-        resp.bodyAsText()
+        PcModelJson.requireSuccess(resp.status.value, resp.bodyAsText())
     }
 
     /** Uninstall a model on PC. */
@@ -102,9 +84,9 @@ object PcModelClient {
         val url = "${baseUrl()}/v1/models/uninstall"
         val resp = client.post(url) {
             contentType(ContentType.Application.Json)
-            setBody("""{"id":"$modelId"}""")
+            setBody(PcModelJson.modelId(modelId))
         }
-        resp.bodyAsText()
+        PcModelJson.requireSuccess(resp.status.value, resp.bodyAsText())
     }
 
     /** Search HuggingFace for models. */
@@ -117,18 +99,18 @@ object PcModelClient {
     suspend fun addModelUrl(url: String, name: String = "", kind: String = "custom"): String = withContext(Dispatchers.IO) {
         val resp = client.post("${baseUrl()}/v1/models/add") {
             contentType(ContentType.Application.Json)
-            setBody("""{"url":"$url","name":"$name","kind":"$kind"}""")
+            setBody(PcModelJson.addModel(url, name, kind))
         }
-        resp.bodyAsText()
+        PcModelJson.requireSuccess(resp.status.value, resp.bodyAsText())
     }
 
     /** Add a model from HuggingFace repo on PC. */
     suspend fun addModelRepo(repoId: String, name: String = ""): String = withContext(Dispatchers.IO) {
         val resp = client.post("${baseUrl()}/v1/models/add") {
             contentType(ContentType.Application.Json)
-            setBody("""{"repo_id":"$repoId","name":"$name"}""")
+            setBody(org.json.JSONObject().put("repo_id", repoId).put("name", name).toString())
         }
-        resp.bodyAsText()
+        PcModelJson.requireSuccess(resp.status.value, resp.bodyAsText())
     }
 
     /** List custom models on PC. */
@@ -140,9 +122,9 @@ object PcModelClient {
     suspend fun deleteCustom(name: String): String = withContext(Dispatchers.IO) {
         val resp = client.post("${baseUrl()}/v1/models/delete") {
             contentType(ContentType.Application.Json)
-            setBody("""{"name":"$name"}""")
+            setBody(org.json.JSONObject().put("name", name).toString())
         }
-        resp.bodyAsText()
+        PcModelJson.requireSuccess(resp.status.value, resp.bodyAsText())
     }
 
     /** Get add status for a model on PC. */

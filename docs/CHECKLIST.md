@@ -754,7 +754,7 @@ Android (`Android/data/<pkg>/files/output/<kind>/`):
       before building `$vbsBody`.
 - [x] `pc/scripts/start-lenswright-autostart.ps1` still hardcoded
       `D:\AI\DiffusionServer\pc` for the working directory and the log after
-      the move to `D:\AI\Lenswright`; both now derive from `$PSScriptRoot`, so no
+      the move to the repository root; both now derive from `$PSScriptRoot`, so no
       absolute path has to survive a move.
 - [x] Regenerated the Startup file from the fixed generator, byte-identical to
       its output. Verified from the installed artifact: `wscript` -> VBS ->
@@ -1056,7 +1056,7 @@ Android (`Android/data/<pkg>/files/output/<kind>/`):
 
 - [x] Installed `desloppify 1.0.1`, installed the Claude/OpenCode skill docs, and
       kept `.desloppify/`, `scorecard.png`, `.opencode/` and `.claude/` ignored.
-- [x] Scanned `D:\AI\Lenswright`; reviewed all 20 subjective dimensions and imported
+- [x] Scanned the repository root; reviewed all 20 subjective dimensions and imported
       the blind review. Strict score moved from the plan-start 64.4 to 69.3
       (overall 71.3, objective 81.2).
 - [x] Fixed the convention outliers: all PC loggers use

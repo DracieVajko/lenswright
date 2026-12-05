@@ -2,6 +2,7 @@ package eu.dracievajko.lenswright
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
@@ -164,7 +165,15 @@ object MediaTools {
             "jpg-95" -> Bitmap.CompressFormat.JPEG to 95
             "jpg-85" -> Bitmap.CompressFormat.JPEG to 85
             "png" -> Bitmap.CompressFormat.PNG to 100
-            else -> Bitmap.CompressFormat.WEBP_LOSSY to (if (quality in 1..100) quality else 90)
+            else -> {
+                @Suppress("DEPRECATION")
+                val webp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Bitmap.CompressFormat.WEBP_LOSSY
+                } else {
+                    Bitmap.CompressFormat.WEBP
+                }
+                webp to (if (quality in 1..100) quality else 90)
+            }
         }
         bmp.compress(format, q, out)
         bmp.recycle()
@@ -214,8 +223,12 @@ object MediaTools {
                 if (pts > endUs) break
                 if (pts >= startUs) {
                     val base = pending.getOrPut(dstTrack) { pts }
-                    info.set(0, size, (pts - base).coerceAtLeast(0),
-                             extractor.sampleFlags)
+                    val flags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+                        MediaCodec.BUFFER_FLAG_KEY_FRAME
+                    } else {
+                        0
+                    }
+                    info.set(0, size, (pts - base).coerceAtLeast(0), flags)
                     muxer.writeSampleData(dstTrack, buffer, info)
                     written += size
                 }
@@ -261,7 +274,12 @@ object MediaTools {
                         buf.clear()
                         val size = extractor.readSampleData(buf, 0)
                         if (size < 0) break
-                        info.set(0, size, extractor.sampleTime, extractor.sampleFlags)
+                        val flags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+                            MediaCodec.BUFFER_FLAG_KEY_FRAME
+                        } else {
+                            0
+                        }
+                        info.set(0, size, extractor.sampleTime, flags)
                         muxer.writeSampleData(track, buf, info)
                         extractor.advance()
                     }
