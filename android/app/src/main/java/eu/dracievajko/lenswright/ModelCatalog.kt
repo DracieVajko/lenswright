@@ -53,10 +53,22 @@ object ModelCatalog {
 /** Whisper (whisper.cpp GGML) — local transcription. */
     private val audio: List<ModelAsset> = listOf(
         ModelAsset(
+            id = "whisper-large-v3-turbo", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Large v3 Turbo (full) — 1.55 GB, SK/CZ",
+            files = listOf(ggml("large-v3-turbo", 1550, "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69")),
+            note = "Default audio model on capable phones. Full turbo weights; slower and larger than q5_0.",
+        ),
+        ModelAsset(
             id = "whisper-large-v3-turbo-q5_0", kind = "audio", engine = "whisper.cpp",
-            label = "Whisper Large v3 Turbo q5_0 — 547 MB, SK/CZ, fastest large model",
+            label = "Whisper Large v3 Turbo q5_0 — 547 MB, fastest large model",
             files = listOf(ggml("large-v3-turbo-q5_0", 547, "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2")),
-            note = "Default audio model. ~2.5x realtime on SD 8 Gen 2 (~2 h for 45 min).",
+            note = "Fast, memory-friendly turbo quantization. Select when RAM is tight.",
+        ),
+        ModelAsset(
+            id = "whisper-large-v3", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Large v3 — 2.95 GB, highest accuracy",
+            files = listOf(ggml("large-v3", 2952, "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2")),
+            note = "Largest Whisper option. Needs a high-RAM phone; load is not validated on every device.",
         ),
         ModelAsset(
             id = "whisper-medium", kind = "audio", engine = "whisper.cpp",
@@ -75,6 +87,12 @@ object ModelCatalog {
             label = "Whisper Base — 141 MB, fastest, basic accuracy",
             files = listOf(ggml("base", 141, "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe")),
             note = "Fastest option, basic accuracy. ~145 MB.",
+        ),
+        ModelAsset(
+            id = "whisper-tiny", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Tiny — 74 MB, minimum footprint",
+            files = listOf(ggml("tiny", 74, "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21")),
+            note = "Lowest-memory fallback; accuracy is limited, especially for Slovak.",
         ),
     )
 
@@ -170,6 +188,17 @@ object ModelCatalog {
                     "https://huggingface.co/ggml-org/SmolVLM2-500M-Video-Instruct-GGUF/resolve/main/mmproj-SmolVLM2-500M-Video-Instruct-Q8_0.gguf", 104, "921dc7e259f308e5b027111fa185efcbf33db13f6e35749ddf7f5cdb60ef520b"),
             ),
             note = "On-device caption/chat uses the bundled llama.cpp VLM runtime (libsmolvlm_jni); CPU only.",
+        ),
+        ModelAsset(
+            id = "liquid-fusion-vl-2b-q4-k-m", kind = "vlm", engine = "llama.cpp",
+            label = "Liquid Fusion VL 2B Q4_K_M + mmproj — 1.41 GB (runtime pending)",
+            files = listOf(
+                ModelFile("Liquid-Fusion-VL-2B-Q4_K_M.gguf",
+                    "https://huggingface.co/adriandj3/Liquid-Fusion-VL-2B/resolve/main/Liquid-Fusion-VL-2B-Q4_K_M.gguf", 1049, "1e6ff29fd5e3748de091724ec6ff6ede22102668c10ce7cf45eefe014c44d670"),
+                ModelFile("mmproj-Liquid-Fusion-VL-2B-F16.gguf",
+                    "https://huggingface.co/adriandj3/Liquid-Fusion-VL-2B/resolve/main/mmproj-Liquid-Fusion-VL-2B-F16.gguf", 361, "af1c740ea59f8bb935a18f6113dada82485dbc6e20b1f8839276ee9538f9eb6d"),
+            ),
+            note = "runtime_pending: llama.cpp LFM3-VL support is still upstream review. LFM Open License v1.0 with commercial threshold. Benchmarks are self-reported.",
         ),
                         // moondream2-text-v1 removed: URL 404 + redundant (smolvlm2 covers captioning).
     )

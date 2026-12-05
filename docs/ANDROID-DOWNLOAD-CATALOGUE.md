@@ -22,8 +22,9 @@ from both `data/catalogue/aliases.json` and the Android asset copy.
 - `lcm-sd15-onnx`: the external `unet/model.onnx_data` is 3.2 GiB, so the model
   is ~3.9 GiB, not 2.4 GiB.
 - `lcm-dreamshaper-int8-onnx`: sizes match the HuggingFace LFS objects.
-- Whisper: exact sizes from `Content-Length` (medium 1463 MiB, small 465 MiB,
-  base 141 MiB).
+- Whisper: exact sizes from HuggingFace LFS metadata (full turbo 1.55 GiB,
+  large-v3 2.95 GiB, medium 1463 MiB, small 465 MiB, base 141 MiB,
+  tiny 74 MiB).
 - `realesrgan-x4plus-anime-6b`: uses the anime `.param`/`.bin` inside the same
   official NCNN zip, not a separate download. `pickWeights()` now prefers the
   anime weights when the directory name contains `anime`.
@@ -33,7 +34,9 @@ from both `data/catalogue/aliases.json` and the Android asset copy.
 
 SHA-256 pins were added from HuggingFace LFS metadata for:
 
-- Whisper large-v3-turbo q5_0, medium, small, base;
+- Whisper full large-v3-turbo, large-v3, q5_0, medium, small, base and tiny;
+- Liquid Fusion VL 2B Q4_K_M + mmproj (downloadable; `runtime_pending` because
+  LFM3-VL support is still in llama.cpp upstream review);
 - LCM Dreamshaper v7 ONNX and INT8 ONNX files;
 - SmolVLM2 500M GGUF + mmproj;
 - Gemma 4 E2B;

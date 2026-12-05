@@ -1,4 +1,4 @@
-"""Transcribe phone recordings synced into the local Recordings\\Record folder.
+"""Transcribe phone recordings synced into the local Recordings folder.
 
 Reuses the pipeline in transcribe_income.py (faster-whisper large, auto gain,
 CUDA float16 with CPU int8 fallback) and writes, next to each recording:
@@ -25,7 +25,7 @@ from pathlib import Path
 
 import transcribe_income as ti
 
-ROOT = Path(r"C:\Users\DracieVajko\Music\Recordings\Record")
+ROOT = Path.home() / "Music" / "Recordings"
 OUT_DIR = ROOT
 ti.OUT_DIR = OUT_DIR
 
@@ -149,7 +149,39 @@ def write_recording(model_box, path, base_gain):
     }
 
 
-def main():
+def _emit(sink, handle, event):
+    if sink:
+        sink(event)
+    if handle:
+        handle.write(json.dumps(event, ensure_ascii=False) + "\n")
+        handle.flush()
+
+
+def _artifacts_exist(result: dict) -> bool:
+    for key in ("txt", "srt", "json", "digest"):
+        value = result.get(key)
+        if not value:
+            return False
+        path = Path(value)
+        if not path.is_file() or path.stat().st_size <= 0:
+            return False
+    return True
+
+
+def main(argv: list[str] | None = None, progress=None) -> list[dict]:
+    global ROOT, OUT_DIR
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("filter", nargs="?", default="")
+    parser.add_argument("--root", default=str(ROOT))
+    parser.add_argument("--delete-after", action="store_true")
+    parser.add_argument("--progress-json", default="")
+    args = parser.parse_args(argv)
+
+    ROOT = Path(args.root)
+    OUT_DIR = ROOT
+    ti.OUT_DIR = ROOT
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     ti.TMP_DIR.mkdir(parents=True, exist_ok=True)
     ti.log(f"cuda dll dirs: {ti.add_cuda_dlls()}")
@@ -157,37 +189,73 @@ def main():
     files = sorted(
         p for p in ROOT.glob("*") if p.is_file() and p.suffix.lower() in ti.EXTS
     )
-    if len(sys.argv) > 1:
-        needle = sys.argv[1].lower()
+    if args.filter:
+        needle = args.filter.lower()
         files = [p for p in files if needle in p.name.lower()]
     ti.log(f"{len(files)} recordings, model=large-v3")
 
+    handle = None
+    if args.progress_json:
+        progress_path = Path(args.progress_json)
+        progress_path.parent.mkdir(parents=True, exist_ok=True)
+        handle = open(progress_path, "a", encoding="utf-8")
+
     model_box = {"model": None, "device": "cuda"}
     results = []
-    for path in files:
-        out_txt = OUT_DIR / f"{path.stem}.txt"
-        if out_txt.exists() and out_txt.stat().st_size > 0:
-            ti.log(f"skip (done): {path.name}")
-            results.append({"file": str(path), "txt": str(out_txt),
-                            "status": "skipped"})
-            continue
+    try:
+        for index, path in enumerate(files, 1):
+            base = {"file": str(path), "index": index, "total": len(files),
+                    "percent": round(100 * (index - 1) / max(1, len(files)))}
+            out_txt = OUT_DIR / f"{path.stem}.txt"
+            if out_txt.exists() and out_txt.stat().st_size > 0:
+                ti.log(f"skip (done): {path.name}")
+                _emit(progress, handle, {**base, "step": "skip", "state": "success",
+                                          "message": "already transcribed"})
+                results.append({"file": str(path), "txt": str(out_txt),
+                                "status": "skipped"})
+                continue
 
-        ti.log(f"START {path.name} ({path.stat().st_size / 1e6:.1f} MB)")
-        try:
-            gain_db, gain_reason = ti.resolve_gain(path)
-            ti.log(f"  gain {gain_db:+.1f} dB ({gain_reason})")
-            if model_box["model"] is None:
-                model_box["model"] = ti.load_model(model_box["device"], "float16")
-                ti.log("  model loaded on cuda/float16")
-            results.append(write_recording(model_box, path, gain_db))
-        except Exception as exc:
-            ti.log(f"  FAILED {path.name}: {type(exc).__name__}: {str(exc)[:300]}")
-            results.append({"file": str(path), "txt": None,
-                            "status": f"failed: {type(exc).__name__}"})
+            ti.log(f"START {path.name} ({path.stat().st_size / 1e6:.1f} MB)")
+            _emit(progress, handle, {**base, "step": "start", "state": "running",
+                                      "message": f"START {path.name}"})
+            try:
+                gain_db, gain_reason = ti.resolve_gain(path)
+                ti.log(f"  gain {gain_db:+.1f} dB ({gain_reason})")
+                if model_box["model"] is None:
+                    model_box["model"] = ti.load_model(model_box["device"], "float16")
+                    ti.log("  model loaded on cuda/float16")
+                result = write_recording(model_box, path, gain_db)
+                if args.delete_after and result.get("status") in {"done", "done-needs-review"}:
+                    if _artifacts_exist(result):
+                        path.unlink(missing_ok=True)
+                        result["source_deleted"] = True
+                        ti.log(f"  deleted source after outputs: {path.name}")
+                        _emit(progress, handle, {**base, "step": "delete",
+                                                  "state": "warning",
+                                                  "message": "source deleted after outputs"})
+                    else:
+                        result["source_deleted"] = False
+                        ti.log(f"  source kept (outputs incomplete): {path.name}")
+                        _emit(progress, handle, {**base, "step": "delete",
+                                                  "state": "warning",
+                                                  "message": "source kept; outputs incomplete"})
+                results.append(result)
+                _emit(progress, handle, {**base, "step": "done", "state": "success",
+                                          "percent": round(100 * index / max(1, len(files))),
+                                          "message": result.get("status", "done")})
+            except Exception as exc:
+                ti.log(f"  FAILED {path.name}: {type(exc).__name__}: {str(exc)[:300]}")
+                results.append({"file": str(path), "txt": None,
+                                "status": f"failed: {type(exc).__name__}"})
+                _emit(progress, handle, {**base, "step": "error", "state": "error",
+                                          "message": f"{type(exc).__name__}: {str(exc)[:200]}"})
+    finally:
+        if handle:
+            handle.close()
 
     ti.log("ALL RECORDINGS PROCESSED")
     print(json.dumps(results, ensure_ascii=False, indent=1))
-    return 0
+    return results
 
 
 if __name__ == "__main__":

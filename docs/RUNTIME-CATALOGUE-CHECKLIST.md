@@ -198,12 +198,26 @@ test or measured artifact exists.
 - [x] Do not auto-download all models; mark optional packages and sizes.
 - [ ] Video/animation as a separate optional package with clear memory/storage warnings.
 
+## Transcription, console and additions (2026-12-04)
+
+- [x] Installed-only audio model pickers with saved-selection fallback.
+- [x] Android full turbo default, q5_0 fast fallback, large-v3 and tiny assets.
+- [x] Output choices: transcript, subtitles, both; PC and Android contract.
+- [x] Delete-source toggle guarded by successful output confirmation.
+- [x] Android recording quality presets with standard fallback.
+- [x] App-wide console logging with bounded scrollable history.
+- [x] PC folder batch runner with progress/delete-after-outputs.
+- [x] Liquid Fusion VL 2B catalogue overlay and active Q4_K_M + mmproj download,
+      marked `runtime_pending`.
+- [x] Qwen-Audio-3.1 recorded as cloud/API-only, not a local model.
+- [x] Focused PC tests, Android JVM tests and Android debug build green.
+
 ## Verification gates
 
 - [x] PC pytest suite green.
 - [x] Android unit tests + debug APK build green (after catalogue/profiler/compatibility).
 - [x] Contract tests for manifest/compatibility/status invariants.
-- [ ] Android lint/unit tests green after runtime changes.
+- [x] Android lint/unit tests green after runtime changes (0 lint errors, warnings remain).
 - [x] No model weights committed.
 - [x] No fabricated benchmark or device-support claims.
 - [x] Documentation updated with actual commands and evidence.

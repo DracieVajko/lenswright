@@ -2657,10 +2657,12 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
     private suspend fun handleAudio(call: io.ktor.server.application.ApplicationCall, translation: Boolean) {
         var filename = ""
         var bytes = ByteArray(0)
-        var model = "whisper-large-v3-turbo-q5_0"
+        var model = "whisper-large-v3-turbo"
         var language = "sk"
         var autoSplit = true
         var responseFormat = "json"
+        var outputFormat = ""
+        var deleteSource = false
         call.receiveMultipart().forEachPart { part ->
             when (part) {
                 is PartData.FileItem -> if (part.name == "audio" || part.name == "file") {
@@ -2672,6 +2674,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     "language" -> language = part.value
                     "auto_split" -> autoSplit = part.value.lowercase() in setOf("true", "1", "yes", "on")
                     "response_format" -> responseFormat = part.value.lowercase()
+                    "output_format" -> outputFormat = part.value.lowercase()
+                    "delete_source" -> deleteSource = part.value.lowercase() in setOf("true", "1", "yes", "on")
                 }
                 else -> {}
             }
@@ -2732,8 +2736,12 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
             listOf(pcmFloats)
         }
 
-        val wantSubs = responseFormat == "srt" || responseFormat == "vtt" ||
-            responseFormat == "verbose_json"
+        val effectiveFormat = when (val raw = outputFormat.ifBlank { responseFormat }) {
+            "txt", "md", "srt", "vtt", "json", "both" -> raw
+            "verbose_json" -> "json"
+            else -> "json"
+        }
+        val wantSubs = effectiveFormat in setOf("srt", "vtt", "both") || responseFormat == "verbose_json"
         val texts = mutableListOf<String>()
         val cues = mutableListOf<Triple<Double, Double, String>>()
         var chunkOffset = 0.0
@@ -2779,17 +2787,45 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
         }
         val text = texts.joinToString(" ").trim().replace(Regex(" +"), " ")
 
-        if (responseFormat == "srt" || responseFormat == "vtt") {
-            val body = if (responseFormat == "srt") buildSrt(cues) else buildVtt(cues)
-            val ctx = appContext
-            val meta = if (ctx != null) OutputStore.store(
-                ctx, "text", ".$responseFormat", body.toByteArray(), "") else null
+        if (effectiveFormat == "both") {
+            val srt = buildSrt(cues)
+            val txtMeta = storeText(text, "", ".txt")
+            val srtMeta = storeText(srt, "", ".srt")
+            call.respond(
+                jsonOf(
+                    "text" to text,
+                    "outputs" to listOfNotNull(txtMeta, srtMeta),
+                    "language" to language,
+                    "model" to effectiveModel,
+                    "requested_model" to model,
+                    "duration" to (pcmFloats.size / 16000.0),
+                    "auto_split" to (chunks.size > 1),
+                    "chunks" to chunks.size,
+                    "segments" to cues.map {
+                        mapOf("start" to it.first, "end" to it.second, "text" to it.third)
+                    },
+                    "deleted_source" to false,
+                    "delete_requested" to deleteSource,
+                    "warnings" to emptyList<String>(),
+                )
+            )
+            return
+        }
+        if (effectiveFormat in setOf("txt", "md", "srt", "vtt")) {
+            val body = when (effectiveFormat) {
+                "srt" -> buildSrt(cues)
+                "vtt" -> buildVtt(cues)
+                else -> text
+            }
+            val ext = ".$effectiveFormat"
+            val meta = storeText(body, "", ext)
+            meta?.get("path")?.let { call.response.headers.append("X-Output-Path", it.toString()) }
+            call.response.headers.append("X-Delete-Requested", deleteSource.toString())
             call.respondText(
                 body,
                 contentType = ContentType.parse("text/plain; charset=utf-8"),
                 status = HttpStatusCode.OK,
             )
-            if (meta != null) android.util.Log.i("ApiServer", "subtitles -> ${meta["path"]}")
             return
         }
 
@@ -2806,6 +2842,9 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
                 "segments" to if (responseFormat == "verbose_json") cues.map {
                     mapOf("start" to it.first, "end" to it.second, "text" to it.third)
                 } else emptyList<Map<String, Any>>(),
+                "deleted_source" to false,
+                "delete_requested" to deleteSource,
+                "warnings" to emptyList<String>(),
             )
         )
     }

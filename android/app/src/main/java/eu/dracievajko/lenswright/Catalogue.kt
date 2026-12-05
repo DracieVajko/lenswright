@@ -138,8 +138,10 @@ object AliasParser {
 
 object Catalogue {
     private const val ASSET = "catalogue/android_catalogue.json"
+    private const val OVERLAY_ASSET = "catalogue/additions.json"
     private const val ALIAS_ASSET = "catalogue/aliases.json"
     @Volatile private var cache: List<CatalogueModel>? = null
+    @Volatile private var overlayCache: List<CatalogueModel>? = null
     @Volatile private var aliasCache: List<AliasEntry>? = null
 
     fun load(ctx: Context): List<CatalogueModel> {
@@ -150,6 +152,23 @@ object Catalogue {
             val parsed = CatalogueParser.parse(text)
             cache = parsed
             return parsed
+        }
+    }
+
+    /** Snapshot records plus the separate additions overlay, deduplicated by id. */
+    fun loadWithOverlay(ctx: Context): List<CatalogueModel> {
+        overlayCache?.let { return it }
+        synchronized(this) {
+            overlayCache?.let { return it }
+            val base = load(ctx)
+            val overlay = runCatching {
+                val text = ctx.assets.open(OVERLAY_ASSET).bufferedReader().use { it.readText() }
+                CatalogueParser.parse(text)
+            }.getOrElse { emptyList() }
+            val seen = base.map { it.id }.toHashSet()
+            val merged = base + overlay.filter { seen.add(it.id) }
+            overlayCache = merged
+            return merged
         }
     }
 

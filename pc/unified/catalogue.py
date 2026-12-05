@@ -59,11 +59,53 @@ def _load(platform: str) -> list[dict[str, Any]]:
     return out
 
 
+def _load_additions(platform: str) -> list[dict[str, Any]]:
+    """Merge the separate additions overlay without touching the snapshot file."""
+    path = ROOT / "additions.json"
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise CatalogueError(f"additions.json: invalid JSON: {exc}") from exc
+    records = data.get("records") if isinstance(data, dict) else None
+    if not isinstance(records, list):
+        raise CatalogueError("additions.json: records must be a list")
+    out: list[dict[str, Any]] = []
+    for raw in records:
+        if not isinstance(raw, dict):
+            continue
+        target = str(raw.get("platform") or "both").lower()
+        if target not in ("both", platform):
+            continue
+        model_id = str(raw.get("id") or "").strip()
+        if not model_id:
+            continue
+        row = dict(raw)
+        row["platform"] = platform
+        row["model_id"] = model_id
+        row["tier"] = str(row.get("tier") or "C").upper()
+        row["category"] = str(row.get("category") or "other")
+        row["name"] = str(row.get("name") or model_id)
+        row["catalogue_only"] = True
+        row["installable"] = False
+        row["installed"] = False
+        row["local_model_id"] = None
+        out.append(row)
+    return out
+
+
 def all_models(platform: str | None = None) -> list[dict[str, Any]]:
     platforms = [platform] if platform else list(PLATFORMS)
     rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for name in platforms:
-        rows.extend(_load(name))
+        for row in _load(name) + _load_additions(name):
+            model_id = str(row.get("id") or "")
+            if not model_id or model_id in seen:
+                continue
+            seen.add(model_id)
+            rows.append(row)
     return rows
 
 
