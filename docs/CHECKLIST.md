@@ -1245,3 +1245,16 @@ Review note (2026-11-27): the idle unload path checks in-flight count before
 unloading, but other callers of `reset_ocr_engine()` (e.g. the restore route)
 do not. A later change should add a shared guard there if concurrent OCR and
 restore calls are observed.
+
+## Documentation refresh (2026-12-05)
+
+- [x] README updated with the current PC/Android feature set, transcription
+      outputs, console, catalogue counts, API families and documentation map.
+- [x] PC installation guide rewritten for the current Lenswright launchers,
+      model presets, service scripts, LAN/Tailscale rules and verification.
+- [x] Android README and engine docs rewritten for the current model catalogue,
+      installed-only pickers, transcription/subtitle/recording options, console,
+      remote modes, folder tasks and `runtime_pending` Liquid Fusion record.
+- [x] Architecture guide updated with catalogue/runtime/doctor/benchmark/studio
+      routes, transcription contract, evidence vocabulary and current repo map.
+- [x] GitHub repository description updated to the local-first PC/Android scope.

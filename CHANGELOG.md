@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Transcription:** transcript/Markdown/SRT/VTT/JSON output, “transcript +
+  subtitles”, guarded source deletion, folder-batch runner with progress JSONL,
+  and PC/Android progress + console coverage.
+- **Android:** full `large-v3-turbo` default, optional `large-v3` and `tiny`,
+  recording-quality presets, installed-only model pickers in local/remote/auto
+  modes, scrollable app-wide console and per-job progress.
+- **Catalogue:** 30 PC + 19 Android snapshot records preserved byte-identically;
+  separate additions overlay; Liquid Fusion VL 2B downloadable on PC and Android
+  with pinned Q4_K_M + mmproj files and `runtime_pending`; Qwen-Audio-3.1 noted
+  as cloud/API-only.
+- **Quality:** repository audit, personal one-off tools removed, hard-coded
+  machine paths removed, PC model HTTP status/JSON handling hardened, and all 15
+  Android lint errors fixed (0 errors, warnings remain).
+- **Docs:** README, PC install, Android README and Android engine docs updated
+  to match the current implementation.
+
 ## 0.8.0 (2026-11-26) — renamed to Lenswright
 
 - **Renamed** the project to Lenswright. The previous name was shared with dozens

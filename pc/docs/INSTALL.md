@@ -1,120 +1,142 @@
-# INSTALL
+# PC installation
+
+Lenswright’s PC product is a Python 3.12 FastAPI server with a single-file WebUI.
+The server starts without model weights; models are optional downloads and are
+never committed.
 
 ## Windows
 
-### 1. Python and venv
+### 1. Python and environment
 
-Install Python 3.12 (python.org, check "Add to PATH"):
+Install Python 3.12 from python.org and enable “Add Python to PATH”.
 
 ```powershell
-cd <path>\Odysseus-RemoteImageDiffuser
-py -3.12 -m venv .venv
+cd <repo>
+python -m venv .venv
 .venv\Scripts\activate
-pip install torch==2.12.1+cu130 --index-url https://download.pytorch.org/whl/cu130
-pip install -r requirements.txt
+pip install -r pc\requirements.txt
 ```
 
-### 2. Models
+`pc/requirements.txt` pins the CUDA 13 torch wheels. For a CPU-only machine,
+install a compatible torch build for that environment before the rest of the
+requirements and verify `/health` reports the expected provider.
+
+### 2. Models (optional)
 
 ```powershell
-.venv\Scripts\python.exe pc/download_models.py --list        # what's available
-.venv\Scripts\python.exe pc/download_models.py --preset odysseus-default   # ~19 GB
-# SD1.5 only (~5 GB): --preset sd15 | SDXL only (~14 GB): --preset sdxl
-# Single model:  python pc/download_models.py AbsoluteReality_1.8
-# Civitai (needs an API token from account settings):
-python pc/download_models.py --civitai <versionId> --target MyModel --name model.safetensors --civitai-token <token>
-# (find the version ID in the model page URL: ...?modelVersionId=<ID>)
+cd pc
+python download_models.py --list
+python download_models.py --preset odysseus-default   # ~19 GB image set
+# Smaller presets:
+python download_models.py --preset sd15               # ~5 GB
+python download_models.py --preset sdxl               # ~14 GB
+# One model:
+python download_models.py AbsoluteReality_1.8
 ```
 
-### 3. Sanity check
+Weights go to `pc/models/` and are ignored by Git. The WebUI model manager and
+`/v1/models/catalog` show the same install state. Runtime execution is not the
+same as a downloaded file: a model without its engine returns an honest `503`.
+
+### 3. Start the server
 
 ```powershell
-.venv\Scripts\python.exe generate_image.py doctor
+cd pc
+python -m uvicorn unified_server:app --host 127.0.0.1 --port 8101
 ```
 
-Everything `[OK]`; `server: UNREACHABLE` is fine (not running yet).
+Open `http://127.0.0.1:8101/webui`.
 
-### 4. Service (autostart after reboot, recommended)
+The repository-root `Start-Lenswright.bat` finds a Python environment, starts
+the server, opens the WebUI, and falls back to port 8102 if 8101 is occupied.
+Stop it with `Stop-Lenswright.bat`.
 
-**As Administrator** (Start menu → PowerShell → Run as Administrator):
+### 4. Start at login / boot
+
+Elevated PowerShell:
 
 ```powershell
-cd <path>\Odysseus-RemoteImageDiffuser
-.\install_service_admin.ps1            # NSSM service, auto-detects Tailscale IP
-.\fix_firewall_8101.ps1               # opens port 8101 for Tailscale
-Restart-Service Lenswright
-.\Test-Diffusion.ps1
+powershell -ExecutionPolicy Bypass -File pc\scripts\install-lenswright-service.ps1 -RemoveLegacy
 ```
 
-Rule: **service OR scheduled task — never both** (they fight over the port).
-The service is recommended (starts before login).
-
-### 5. Manual start (no admin)
+Without elevation the script writes a Startup-folder launcher instead. Remove
+legacy services with:
 
 ```powershell
-.\Start-Diffusion.ps1 -Lazy -Remote   # lazy, 8101, Tailscale-friendly
-.\Stop-Diffusion.ps1
-# or: run_diffusion_port8101.bat      # portable, no admin, honors DIFFUSION_PORT/HOST
+powershell -ExecutionPolicy Bypass -File pc\scripts\remove-legacy-services.ps1 -WhatIf
+powershell -ExecutionPolicy Bypass -File pc\scripts\remove-legacy-services.ps1
 ```
 
-### 6. Remote access: Tailscale vs plain LAN
+Use the Windows service **or** a scheduled task, never both: they compete for
+port 8101.
 
-Both work — pick one:
+### 5. LAN, Tailscale and firewall
 
-**A. Tailscale (recommended for Odysseus across machines):**
-`Start-Diffusion.ps1 -Remote` (or the service) binds `0.0.0.0` and allows your
-Tailscale IP via `--allowed-host` (auto-detected). Firewall:
-`fix_firewall_8101.ps1` (scope `100.64.0.0/10`). URL from another machine:
-`http://<WINDOWS-TAILSCALE-IP>:8101`.
-
-**B. Plain internal LAN (e.g. `192.168.1.50`):**
-pass the LAN IP explicitly and open the firewall for your subnet:
+Default bind is `127.0.0.1`. For LAN/Tailscale access:
 
 ```powershell
-# service install with LAN IP:
-.\install_service_admin.ps1 -TailscaleIp 192.168.1.50
-# firewall for LAN only (admin):
-New-NetFirewallRule -DisplayName "Diffusion 8101 (LAN)" -Direction Inbound `
-  -Protocol TCP -LocalPort 8101 -RemoteAddress 192.168.1.0/24 -Action Allow
+python -m uvicorn unified_server:app --host 0.0.0.0 --port 8101
 ```
 
-URL from another machine: `http://192.168.1.50:8101`. Never expose 8101 to
-the internet (no auth on the server).
+The optional firewall helper opens port 8101 only to the Tailscale CGNAT range:
 
-## Linux (server)
+```powershell
+# elevated PowerShell
+.\pc\scripts\fix_firewall_8101.ps1
+```
+
+For a plain LAN, create a firewall rule scoped to your subnet instead. Do not
+expose port 8101 directly to the internet. Set `LENSWRIGHT_API_TOKEN` to require
+`Authorization: Bearer <token>` on `/v1/*` routes; `/health` remains open.
+
+## Linux
 
 ```bash
-python3.12 -m venv .venv && . .venv/bin/activate
-pip install torch --index-url https://download.pytorch.org/whl/cu130  # or the CPU build
-pip install -r requirements.txt
-cp models.json.example models.json
-python pc/download_models.py --preset odysseus-default
-python generate_image.py doctor
-sudo cp systemd/diffusion-server.service /etc/systemd/system/
-sudo cp systemd/diffusion-server.env.example /etc/diffusion-server.env  # edit paths
-sudo systemctl enable --now diffusion-server
-curl http://127.0.0.1:8101/health
+python3.12 -m venv .venv
+. .venv/bin/activate
+pip install -r pc/requirements.txt
+cp pc/models.json.example pc/models.json
+python pc/download_models.py --list
+python pc/download_models.py --preset odysseus-default   # optional
+cd pc
+python -m uvicorn unified_server:app --host 127.0.0.1 --port 8101
 ```
 
-Env overrides: `DIFFUSION_PORT`, `DIFFUSION_HOST`, `DIFFUSION_MODELS_JSON`.
+Use `pc/scripts/start-lenswright.sh` and `stop-lenswright.sh` for a managed
+local run. Install the systemd user unit with:
 
-### Raspberry Pi 5 / ARM64 (not verified)
+```bash
+./pc/scripts/install-lenswright-service.sh
+```
 
-Untested on ARM — expect: `cpu` preset (no CUDA), 8 GB+ RAM, SD1.5 models.
-Practical setup: `performance: cpu`, 512px + low quality, and patience
-(CPU generation takes tens of minutes). For usable CPU times consider
-SD-Turbo-class models (4 steps are enough) as an alternative profile.
-If you verify numbers on RPi5, contributions to this section are welcome.
+## macOS
 
-## Wiring into Odysseus
+The same Python steps apply. Install the launchd agent with:
 
-1. In Odysseus go to `Settings → AI Defaults → Image Endpoints` and add:
-   `http://<SERVER-IP>:8101/v1` (Tailscale IP or LAN IP of this machine —
-   note the `/v1` suffix).
-2. Re-probe / refresh models. Expected: 4 models, all `available:true`,
-   `missing_models:[]`.
-3. Generate once per model (cold load takes minutes, later requests are fast).
-   If a request outlives the Odysseus timeout, the server still finishes it —
-   raise the client timeout (300–420 s for 1024px/high) or use 768px + medium.
-4. Contract details (timeouts, progress polling, status codes):
-   `docs/ODYSSEUS-CONTRACT.md`.
+```bash
+./pc/scripts/install-lenswright-service.sh
+```
+
+## Android
+
+The Android app is independent: see [`android/README.md`](../../android/README.md)
+and [`android/docs/ANDROID.md`](../../android/docs/ANDROID.md). The PC server is
+optional for Android’s Remote/Auto connection modes; Local mode never needs it.
+
+## Verify
+
+```bash
+curl http://127.0.0.1:8101/health
+curl http://127.0.0.1:8101/v1/models/catalog
+curl -F "file=@testdata/audio/jfk.wav" -F "language=en" \
+  http://127.0.0.1:8101/v1/audio/transcriptions
+```
+
+`/health` reports loaded model state, RAM, engine/provider, and runtime inventory.
+`503` with a reason means the feature/model/runtime is not available; it is not a
+successful inference.
+
+## Troubleshooting
+
+See [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md), [`UNIFIED-OPS.md`](UNIFIED-OPS.md),
+and the shared [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).
