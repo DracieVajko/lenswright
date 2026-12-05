@@ -1,6 +1,6 @@
 # Repository audit — 2026-12-02
 
-Scope: the PC and Android products in `D:\AI\Lenswright` as they exist at the
+Scope: the PC and Android products in this repository as they exist at the
 start of the runtime/catalogue migration. This audit distinguishes measured
 facts from estimates and explicitly marks what was not tested.
 
@@ -147,3 +147,61 @@ release and an Android AAB must be measured separately.
   runtime validation.
 - No model weights were run for this audit. No benchmark or device-support
   claim is made.
+
+## Follow-up audit — 2026-12-05
+
+### Baseline tools
+
+- `desloppify` 1.0.1: overall **80.6/100**, objective **98.2/100**, strict
+  **79.0/100**, verified **92.0/100**; 354 open issues, mostly subjective.
+  Mechanical detectors are effectively clean (98.2), but 73 review work items
+  and 10 subjective dimensions remain open.
+- `safe-anything` 1.0.2: 28 findings (6 high, 21 medium, 1 low). Reviewed:
+  documentation examples using `api_key="not-needed"` are placeholders; the
+  WebUI `innerHTML` uses are static or pass through `esc()`; Android cleartext
+  is intentional for localhost/LAN server use. Remaining real item: torch
+  2.12.1+cu130 is reported as a low-severity dependency advisory.
+- `gitleaks`: 321 commits scanned, no leaks.
+- `semgrep` (p/Python): 0 findings; one rule timed out on
+  `pc/diffusion_server.py`.
+- Android lint: **0 errors, 308 warnings** after fixes. The Kotlin metadata
+  warnings from ML Kit/LiteRT dependencies remain dependency-version noise.
+
+### Safe changes made
+
+- Removed personal one-off tools `tools/create_desktop_report.py` and
+  `tools/check_encoding.py`; both were unreferenced and contained private
+  machine paths.
+- Moved the tracked LoRA utility from `temp_models/apply_lora.py` to
+  `tools/apply_lora.py`; added `temp_models/` to `.gitignore`.
+- Removed hard-coded personal home/repository paths from PC scripts, Android
+  live-test helper, shell tooling and documentation.
+- Fixed the 15 Android lint errors:
+  - `LiveCapture.buildRecord` now documents the permission contract.
+  - `MediaTools` handles `WEBP_LOSSY` below API 30 and maps extractor sync
+    flags to `MediaCodec` buffer flags.
+  - Added the missing Slovak/Czech/German translations.
+- Added `PcModelJson` so PC model calls reject non-2xx responses, parse model
+  lists without slicing, and build JSON with proper escaping; added JVM tests.
+- Reconciled the runtime/catalogue checklist with the new transcription,
+  console, model and catalogue work.
+
+### Verification after changes
+
+- PC: `python -m pytest pc/tests -q` → **392 passed, 3 skipped**.
+- Android: `:app:testDebugUnitTest :app:assembleDebug` → **BUILD SUCCESSFUL**.
+- Android lint: `:app:lintDebug` → **BUILD SUCCESSFUL**, 0 errors, 308 warnings.
+- Catalogue hygiene: **4 passed**.
+- `git diff --check`: no whitespace errors; only line-ending warnings.
+
+### Remaining real debt
+
+- Desloppify subjective review queue remains open (API coherence 70%, elegance
+  70.7%, error consistency 71.5%, type safety 64%).
+- `TaskScheduler` still accepts untyped task dictionaries; `MediaTools` preset
+  metadata remains map-based; several Android HTTP helpers still return bare
+  bodies; `/v1/images/progress/{id}` is not populated by image routes.
+- No Android device or model execution was available; no runtime, thermal,
+  Vulkan or benchmark claim is made.
+- Liquid Fusion VL 2B remains `runtime_pending` until a llama.cpp build with
+  LFM3-VL support is bundled and tested.

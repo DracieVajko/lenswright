@@ -29,4 +29,15 @@
     <string name="server_stopped">Server zastavený</string>
     <string name="server_running">Server beží</string>
     <string name="server_starting">Server sa spúšťa…</string>
+    <string name="app_name">Lenswright</string>
+    <string name="tab_tasks">Úlohy</string>
+    <string name="tab_outputs">Výstupy</string>
+    <string name="tab_models">Modely</string>
+    <string name="tab_settings">Nastavenia</string>
+    <string name="title_tasks">Plánované úlohy</string>
+    <string name="tasks_hint">Skenuje zložku, ktorú vyberieš, prepíše nové zvuky a uloží text do Download/Lenswright. Android môže spustenie odložiť; minimálny interval je 15 minút. Podzložky sa neskenujú.</string>
+    <string name="tasks_empty">Zatiaľ žiadne úlohy. Pridaj úlohu na automatický prepis zložky nahrávok.</string>
+    <string name="action_add_task">+ Pridať úlohu</string>
+    <string name="btn_colorize">Kolorovať (DeOldify)</string>
+    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
 </resources>

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Fixes the Windows Firewall rule for Odysseus Diffusion on port 8101.
+Fixes the Windows Firewall rule for Lenswright on port 8101.
 Run as Administrator.
 
 .DESCRIPTION
@@ -22,18 +22,17 @@ if (-NOT ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 
 $ErrorActionPreference = "Stop"
 
-Write-Host "Fixing firewall rule for Odysseus Diffusion on port 8101..." -ForegroundColor Cyan
+Write-Host "Fixing firewall rule for Lenswright on port 8101..." -ForegroundColor Cyan
 
-# Remove existing incomplete rule
+# Remove old and incomplete rules from previous product names
 Remove-NetFirewallRule -DisplayName "Odysseus Diffusion 8101" -ErrorAction SilentlyContinue
-
-# Remove legacy 8100 rule if it exists
+Remove-NetFirewallRule -DisplayName "Lenswright 8101" -ErrorAction SilentlyContinue
 Remove-NetFirewallRule -DisplayName "Odysseus Diffusion 8100 (Tailscale only)" -ErrorAction SilentlyContinue
 
 # Create correct rule
 New-NetFirewallRule `
-    -DisplayName "Odysseus Diffusion 8101" `
-    -Description "Allows inbound Tailscale traffic to Odysseus Diffusion server on port 8101" `
+    -DisplayName "Lenswright 8101" `
+    -Description "Allows inbound Tailscale traffic to the Lenswright server on port 8101" `
     -Direction Inbound `
     -Protocol TCP `
     -LocalPort 8101 `
@@ -45,7 +44,7 @@ New-NetFirewallRule `
 Write-Host "Firewall rule created successfully!" -ForegroundColor Green
 
 # Verify
-$rule = Get-NetFirewallRule -DisplayName "Odysseus Diffusion 8101"
+$rule = Get-NetFirewallRule -DisplayName "Lenswright 8101"
 $rule | Select-Object DisplayName, Enabled, Direction, Action, LocalPort, RemoteAddress, Protocol, Profile | Format-List
 
 Write-Host "`nDone! Port 8101 is now open for Tailscale traffic (100.64.0.0/10)." -ForegroundColor Green

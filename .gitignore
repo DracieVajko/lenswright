@@ -90,6 +90,9 @@ android/lint-results*
 *.orig
 *.rej
 
+# Local model staging (weights and scratch conversions, never committed)
+temp_models/
+
 # Model weights and inference artefacts (downloaded, never committed)
 *.onnx
 *.onnx.data
@@ -121,9 +124,6 @@ settings.local.json
 
 # Personal model keep-list (user-specific)
 MODELS-KEEP.md
-
-# Desloppify local state
-.desloppify/
 
 # SDD scratch workspaces
 .superpowers/

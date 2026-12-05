@@ -13,7 +13,7 @@ that is not there.
 ## What exists today (the reference I showed you)
 
 - Live server: `http://127.0.0.1:8101/webui` (FastAPI serves a single static file).
-- Source: `D:\AI\Lenswright\pc\webui_unified.html` — plain HTML/CSS/vanilla JS,
+- Source: `pc/webui_unified.html` — plain HTML/CSS/vanilla JS,
   no framework, no build step, 133 element ids, 10 tabs.
 - Header: `Lenswright  server OK · img models: 7 · loaded: DreamShaper_8 · audio: small`,
   plus `Refresh` and a `Light`/`Dark` toggle.
@@ -79,8 +79,7 @@ that is not there.
 
 ## Deliverables
 
-Follow the output format in
-`C:\Users\DracieVajko\Downloads\PC_Commands\AI\MySkillInstructionPromptsPresets\prompts\system\opendesign-ui-code-audit.md`
+Follow the output format in the Open Design UI code audit prompt
 (sections 0–7: Context, Findings table, Visual polish and micro-interactions,
 Functionality and logical integrity, Architecture and code quality, Refactoring
 snippets as minimal diffs, Prioritized roadmap, Verification).
