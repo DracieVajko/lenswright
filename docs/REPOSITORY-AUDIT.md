@@ -156,8 +156,9 @@ release and an Android AAB must be measured separately.
   **79.0/100**, verified **92.0/100**; 354 open issues, mostly subjective.
   Mechanical detectors are effectively clean (98.2), but 73 review work items
   and 10 subjective dimensions remain open.
-- `safe-anything` 1.0.2: 28 findings (6 high, 21 medium, 1 low). Reviewed:
-  documentation examples using `api_key="not-needed"` are placeholders; the
+- `safe-anything` 1.0.2: 23 findings (1 high, 21 medium, 1 low). Reviewed:
+  the remaining high hit is the environment-variable name
+  `LENSWRIGHT_LLM_API_KEY` in `pc/unified/secrets.py`, not a credential; the
   WebUI `innerHTML` uses are static or pass through `esc()`; Android cleartext
   is intentional for localhost/LAN server use. Remaining real item: torch
   2.12.1+cu130 is reported as a low-severity dependency advisory.

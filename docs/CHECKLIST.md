@@ -529,8 +529,8 @@ scripts, requirements, contracts.
 - [x] **Tracked-but-ignored files:** none. No build outputs, caches, logs,
       model weights, binaries or `.env` files are tracked (biggest tracked files
       are test fixtures: `jfk.wav` 0.35 MB, `tone_3s.wav`, `test_5s.mp4`).
-- [x] **Secrets:** none. The only "credential" hit is the literal
-      `api_key="not-needed"` example in `docs/ARCHITECTURE.md`.
+- [x] **Secrets:** none. The scanner's credential hits were documentation
+      placeholders, now replaced with environment-variable examples.
 - [x] **Personal addresses removed:** `100.88.219.120` (Tailscale) was hardcoded
       in `Switch-Service-ToUnified.ps1`, `migrate-service-paths.ps1` and a
       `test_api.py` docstring; `192.168.1.60` (the phone) in

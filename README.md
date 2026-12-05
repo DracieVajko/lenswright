@@ -19,8 +19,12 @@ Lenswright is **two independent products in one repository**, sharing a single A
 Both expose an **OpenAI-compatible HTTP API on port 8101**, so external clients (OpenAI SDK, custom scripts, other AI tools) can attach over LAN:
 
 ```python
+import os
 from openai import OpenAI
-client = OpenAI(base_url="http://<host>:8101/v1", api_key="not-needed")
+client = OpenAI(
+    base_url="http://<host>:8101/v1",
+    api_key=os.environ.get("LENSWRIGHT_API_TOKEN", ""),
+)
 client.images.generate(model="lcm-dreamshaper-int8-onnx", prompt="a red cube", size="512x512")
 ```
 

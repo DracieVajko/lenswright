@@ -31,8 +31,12 @@ curl -X POST http://127.0.0.1:8101/v1/audio/transcriptions \
 ## Example: transcription (Python openai SDK)
 
 ```python
+import os
 from openai import OpenAI
-client = OpenAI(base_url="http://127.0.0.1:8101/v1", api_key="not-needed")
+client = OpenAI(
+    base_url="http://127.0.0.1:8101/v1",
+    api_key=os.environ.get("LENSWRIGHT_API_TOKEN", ""),
+)
 with open("recording.mp3", "rb") as f:
     r = client.audio.transcriptions.create(model="whisper-1", file=f)
 print(r.text)
