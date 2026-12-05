@@ -1,7 +1,7 @@
 # Lenswright transcription, recording options and catalogue expansion — design
 
-**Date:** 2026-12-04  
-**Status:** draft for approval  
+**Date:** 2026-12-04
+**Status:** draft for approval
 **Scope:** PC WebUI + PC server + Android app; transcription/recording UX and model catalogues
 
 ## Intent and why

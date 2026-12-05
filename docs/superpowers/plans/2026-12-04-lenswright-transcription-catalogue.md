@@ -64,7 +64,7 @@ def test_no_delete_on_failure_or_cancel(tmp_path):
 
 - [ ] **Step 2: Run failing test**
 
-Run: `python -m pytest pc/tests/test_transcription_contract.py -q`  
+Run: `python -m pytest pc/tests/test_transcription_contract.py -q`
 Expected: FAIL because helpers do not exist.
 
 - [ ] **Step 3: Implement helpers and endpoint fields**
@@ -73,7 +73,7 @@ Add the two helpers. In `transcriptions()`, parse the new fields, call `_resolve
 
 - [ ] **Step 4: Run tests**
 
-Run: `python -m pytest pc/tests/test_transcription_contract.py -q`  
+Run: `python -m pytest pc/tests/test_transcription_contract.py -q`
 Expected: PASS with 4 tests.
 
 - [ ] **Step 5: Leave uncommitted**
@@ -104,7 +104,7 @@ def test_webui_exposes_new_contract():
 
 - [ ] **Step 2: Run failing test**
 
-Run: `python -m pytest pc/tests/test_webui_contract.py -q`  
+Run: `python -m pytest pc/tests/test_webui_contract.py -q`
 Expected: FAIL on first missing token.
 
 - [ ] **Step 3: Implement form and JS**
@@ -113,7 +113,7 @@ Replace `trformat` with `trOutput` offering `both`, `txt`, `md`, `srt`, `vtt`, `
 
 - [ ] **Step 4: Run test**
 
-Run: `python -m pytest pc/tests/test_webui_contract.py -q`  
+Run: `python -m pytest pc/tests/test_webui_contract.py -q`
 Expected: PASS.
 
 - [ ] **Step 5: Leave uncommitted**
@@ -147,7 +147,7 @@ def test_batch_discovers_only_media_and_emits_progress(tmp_path, monkeypatch):
 
 - [ ] **Step 2: Run failing test**
 
-Run: `python -m pytest pc/tests/test_transcribe_recordings_cli.py -q`  
+Run: `python -m pytest pc/tests/test_transcribe_recordings_cli.py -q`
 Expected: FAIL because `main()` has no `argv`/`progress` parameters.
 
 - [ ] **Step 3: Implement CLI wrapper**
@@ -156,7 +156,7 @@ Replace module-level `ROOT` use inside `main()` with a parsed root. Emit progres
 
 - [ ] **Step 4: Run test**
 
-Run: `python -m pytest pc/tests/test_transcribe_recordings_cli.py -q`  
+Run: `python -m pytest pc/tests/test_transcribe_recordings_cli.py -q`
 Expected: PASS.
 
 - [ ] **Step 5: Leave uncommitted**
@@ -197,7 +197,7 @@ Do not commit. Report modified file.
 
 - [ ] **Step 2: Run failing test**
 
-Run from `android/`: `./gradlew :app:testDebugUnitTest --tests '*ConsoleLoggerTest' --no-daemon`  
+Run from `android/`: `./gradlew :app:testDebugUnitTest --tests '*ConsoleLoggerTest' --no-daemon`
 Expected: FAIL because `ConsoleLogger` does not exist.
 
 - [ ] **Step 3: Implement logger and UI panel**
@@ -206,7 +206,7 @@ Create `ConsoleLogger.kt`. Add a `ScrollView` + monospace `TextView` with `andro
 
 - [ ] **Step 4: Run test**
 
-Run: `./gradlew :app:testDebugUnitTest --tests '*ConsoleLoggerTest' --no-daemon`  
+Run: `./gradlew :app:testDebugUnitTest --tests '*ConsoleLoggerTest' --no-daemon`
 Expected: PASS.
 
 - [ ] **Step 5: Leave uncommitted**
@@ -252,7 +252,7 @@ Do not commit. Report modified files.
 
 - [ ] **Step 2: Run failing test**
 
-Run: `./gradlew :app:testDebugUnitTest --tests '*ModelPickerTest' --no-daemon`  
+Run: `./gradlew :app:testDebugUnitTest --tests '*ModelPickerTest' --no-daemon`
 Expected: FAIL because `ModelPicker` does not exist.
 
 - [ ] **Step 3: Implement picker helper and wire spinners**
@@ -261,7 +261,7 @@ Expected: FAIL because `ModelPicker` does not exist.
 
 - [ ] **Step 4: Run test**
 
-Run: `./gradlew :app:testDebugUnitTest --tests '*ModelPickerTest' --no-daemon`  
+Run: `./gradlew :app:testDebugUnitTest --tests '*ModelPickerTest' --no-daemon`
 Expected: PASS.
 
 - [ ] **Step 5: Leave uncommitted**
@@ -304,7 +304,7 @@ Do not commit. Report modified files.
 
 - [ ] **Step 2: Run failing test**
 
-Run: `./gradlew :app:testDebugUnitTest --tests '*AudioContractTest' --no-daemon`  
+Run: `./gradlew :app:testDebugUnitTest --tests '*AudioContractTest' --no-daemon`
 Expected: FAIL because helpers do not exist.
 
 - [ ] **Step 3: Implement helpers and wire UI/server**
@@ -313,7 +313,7 @@ Expected: FAIL because helpers do not exist.
 
 - [ ] **Step 4: Run test**
 
-Run: `./gradlew :app:testDebugUnitTest --tests '*AudioContractTest' --no-daemon`  
+Run: `./gradlew :app:testDebugUnitTest --tests '*AudioContractTest' --no-daemon`
 Expected: PASS.
 
 - [ ] **Step 5: Leave uncommitted**
@@ -351,7 +351,7 @@ Do not commit. Report modified files.
 
 - [ ] **Step 2: Run failing test**
 
-Run: `./gradlew :app:testDebugUnitTest --tests '*ModelCatalogNewAssetsTest' --no-daemon`  
+Run: `./gradlew :app:testDebugUnitTest --tests '*ModelCatalogNewAssetsTest' --no-daemon`
 Expected: FAIL because assets do not exist.
 
 - [ ] **Step 3: Add assets**
@@ -360,7 +360,7 @@ Add full `ggml-large-v3-turbo.bin` (1 624 555 275 B, SHA `1fc70f77…`), `ggml-l
 
 - [ ] **Step 4: Run test**
 
-Run: `./gradlew :app:testDebugUnitTest --tests '*ModelCatalogNewAssetsTest' --no-daemon`  
+Run: `./gradlew :app:testDebugUnitTest --tests '*ModelCatalogNewAssetsTest' --no-daemon`
 Expected: PASS.
 
 - [ ] **Step 5: Leave uncommitted**
@@ -403,7 +403,7 @@ def test_overlay_has_liquid_and_cloud_note():
 
 - [ ] **Step 2: Run failing tests**
 
-Run: `python -m pytest pc/tests/test_catalogue_overlays.py -q` and `./gradlew :app:testDebugUnitTest --tests '*CatalogueOverlayTest' --no-daemon`  
+Run: `python -m pytest pc/tests/test_catalogue_overlays.py -q` and `./gradlew :app:testDebugUnitTest --tests '*CatalogueOverlayTest' --no-daemon`
 Expected: FAIL because overlay files/helpers do not exist.
 
 - [ ] **Step 3: Implement overlay and merge**
@@ -412,7 +412,7 @@ Create overlay records for `liquid-fusion-vl-2b` (both platforms, `runtime_state
 
 - [ ] **Step 4: Run tests**
 
-Run the two commands from Step 2.  
+Run the two commands from Step 2.
 Expected: PASS.
 
 - [ ] **Step 5: Leave uncommitted**
@@ -435,8 +435,8 @@ Do not commit. Report modified files.
 - [ ] **Step 1: Run focused suites**
 
 Run:
-`python -m pytest pc/tests -q`  
-`python -m pytest pc/tests/test_android_catalog_hygiene.py -q`  
+`python -m pytest pc/tests -q`
+`python -m pytest pc/tests/test_android_catalog_hygiene.py -q`
 `./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon` from `android/`
 
 - [ ] **Step 2: Reconcile checklist with observed results**
