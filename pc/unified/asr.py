@@ -98,6 +98,20 @@ def engines() -> tuple[AsrEngine, ...]:
     return _ENGINES
 
 
+_WHISPER_ALIASES = {
+    "whisper-tiny": "tiny",
+    "whisper-base": "base",
+    "whisper-small": "small",
+    "whisper-medium": "medium",
+    "whisper-large": "large",
+    "whisper-large-v3": "large",
+    "large-v3": "large",
+    "whisper-large-v3-turbo": "turbo",
+    "whisper-large-v3-turbo-q5_0": "turbo",
+    "large-v3-turbo": "turbo",
+}
+
+
 def resolve_engine(raw_model: str) -> tuple[AsrEngine | None, str]:
     """Resolve a request model name to ``(engine or None, model id)``.
 
@@ -105,9 +119,12 @@ def resolve_engine(raw_model: str) -> tuple[AsrEngine | None, str]:
       silently fall back to Whisper when it is missing.
     * the generic ``whisper-1`` alias follows ``LENSWRIGHT_ASR_ENGINE`` when one of
       the optional engines is enabled, otherwise it means Whisper ``turbo``.
+    * Android asset IDs such as ``whisper-large-v3-turbo`` alias to the PC
+      faster-whisper IDs so remote mode works without a second model mapping.
     * any other name is returned unchanged for the Whisper allow-list check.
     """
     model = (raw_model or "").strip() or "whisper-1"
+    model = _WHISPER_ALIASES.get(model.lower(), model)
     for engine in engines():
         if model.startswith(engine.prefix):
             return engine, model

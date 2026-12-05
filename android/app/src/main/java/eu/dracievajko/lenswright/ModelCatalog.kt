@@ -190,7 +190,7 @@ object ModelCatalog {
             note = "On-device caption/chat uses the bundled llama.cpp VLM runtime (libsmolvlm_jni); CPU only.",
         ),
         ModelAsset(
-            id = "liquid-fusion-vl-2b-q4-k-m", kind = "vlm", engine = "llama.cpp",
+            id = "liquid-fusion-vl-2b", kind = "vlm", engine = "llama.cpp",
             label = "Liquid Fusion VL 2B Q4_K_M + mmproj — 1.41 GB (runtime pending)",
             files = listOf(
                 ModelFile("Liquid-Fusion-VL-2B-Q4_K_M.gguf",

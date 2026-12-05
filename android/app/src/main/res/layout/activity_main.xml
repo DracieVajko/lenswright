@@ -1167,18 +1167,44 @@
                             android:layout_marginTop="8dp"
                             android:orientation="horizontal">
 
-                            <Spinner
-                                android:id="@+id/spinnerModel"
+                            <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1" />
+                                android:layout_weight="1"
+                                android:orientation="vertical">
 
-                            <Spinner
-                                android:id="@+id/spinnerLang"
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:text="Model (installed only)"
+                                    android:textColor="@color/lenswright_muted"
+                                    android:textSize="11sp" />
+
+                                <Spinner
+                                    android:id="@+id/spinnerModel"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content" />
+                            </LinearLayout>
+
+                            <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
-                                android:layout_weight="1" />
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:text="Language"
+                                    android:textColor="@color/lenswright_muted"
+                                    android:textSize="11sp" />
+
+                                <Spinner
+                                    android:id="@+id/spinnerLang"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content" />
+                            </LinearLayout>
                         </LinearLayout>
 
                         <LinearLayout
@@ -1187,11 +1213,24 @@
                             android:layout_marginTop="4dp"
                             android:orientation="horizontal">
 
-                            <Spinner
-                                android:id="@+id/spinnerOutput"
+                            <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1" />
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:text="Output"
+                                    android:textColor="@color/lenswright_muted"
+                                    android:textSize="11sp" />
+
+                                <Spinner
+                                    android:id="@+id/spinnerOutput"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content" />
+                            </LinearLayout>
 
                             <androidx.appcompat.widget.SwitchCompat
                                 android:id="@+id/switchDeleteSource"
@@ -1199,7 +1238,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
-                                android:text="Delete source"
+                                android:text="Delete source after success"
                                 android:textSize="11sp" />
                         </LinearLayout>
 

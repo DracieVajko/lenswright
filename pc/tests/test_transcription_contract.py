@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from unified.asr import resolve_engine
 from unified.media_routes import (
     _delete_source_if_allowed,
     _resolve_output_format,
@@ -24,3 +25,9 @@ def test_no_delete_on_failure_or_cancel(tmp_path):
     src.write_bytes(b"x")
     assert _delete_source_if_allowed(src, True, [{"path": "a.txt", "size": 1}], "error") is False
     assert src.exists()
+
+
+def test_android_whisper_ids_alias_to_pc_models():
+    assert resolve_engine("whisper-large-v3-turbo")[1] == "turbo"
+    assert resolve_engine("whisper-large-v3")[1] == "large"
+    assert resolve_engine("whisper-tiny")[1] == "tiny"

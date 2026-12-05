@@ -43,14 +43,25 @@ Legacy: the old `WhisperApi :4444/v1/audio/*` remains as a shim to `:8101/v1/aud
 | GET | `/v1/settings` | — | `{version, port, whisper_url, models_dir, default_image_model, audio_models, engines:{torch,cuda,ffmpeg,ffprobe,ytdlp}}` |
 | GET | `/v1/ffmpeg/presets` | — | `{video:{...}, audio:{...}, resize:{...}}` |
 | POST | `/v1/ffmpeg/{convert-video\|convert-audio\|extract-audio\|trim\|compress\|info}` | multipart | `{file\|info, filename, request_id, info:{duration,size,format}}` |
-| POST | `/v1/audio/transcriptions` | multipart `file|audio + model, device, language` | `{text, language}` or `text/plain` |
-| POST | `/v1/audio/translations` | same | `{text}` |
+| POST | `/v1/audio/transcriptions` | multipart `file|audio + model, device, language, response_format, output_format, delete_source` | JSON `{text, language, engine, model, requested_model, duration, segments, outputs, deleted_source, delete_requested, warnings}` or `text/plain` with `X-Output-Path` / `X-Deleted-Source` |
+| POST | `/v1/audio/transcribe-batch` | multipart `files[] + model, language, output_format` | `{rid, total, successful, failed, results[], combined_text, combined_outputs}` |
+| POST | `/v1/audio/translations` | same as transcriptions | `{text}` |
+| GET | `/v1/jobs/{id}`, `/v1/jobs/{id}/cancel` | — | `{id, kind, state, percent, done, total, message, error}` |
 | POST | `/v1/live/sessions` | JSON `{language?, model?, label?}` (defaults `""`, `"turbo"`, `""`) | `{id, sources:["mic","device"], created, language, model, label, closed, descriptors:{mic:<descriptor>, device:<descriptor>}}` |
 | POST | `/v1/live/sessions/{sid}/append` | JSON `{source:"mic"\|"device", text, item_id?, elapsed_ms?}` | `{ok, duplicate, bytes, line}`; `400` bad source, `404` unknown session, `409` closed |
 | POST | `/v1/live/sessions/{sid}/close` | — | `{ok, closed, mic:<descriptor>, device:<descriptor>, descriptors:{mic,device}, lines:{mic,device}}`; idempotent |
 | GET | `/v1/live/sessions/{sid}` | — | `{id, language, model, label, created, sources, descriptors:{mic,device}, lines:{mic,device}, closed, open_sockets, last_activity}` |
 | WS | `/v1/realtime` | OpenAI transcription events (see below) | `session.updated`, `input_audio_buffer.committed`, `conversation.item.input_audio_transcription.completed` |
 | GET | `/webui` | — | unified HTML (Generate/Edit-Upscale/Transcribe) |
+
+## Transcription output formats
+
+`output_format` accepts `txt`, `md`, `srt`, `vtt`, `json`, `verbose_json` and
+`both`. `both` returns JSON with `.txt` and `.srt` outputs; `srt`/`vtt` return
+plain text plus `X-Output-Path`. `delete_source` is honored only when the server
+owns a real source path; a browser upload has no source path. The PC Tasks tab
+and `pc/scripts/transcribe_recordings.py` are the server-side folder paths that
+can delete a source after `.txt/.srt/.json/.digest.md` are stored.
 
 ## Batch and video upscale
 

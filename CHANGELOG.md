@@ -15,6 +15,11 @@
 - **Quality:** repository audit, personal one-off tools removed, hard-coded
   machine paths removed, PC model HTTP status/JSON handling hardened, and all 15
   Android lint errors fixed (0 errors, warnings remain).
+- **Cross-platform consistency:** PC model pickers are installed-only, output
+  labels/values match Android, Whisper IDs are aliased both ways, the extra
+  transcription response fields match, upload batches are distinguished from
+  server-side folder jobs, and Android no longer imports the PC-only Qwen cloud
+  catalogue record.
 - **Docs:** README, PC install, Android README and Android engine docs updated
   to match the current implementation.
 

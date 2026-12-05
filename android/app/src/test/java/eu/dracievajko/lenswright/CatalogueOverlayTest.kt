@@ -11,7 +11,12 @@ class CatalogueOverlayTest {
     fun overlayRecordsStayCatalogueOnly() {
         val file = File("src/main/assets/catalogue/additions.json")
         assertTrue("missing ${file.absolutePath}", file.isFile)
-        val records = CatalogueParser.parse(file.readText(Charsets.UTF_8))
+        val records = CatalogueParser.parse(
+            file.readText(Charsets.UTF_8),
+            platform = "android",
+            recordPlatformFilter = "android",
+        )
+        assertTrue(records.none { it.id == "qwen-audio-3-1-cloud" })
         val liquid = records.first { it.id == "liquid-fusion-vl-2b" }
         assertTrue(liquid.catalogueOnly)
         assertFalse(liquid.installable)

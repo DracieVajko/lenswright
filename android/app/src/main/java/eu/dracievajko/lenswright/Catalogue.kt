@@ -66,13 +66,23 @@ data class CatalogueModel(
 }
 
 object CatalogueParser {
-    fun parse(json: String, platform: String = "android"): List<CatalogueModel> {
+    fun parse(
+        json: String,
+        platform: String = "android",
+        recordPlatformFilter: String? = null,
+    ): List<CatalogueModel> {
         val root = JSONObject(json)
         val records = root.optJSONArray("records") ?: JSONArray()
         val out = ArrayList<CatalogueModel>(records.length())
         val seen = HashSet<String>()
         for (i in 0 until records.length()) {
             val o = records.optJSONObject(i) ?: continue
+            val declaredPlatform = o.optString("platform", "").lowercase()
+            if (recordPlatformFilter != null && declaredPlatform.isNotEmpty() &&
+                declaredPlatform != "both" && declaredPlatform != recordPlatformFilter
+            ) {
+                continue
+            }
             val id = o.optString("id", "").trim()
             if (id.isEmpty() || !seen.add(id)) continue
             out.add(CatalogueModel(
@@ -163,7 +173,11 @@ object Catalogue {
             val base = load(ctx)
             val overlay = runCatching {
                 val text = ctx.assets.open(OVERLAY_ASSET).bufferedReader().use { it.readText() }
-                CatalogueParser.parse(text)
+                CatalogueParser.parse(
+                    text,
+                    platform = "android",
+                    recordPlatformFilter = "android",
+                )
             }.getOrElse { emptyList() }
             val seen = base.map { it.id }.toHashSet()
             val merged = base + overlay.filter { seen.add(it.id) }

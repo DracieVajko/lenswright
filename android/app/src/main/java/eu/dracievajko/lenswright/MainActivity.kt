@@ -1676,10 +1676,10 @@ class MainActivity : AppCompatActivity() {
             listOf("sk", "cs", "en", "de", "fr", "es", "it", "pl", "ru", "uk", "hu", "auto"))
         spinnerOutput.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item,
-            listOf("both", "txt", "md", "srt", "vtt", "json"))
+            OutputChoices.labels.map { it.first })
         spinnerQuality.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item,
-            listOf("spare", "standard", "high"))
+            RecordingQuality.labels.map { it.first })
         spinnerQuality.setSelection(1)
         spinnerLiveModel.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, audio.map { it.id })
@@ -2463,7 +2463,7 @@ class MainActivity : AppCompatActivity() {
         val uri = audioUri ?: run { toast("Pick or record an audio file first"); return }
         val model = spinnerModel.selectedItem?.toString() ?: ""
         val lang = spinnerLang.selectedItem?.toString() ?: "sk"
-        val output = spinnerOutput.selectedItem?.toString() ?: "both"
+        val output = OutputChoices.value(spinnerOutput.selectedItem?.toString() ?: "both")
         val responseFormat = if (output == "both") "json" else output
         val deleteRequested = switchDeleteSource.isChecked
         ConsoleLogger.log(
@@ -2715,7 +2715,8 @@ class MainActivity : AppCompatActivity() {
                 @Suppress("DEPRECATION")
                 android.media.MediaRecorder()
             }
-            val requestedQuality = spinnerQuality.selectedItem?.toString() ?: "standard"
+            val requestedQuality = RecordingQuality.value(
+                spinnerQuality.selectedItem?.toString() ?: "standard")
             var (bitRate, sampleRate) = RecordingQuality.preset(requestedQuality)
             fun configure(br: Int, sr: Int) {
                 mediaRecorder!!.apply {

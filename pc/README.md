@@ -73,18 +73,20 @@ pip install onnxruntime-directml
 
 ## Transcription and batch work
 
-The WebUI Transcribe tab supports single files and folder batches:
+The WebUI Transcribe tab supports single files and browser upload batches:
 
+- model pickers show installed models only; downloads live in the Models tab;
 - output: transcript, Markdown, SRT/VTT, JSON, or transcript + SRT;
 - optional Silero VAD and 30 s splitting;
 - LLM cleanup/translation/summary through the configured provider;
 - per-job progress via `/v1/jobs/{id}`, cancel, and stored outputs under `output/`;
-- folder batches use `pc/scripts/transcribe_recordings.py`, write `.txt/.srt/.json/.digest.md`
-  next to the source, and delete the source only after all four artifacts exist.
+- browser upload batches cannot delete the original file.
 
-A folder job defaults to `~/Music/Recordings`; use `--root` to point it at another
-directory. The WebUI single-file upload cannot delete the browser's original file,
-so the delete toggle is folder-job only.
+For server-side folder work, use the **Tasks** tab or the CLI runner
+`pc/scripts/transcribe_recordings.py`. It writes `.txt/.srt/.json/.digest.md`
+next to each source and deletes the source only when all four artifacts exist and
+`--delete-after` is set. Its default root is `~/Music/Recordings`; use `--root`
+for another directory.
 
 ## Tests
 
