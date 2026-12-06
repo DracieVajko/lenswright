@@ -1,5 +1,10 @@
 # Lenswright — Architecture and Operation Guide
 
+> **Android-only since 2026-12-07.** The PC server and WebUI now live in
+> [DracieVajko/lenswright-pc](https://github.com/DracieVajko/lenswright-pc).
+> PC sections below are kept as historical architecture notes; the Android
+> sections describe this repository.
+
 This document explains how Lenswright works end to end on the **PC server** and on the
 **Android app**: processes, components, request lifecycles, model handling,
 acceleration, UI, and the differences between the two.
