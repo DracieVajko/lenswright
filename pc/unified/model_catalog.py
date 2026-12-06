@@ -27,6 +27,10 @@ _install_state: dict = {}
 _state_lock = threading.Lock()
 
 
+class DownloadTransportError(RuntimeError):
+    """No HTTP/Xet transport can carry the requested download."""
+
+
 class InsufficientDiskError(RuntimeError):
     def __init__(self, required_gb: float, free_gb: float):
         self.required_gb = required_gb
@@ -462,6 +466,24 @@ def _run_install(task: dict):
         _set_state(task["id"], state="error", progress=0, error=str(e)[:300])
 
 
+def preflight_model(model_id: str) -> dict:
+    """Report whether a model can be downloaded here, before starting."""
+    task = _task(model_id)
+    if task is None:
+        raise KeyError(f"unknown model id: {model_id}")
+    from unified.download_transport import preflight_bytes
+    needed = float(task.get("min_gb") or 0)
+    largest = (int(needed * 1e9)
+               if task.get("kind") in ("file", "url") else None)
+    free = free_disk_gb()
+    result = preflight_bytes(
+        largest_file_bytes=largest,
+        needed_gb=needed + 1.0 if needed else None,
+        free_gb=free,
+    )
+    return {"id": model_id, "needed_gb": needed, "free_gb": free, **result}
+
+
 def start_install(model_id: str) -> dict:
     task = _task(model_id)
     if task is None:
@@ -470,6 +492,12 @@ def start_install(model_id: str) -> dict:
     if st.get("state") == "downloading":
         return {"id": model_id, "state": "downloading", "already_running": True}
     disk_refusal(task)
+    from unified.download_transport import preflight_bytes
+    largest = (int(float(task.get("min_gb") or 0) * 1e9)
+               if task.get("kind") in ("file", "url") else None)
+    check = preflight_bytes(largest_file_bytes=largest)
+    if not check["ok"]:
+        raise DownloadTransportError(check["reason"] or "no download transport")
     try:
         import download_models as _dm
         _dm._CANCEL.discard(model_id)

@@ -1520,6 +1520,22 @@ def models_catalog():
         return JSONResponse(status_code=500, content={"error": str(e)[:200]})
 
 
+@app.get("/v1/models/transports")
+def models_transports(largest_file_bytes: int | None = None):
+    """Which download transports work here (HTTP/Xet) and why not."""
+    from unified.download_transport import transport_capabilities
+    return transport_capabilities(largest_file_bytes=largest_file_bytes)
+
+
+@app.post("/v1/models/preflight")
+def models_preflight(req: InstallRequest):
+    """Check transport + disk before a download writes anything."""
+    try:
+        return _mm.preflight_model(req.id)
+    except KeyError as e:
+        return JSONResponse(status_code=404, content={"error": str(e).strip("'")})
+
+
 @app.post("/v1/models/install")
 def models_install(req: InstallRequest):
     try:
@@ -1530,6 +1546,8 @@ def models_install(req: InstallRequest):
         return JSONResponse(status_code=409, content={
             "error": str(e), "required_gb": e.required_gb,
             "free_gb": e.free_gb})
+    except _mm.DownloadTransportError as e:
+        return JSONResponse(status_code=409, content={"error": str(e)})
 
 
 @app.post("/v1/models/uninstall")

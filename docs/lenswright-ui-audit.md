@@ -171,3 +171,29 @@ Corrected during verification:
 Still not verified: real reachability from a second device (harness parity),
 Live capture with microphone/MediaProjection (no device attached), and Live
 Start behavior on a non-localhost origin.
+
+## Addendum � 2026-12-05: remaining consistency work
+
+The earlier pass fixed the first-order layout and accessibility issues, but a
+fresh PC-vs-Android review found the following still open. This addendum is
+documentation only; the implementation plan is
+`docs/superpowers/plans/2026-12-05-lenswright-ui-consistency-localization.md`.
+
+| Area | Evidence | Remaining issue |
+|---|---|---|
+| PC shell | `pc/webui_unified.html` right rail still contains `console-panel` followed by `recentPanel`/gallery | Console and outputs share one column; outputs should sit below the active tool content, and the console should be taller/sticky on desktop and collapsible on narrow screens. |
+| PC controls | ad-hoc `.row`, inline styles and mixed control heights across tabs | Labels, inputs, selects, checkboxes and buttons do not share one grid/height/alignment contract. |
+| PC type | mixed system stack, monospace console, inline font sizes | One UI font stack and one monospace stack need to be explicit tokens; all controls must inherit them. |
+| Android console | `activity_main.xml` console is 180dp and embedded in the Transcribe card | Console should be taller/expandable and not visually compete with the transcript area. |
+| Android controls | mixed hardcoded text, `dp()` values in code, mixed button/checkbox rows | Shared dimensions/styles and resource-based strings are needed across all tabs and dialogs. |
+| Localization | PC has no UI locale system; Android has English/SK/CS/DE only | Add a keyed catalogue and the proposed `pl, hu, uk, es, fr, it` set; mark unreviewed translations as draft. |
+| Endpoint configuration | one remote host field and fixed endpoint presentation | Add named endpoint profiles, auth/token references, timeout, headers, connection test and card/list/compact display styles. |
+| Evidence | PC browser was checked earlier at localhost; Android device is still absent | Do not claim Android rendering, spacing or font validation without an attached device/emulator. |
+- **Model list state:** PC model groups are currently rendered with `det.open = true`; Android sections are closed by default but can be restored from session state. Planned policy: all model groups start collapsed, expand only on click, and reset on a new server instance.
+- **Restart/default policy:** UI layout, tab, model expansion and transient selections must reset when `/health.instance_id` changes. Console history and job records should be restored from the server-owned store; jobs that cannot survive a process restart must be marked `interrupted`.
+- **Model naming/metadata:** `pc/unified/model_catalog.py` currently falls back from a note or repo URL to the row label, so the Models tab shows repository/form descriptions instead of model names. The audio group is labelled `Transcription (Whisper)` while containing Cohere/Granite/Parakeet models, and every audio row is assigned `engine=nemotron-asr` by a group-level fallback. Planned: model-first `display_name`, per-model engine, explicit `format`/`quant`, and muted size/quant metadata.
+- **Models tab content:** the Creative Studio prompt currently sits above the model list, mixing a recommendation workflow with install management. Planned: move Creative Studio out of Models and keep the model rows limited to install/stop/uninstall/source actions.
+- **Scroll stability:** Models tab rebuilds via `loadCatalog()`/`renderCatalog()` and polling calls `refresh()`; replacing `<details>` content can reset open groups, focus and scroll. Planned: update rows in place, preserve open sections and scroll position, and reserve `window.scrollTo` for an explicit user action.
+- **Voice Studio:** PC currently exposes fixed-voice Supertonic/Kitten TTS only; Android uses system TTS. Reference-voice cloning, emotion presets and default/random voice selection are planned in `docs/superpowers/plans/2026-12-05-lenswright-voice-copy-tts.md`. No cloning runtime is currently verified or installed.
+- **Preview rule for future checks:** do not use the OpenCode side-panel preview as layout evidence. Open the PC WebUI in a full-screen browser window at 1280×720, 1440×900, 1920×1080 and 390×844. For Android, use an emulator/device at its real resolution. The side panel has a different viewport, aspect ratio and chrome, so it can hide wrapping, overflow, alignment and console-height problems.
+- **On-device finding (vivo V2415, Android 17, 1260x2800, 2026-12-06):** the Transcribe screen opens scrolled past its first row. The "Recording quality" spinner exists in the APK and layout but sits above the viewport until the user swipes up; `uiautomator` showed `btnRecordAudio` at the top edge. Cause is an initial focus/scroll adjustment, not a missing view. Fix: explicitly scroll each tab to the top on entry (or restore a saved position only for the same job). The same screen otherwise showed the installed-only model picker, Output selector, Delete-source switch, Transcribe button and the scrollable debug console working.
