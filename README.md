@@ -115,7 +115,8 @@ installable but `runtime_pending` until llama.cpp LFM3-VL support is bundled.
 | Document | Purpose |
 |---|---|
 | [`android/README.md`](android/README.md) | Android build, models, UI and API |
-| [`android/docs/ANDROID.md`](android/docs/ANDROID.md) | engines, limits and OCR details |
+| [`android/docs/ANDROID.md`](android/docs/ANDROID.md) | app structure, API and limits |
+| [`android/docs/ENGINES.md`](android/docs/ENGINES.md) | every inference engine and its status |
 | [`android/contract-compat.md`](android/contract-compat.md) | API compatibility checklist |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | architecture (PC sections moved to the PC repo) |
 | [`docs/ANDROID-DOWNLOAD-CATALOGUE.md`](docs/ANDROID-DOWNLOAD-CATALOGUE.md) | download URL verification |
