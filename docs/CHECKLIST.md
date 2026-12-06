@@ -1316,3 +1316,5 @@ Unsloth Studio is AGPL-3.0; no code or assets were copied.
 - [x] Pre-download transport + disk gate (`POST /v1/models/preflight`, enforced in `start_install`, WebUI preflight on click).
 
 Disk note (2026-12-06): drive D: reached 0 GB free during this work. Known contributors: `pc/models` 68.2 GB, `D:\AI\HFCache` 22.1 GB (including Unsloth's Qwen4-35B-A3B 16.7 GB), Android tree 3.2 GB. Nothing was deleted; cleanup needs the owner's decision.
+- [x] Android console persistence: JSON-lines store under `filesDir/console.jsonl`, bounded history, restored on launch, cleared with the console (`ConsolePersistenceTest`).
+- [x] PC product archived to the standalone public repository `DracieVajko/lenswright-pc` (snapshot of monorepo commit 915b959).

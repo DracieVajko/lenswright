@@ -393,7 +393,9 @@ class MainActivity : AppCompatActivity() {
             consoleOut.text = ""
             ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_console_clear", "clicked")
         }
+        ConsoleLogger.setStore(FileConsoleStore(File(filesDir, "console.jsonl")))
         ConsoleLogger.setSink { entry -> handler.post { appendConsole(entry) } }
+        ConsoleLogger.recent(300).forEach { consoleOut.append(it + "\n") }
         ConsoleLogger.log(
             ConsoleLogger.Level.INFO,
             "app",
