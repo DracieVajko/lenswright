@@ -450,3 +450,15 @@ Check `git status --short` (or file listing if not a repo) for stray logs, `.rou
 - [ ] **Step 4: Report final state**
 
 Report exact commands, pass/fail counts, remaining risks (no Android device, `runtime_pending`, no benchmark validation) and all modified files. Do not commit or push.
+
+---
+
+## Next planned phase
+
+UI consistency, additional UI languages, console/output placement, shared typography,
+form/grid normalization and configurable endpoint profiles are planned in
+[`2026-12-05-lenswright-ui-consistency-localization.md`](2026-12-05-lenswright-ui-consistency-localization.md).
+Voice copying, reference-voice cloning, emotion presets and default/random voices
+are planned in
+[`2026-12-05-lenswright-voice-copy-tts.md`](2026-12-05-lenswright-voice-copy-tts.md).
+Both phases are **documentation/planning only** until separately approved.

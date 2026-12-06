@@ -1258,3 +1258,61 @@ restore calls are observed.
 - [x] Architecture guide updated with catalogue/runtime/doctor/benchmark/studio
       routes, transcription contract, evidence vocabulary and current repo map.
 - [x] GitHub repository description updated to the local-first PC/Android scope.
+
+## UI consistency, localization and endpoint styles (planned)
+
+Plan: `docs/superpowers/plans/2026-12-05-lenswright-ui-consistency-localization.md`
+
+- [ ] Define shared PC/Android design tokens, dimensions, typography and grid contract.
+- [ ] Move PC outputs below the active tool content; make console taller/sticky and collapsible.
+- [ ] Normalize all PC buttons, checkboxes, labels, titles, inputs and grid columns.
+- [ ] Normalize all Android layouts, button heights, checkbox rows and console height.
+- [ ] Add PC and Android UI localization catalogues and language switchers.
+- [ ] Add `pl, hu, uk, es, fr, it` UI locales; mark new translations draft until review.
+- [ ] Add configurable endpoint profiles, auth/token references, headers, timeouts and display styles.
+- [ ] Capture PC screenshots at 1280×720, 1440×900 and 390×844; verify Android only when a device/emulator is attached.
+
+No product code has been changed for this phase yet.
+
+### UI state policy addendum (planned)
+
+- [ ] Model groups collapse by default; expand only after a user click.
+- [ ] A new server instance resets tab/layout/model expansion/transient selections to defaults.
+- [ ] Console history and job records remain available across UI reload/reconnect.
+- [ ] After an actual process restart, non-durable jobs are marked interrupted, never shown as running.
+- [ ] Model rows use model-first names; repo/form/quant are secondary muted metadata.
+- [ ] Add explicit `format` and `quant` fields; use single-file `.safetensors` only where the loader is verified complete.
+- [ ] Rename mixed audio group to Transcription and assign the real engine per model.
+- [ ] Move Creative Studio out of the Models tab; Models tab only manages install/uninstall/source.
+- [ ] Make model polling update rows in place and preserve `<details>`, scroll and focus.
+
+### Voice copy / Voice Studio (planned)
+
+Plan: `docs/superpowers/plans/2026-12-05-lenswright-voice-copy-tts.md`
+
+- [ ] Add a consent-gated VoiceProfile model and local reference-sample storage.
+- [ ] Add an optional PC zero-shot voice-clone backend; do not bundle weights or claim a backend before verification.
+- [ ] Extend `/v1/audio/speech` with `voice_id`, `emotion`, `pitch`, `seed` and optional `reference_audio`.
+- [ ] Add Voice Studio UI on PC and Android: record/upload reference, default/random/cloned voice, emotion selector, text and playback.
+- [ ] Keep Android Local mode honest (`503 voice_cloning_requires_pc` until an on-device runtime exists); use PC only in Remote/Auto.
+- [ ] Add emotion presets with explicit `backend` / `speed_pitch` / `unsupported` labels.
+- [ ] Add profile deletion, consent tests, storage safety and documentation.
+- [ ] Future PC/Android layout checks use full-screen/exact viewport previews, never the OpenCode side panel as authoritative evidence.
+
+## Unsloth-inspired platform parity (2026-12-06)
+
+Analysis: `docs/UNSLOTH-STUDIO-ANALYSIS.md`
+Plan: `docs/superpowers/plans/2026-12-06-unsloth-inspired-platform-parity.md`
+
+- [x] Read-only analysis of Unsloth Studio downloads, engines, inventory and UI (no changes to Unsloth).
+- [x] PC download transport capability reporting (`/v1/models/transports`) with tests.
+- [ ] Pre-download size/transport gate in the model installer.
+- [ ] Unified local model inventory (HF cache, LM Studio, Ollama, custom folders) on PC + Android remote.
+- [ ] Durable PC job/console store; Android console persistence.
+- [ ] Engine lifecycle parity: lease, repair, rollback, cancel, in-use refusal.
+- [ ] Model-first naming with muted quant/size metadata; Models tab cleanup and scroll stability.
+
+Unsloth Studio is AGPL-3.0; no code or assets were copied.
+- [x] Pre-download transport + disk gate (`POST /v1/models/preflight`, enforced in `start_install`, WebUI preflight on click).
+
+Disk note (2026-12-06): drive D: reached 0 GB free during this work. Known contributors: `pc/models` 68.2 GB, `D:\AI\HFCache` 22.1 GB (including Unsloth's Qwen4-35B-A3B 16.7 GB), Android tree 3.2 GB. Nothing was deleted; cleanup needs the owner's decision.

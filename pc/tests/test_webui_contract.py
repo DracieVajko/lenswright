@@ -16,5 +16,7 @@ def test_webui_exposes_new_contract():
         "delete_source",
         "startBatch(",
         "cancelBatch(",
+        "/v1/models/preflight",
+        "/v1/models/transports",
     ):
         assert token in html, f"missing {token}"

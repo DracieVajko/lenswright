@@ -617,6 +617,7 @@ canvas#maskpad { width: 100%; border-radius: var(--radius-sm); border: 1px solid
 <div class="row" style="margin-bottom:8px">
 <div><button class="go" style="margin-top:0" onclick="loadCatalog()">Refresh catalog</button></div>
 </div>
+<div class="hint" id="modelTransportHint"></div>
 <div id="modelList"></div>
 
 <label style="margin-top:18px">Curated catalogue · metadata only</label>
@@ -2538,7 +2539,20 @@ async function loadCatalog(){
     KINDS = j.kinds || [];
     renderCatalog();
     loadCustom();
+    loadTransportHint();
   } catch(e){ log('catalog error: '+e); if (box) box.innerHTML = '<div class="empty">Could not load catalog: '+esc(String(e))+'</div>'; }
+}
+async function loadTransportHint(){
+  const el = document.getElementById('modelTransportHint');
+  if(!el) return;
+  try {
+    const j = await (await fetch('/v1/models/transports')).json();
+    const part = (name, entry) => name+' '+(entry && entry.available ? 'available'
+      : 'unavailable'+(entry && entry.reason ? ' ('+entry.reason+')' : ''));
+    const bits = [part('HTTP', j.http), part('Xet', j.xet), 'auto → '+(j.auto_resolves_to||'?')];
+    if (j.partials_resumable === false) bits.push('partial resume unavailable');
+    el.textContent = 'Download transport: '+bits.join(' · ');
+  } catch(e) { el.textContent = ''; }
 }
 function fmtGb(x){ return (x||0).toFixed(2)+' GB'; }
 
@@ -2861,6 +2875,11 @@ async function deleteCustom(name){
 async function installModel(id){
   log('install '+id+'…');
   try {
+    const pr = await fetch('/v1/models/preflight',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+    const pj = await pr.json();
+    if(!pr.ok){ log('preflight ERROR '+pr.status+': '+JSON.stringify(pj)); alert(JSON.stringify(pj)); return; }
+    if(pj.ok === false){ log('preflight refused '+id+': '+pj.reason); alert('Cannot download '+id+': '+pj.reason); return; }
+    log('preflight ok '+id+' transport='+pj.transport);
     const r = await fetch('/v1/models/install',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
     const j = await r.json();
     if(!r.ok){ log('ERROR '+r.status+': '+JSON.stringify(j)); alert(JSON.stringify(j)); return; }

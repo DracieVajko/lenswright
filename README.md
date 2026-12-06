@@ -316,6 +316,9 @@ Documentation map:
 
 - Android: OCR/VLM polish, batch queue, richer library filters
 - PC: QNN / Hexagon NPU EP for the LCM UNet on Android, text-embedding LRU cache
+- Voice Studio: consent-gated reference-voice cloning, emotion presets and
+  default/random voices; cloning runtime is planned and not yet installed
+  (`docs/superpowers/plans/2026-12-05-lenswright-voice-copy-tts.md`)
 - Research-only: MobileDiffusion / SnapGen (sub-second mobile), Sherpa-ONNX as Whisper backend, Moondream2 as caption alternative
 
 See `docs/ONDEVICE-PLAN.md` and `docs/RESEARCH-IMPROVEMENTS.md` for the full plan.
