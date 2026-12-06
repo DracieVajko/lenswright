@@ -175,7 +175,8 @@ On-device suites under `tests/` require an attached phone and installed models.
 
 ## Documentation
 
-- [`docs/ANDROID.md`](docs/ANDROID.md) — engines, models, API and limits
+- [`docs/ANDROID.md`](docs/ANDROID.md) — app structure, models, API and limits
+- [`docs/ENGINES.md`](docs/ENGINES.md) — every inference engine and its status
 - [`contract-compat.md`](contract-compat.md) — compatibility checklist
 - [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) — shared architecture
 - [`../docs/ONDEVICE-PLAN.md`](../docs/ONDEVICE-PLAN.md) — on-device roadmap

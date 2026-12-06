@@ -133,6 +133,15 @@ class MainActivity : AppCompatActivity() {
     private var pendingLiveStart: Boolean = false
     // navigation + screen refs
     private lateinit var tabBar: android.widget.LinearLayout
+    private lateinit var drawer: androidx.drawerlayout.widget.DrawerLayout
+    private lateinit var navView: com.google.android.material.navigation.NavigationView
+    private lateinit var btnMenu: MaterialButton
+    private val navIds = listOf(
+        R.id.nav_overview, R.id.nav_generate, R.id.nav_transcribe,
+        R.id.nav_upscale, R.id.nav_caption, R.id.nav_inpaint,
+        R.id.nav_tools, R.id.nav_outputs, R.id.nav_models,
+        R.id.nav_settings, R.id.nav_tasks,
+    )
     // tabs
     private lateinit var screenList: List<View>
     private lateinit var tabLabels: List<String>
@@ -424,6 +433,29 @@ class MainActivity : AppCompatActivity() {
         liveTailDevice = findViewById(R.id.liveTailDevice)
         btnLiveOutputs = findViewById(R.id.btnLiveOutputs)
         tabBar = findViewById(R.id.tabBar)
+        drawer = findViewById(R.id.drawerRoot)
+        navView = findViewById(R.id.navView)
+        btnMenu = findViewById(R.id.btnMenu)
+        btnMenu.setOnClickListener {
+            drawer.openDrawer(androidx.core.view.GravityCompat.START)
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_menu", "opened navigation drawer")
+        }
+        navView.setNavigationItemSelectedListener { item ->
+            val index = navIds.indexOf(item.itemId)
+            if (index >= 0) selectTab(index)
+            drawer.closeDrawers()
+            true
+        }
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (drawer.isDrawerOpen(androidx.core.view.GravityCompat.START)) {
+                    drawer.closeDrawer(androidx.core.view.GravityCompat.START)
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
         screenHost = findViewById(R.id.screenHost)
         screenServer = findViewById(R.id.screenServer)
         screenGenerate = findViewById(R.id.screenGenerate)
@@ -3185,6 +3217,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         currentTab = safe
+        if (::navView.isInitialized) navView.setCheckedItem(navIds.getOrElse(safe) { navIds.first() })
         findViewById<TextView>(R.id.headerTitle)?.text = tabLabels.getOrElse(safe) { "" }
         findViewById<TextView>(R.id.headerSub)?.text = when (safe) {
             0 -> "System snapshot"
