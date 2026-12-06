@@ -142,11 +142,11 @@ def test_preflight_refuses_when_no_transport_can_carry_the_file(monkeypatch):
 - UI loads the last 500 entries at startup; `clear()` truncates the store.
 - Instance reset keeps console entries and marks unfinished local jobs `interrupted`.
 
-- [ ] **Step 1: Write failing JVM test** for append/read/clear/retention.
-- [ ] **Step 2: Run and confirm failure.**
-- [ ] **Step 3: Implement the store and wire it.**
-- [ ] **Step 4: Run test.**
-- [ ] **Step 5: Leave uncommitted.**
+- [x] **Step 1: Write failing JVM test** for append/read/clear/retention.
+- [x] **Step 2: Run and confirm failure.**
+- [x] **Step 3: Implement the store and wire it.**
+- [x] **Step 4: Run test.**
+- [x] **Step 5: Leave uncommitted.** (on-device check blocked: device disconnected)
 
 ---
 
