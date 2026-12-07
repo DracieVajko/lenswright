@@ -123,7 +123,6 @@ installable but `runtime_pending` until llama.cpp LFM3-VL support is bundled.
 | [`docs/RUNTIME-CATALOGUE-CHECKLIST.md`](docs/RUNTIME-CATALOGUE-CHECKLIST.md) | runtime/catalogue status |
 | [`docs/ONDEVICE-PLAN.md`](docs/ONDEVICE-PLAN.md) | on-device roadmap |
 | [`docs/REPOSITORY-AUDIT.md`](docs/REPOSITORY-AUDIT.md) | quality/security audit |
-| [`docs/CHECKLIST.md`](docs/CHECKLIST.md) | task history |
 
 ## Tests
 
@@ -143,7 +142,7 @@ models. No device claim is made without an actual run.
 - Never bundle weights in the APK or repository.
 - A feature that cannot run on the phone must stay honest (`503` + reason) and
   be marked experimental.
-- Update `docs/CHECKLIST.md` after meaningful changes.
+- Update the relevant doc under `docs/` or `android/docs/` after meaningful changes.
 
 ## Licence
 

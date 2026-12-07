@@ -1,6 +1,6 @@
 ---
 name: lenswright
-description: "Operate Lenswright, a local offline OpenAI-compatible AI server on PC (pc/) and Android (android/). Use for starting/stopping/verifying the server, image generation, edits, inpaint, outpaint, colorize, restore, upscale, OCR, caption, VLM chat, transcription, TTS, realtime ASR, live transcription sessions, FFmpeg, batch jobs, model downloads, secrets and client setup. Covers endpoints, model IDs, env vars, honest-503 fallbacks and ADB testing. Trigger on Lenswright, port 8101 or 'is the server running'."
+description: "Operate Lenswright for Android, a local offline OpenAI-compatible AI server on the phone (android/). Use for starting/stopping/verifying the server, image generation, edits, inpaint, outpaint, colorize, upscale, OCR, caption, VLM chat, transcription with subtitles, TTS, realtime ASR, live transcription sessions, media tools, batch jobs, model downloads and client setup. Covers endpoints, model IDs, settings, honest-503 fallbacks and ADB testing. Trigger on Lenswright, port 8101 or 'is the server running'."
 version: 1.0.0
 author: DracieVajko
 tags: [lenswright, local-ai, server, android, image-generation, ocr, asr, adb]
@@ -15,16 +15,19 @@ authorship: original
 
 # Lenswright — agent operating guide
 
-Lenswright is **two independent products** sharing one API contract:
+Lenswright is the **Android app** (`android/`) with a native UI and no WebUI.
+The PC edition moved to
+[DracieVajko/lenswright-pc](https://github.com/DracieVajko/lenswright-pc) on
+2026-12-07 and is not part of this repository.
 
-| Product | Folder | Runtime | UI | When to use it |
-|---|---|---|---|---|
-| **PC server** | `pc/` | Python + FastAPI + Uvicorn | WebUI at `/webui` | Heavy models (SDXL, FLUX, Z-Image, big OCR/ASR), CUDA GPU, FFmpeg, batch/video jobs |
-| **Android app** | `android/` | Kotlin + Ktor + ONNX Runtime + whisper.cpp | native tabs (no WebUI) | Fully offline on the phone, no PC needed; smaller on-device models |
+| Product | Folder | Runtime | UI |
+|---|---|---|---|
+| **Android app** | `android/` | Kotlin + Ktor + ONNX Runtime + whisper.cpp | native screens + sidebar drawer |
 
-Both expose an **OpenAI-compatible HTTP API on port 8101**, bind `0.0.0.0`, and
-use the same response shapes. Everything runs locally and offline *after* the
-model is downloaded. Weights are never bundled and are never committed.
+It exposes an **OpenAI-compatible HTTP API on port 8101**, binds `0.0.0.0`, and
+runs locally and offline *after* the model is downloaded. Optional Remote/Auto
+modes can forward non-live requests to a PC server. Weights are never bundled
+and are never committed.
 
 Core principles to preserve:
 - **Single resident model** — at most one heavy engine loaded at a time; a switch releases the previous one.

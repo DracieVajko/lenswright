@@ -3,39 +3,19 @@
 __pycache__/
 *.pyc
 
-# Models (downloaded via download_models.py, never committed)
-models/
-*.safetensors
-*.ckpt
-*.bin
-*.pt
-
-# Runtime
+# Runtime state and logs
 logs/
 run/
 *.log
 *.bak*
 .hf-test/
 .hf_cache/
-runtime_packages/
-pc/benchmarks/
 
 # Test outputs
-warmtest*.png
-edittest*.png
-safetytest*.png
-vis-*.png
 output/
-ffmpeg2pass-0.log*
 
-# Local machine config (copy models.json.example -> models.json and adjust)
-models.json
-
-# C++ third-party sources (cloned by the fetch script, not in git)
+# C++ third-party sources (cloned by android/tools/fetch_third_party.ps1)
 android/app/src/main/cpp/third_party/
-
-# Temporary copy for the pre-migration Lenswright service (canonical: pc/scripts/nssm.exe)
-/nssm.exe
 
 # OS / editors
 Thumbs.db
@@ -70,6 +50,7 @@ secrets.yml
 secret.*
 credentials.json
 token.json
+settings.local.json
 
 # Caches / test / build artefacts
 .pytest_cache/
@@ -90,10 +71,11 @@ android/lint-results*
 *.orig
 *.rej
 
-# Local model staging (weights and scratch conversions, never committed)
-temp_models/
-
 # Model weights and inference artefacts (downloaded, never committed)
+*.safetensors
+*.ckpt
+*.bin
+*.pt
 *.onnx
 *.onnx.data
 *.gguf
@@ -110,21 +92,13 @@ lmstudio/
 # llama.cpp + mtmd sources (cloned by android/tools/fetch_third_party.ps1)
 android/third_party/
 
-# desloppify local state, scorecard and skill copies
+# Local agent/tool state
 .desloppify/
 scorecard.png
 .opencode/
 .claude/
-
-# Schemathesis cache
 .schemathesis/
-
-# Local secrets (HF token, LLM/API keys) - never commit
-settings.local.json
+.superpowers/
 
 # Personal model keep-list (user-specific)
 MODELS-KEEP.md
-
-# SDD scratch workspaces
-.superpowers/
-

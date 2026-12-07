@@ -15,14 +15,14 @@ assignees: ""
 ## Environment
 
 - Lenswright version (`VERSION` file or `GET /v1/settings`):
-- Platform: PC (Windows / Linux / macOS) or Android (device + Android version)
-- How Lenswright is running: `uvicorn unified_server:app` / `Start-Lenswright.bat` / service / APK
+- Platform: Android (device + Android version)
+- How Lenswright is running: installed APK / debug APK / foreground server
 - GPU/CPU provider (e.g. CUDA, DirectML, CPU, XNNPACK):
 - Models installed:
 
 ## Relevant log output
 
-Paste the relevant lines from `pc/logs/` (PC) or the app console / logcat (Android). Do not include IP addresses, usernames or secrets.
+Paste the relevant lines from the app console or logcat. Do not include IP addresses, usernames or secrets.
 
 ## Additional context
 
