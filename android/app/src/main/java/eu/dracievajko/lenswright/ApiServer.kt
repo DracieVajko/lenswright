@@ -116,6 +116,7 @@ const val MOBILE_STEPS_MIN = 4
 const val MOBILE_STEPS_MAX = 8
 const val MAX_CANVAS_PX = 8192
 const val MAX_AUDIO_BYTES = 100L * 1024L * 1024L // 100 MB, same as WhisperApi
+const val MAX_REQUEST_BYTES = 512L * 1024L * 1024L // declared Content-Length cap
 
 /** quality → steps, then clamp to [MOBILE_STEPS_MIN, MOBILE_STEPS_MAX]. */
 fun mobileSteps(quality: String?, steps: Int?): Int {
@@ -551,6 +552,32 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         return@intercept
                     }
                 }
+            }
+            proceed()
+        }
+
+        // Coarse abuse guard and declared-size cap. The API is LAN-only but
+        // unauthenticated by default, so one client must not exhaust the phone.
+        val limiter = TokenBucket(ratePerMinute = 600, burst = 120)
+        intercept(io.ktor.server.application.ApplicationCallPipeline.Monitoring) {
+            val path = call.request.path()
+            val declared = call.request.headers["Content-Length"]?.toLongOrNull() ?: 0L
+            if (declared > MAX_REQUEST_BYTES) {
+                call.respond(
+                    HttpStatusCode.PayloadTooLarge,
+                    jsonOf("error" to "request body too large", "max_bytes" to MAX_REQUEST_BYTES),
+                )
+                finish()
+                return@intercept
+            }
+            if (path.startsWith("/v1") && !path.startsWith("/v1/live") && !limiter.tryAcquire()) {
+                call.response.headers.append("Retry-After", "1")
+                call.respond(
+                    HttpStatusCode.TooManyRequests,
+                    jsonOf("error" to "rate limited", "retry_after" to 1),
+                )
+                finish()
+                return@intercept
             }
             proceed()
         }
