@@ -214,7 +214,7 @@
                                 android:id="@+id/btnToggle"
                                 style="@style/Widget.MaterialComponents.Button"
                                 android:layout_width="wrap_content"
-                                android:layout_height="40dp"
+                                android:layout_height="48dp"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
                                 android:text="@string/btn_start"

@@ -28,6 +28,8 @@ data class ModelAsset(
     val files: List<ModelFile>,
     val engine: String = "",
     val note: String = "",
+    /** Explicit runtime availability for this asset; null = derive from engine. */
+    val runtimeAvailable: Boolean? = null,
     val custom: Boolean = false,
 ) {
     val sizeMb: Long get() = files.sumOf { it.sizeMb }
@@ -40,8 +42,8 @@ data class ModelAsset(
 
     val hasSource: Boolean get() = files.isNotEmpty()
 
-/** True if the model can run directly on the phone. */
-    val runsOnDevice: Boolean get() = engine != "llama.cpp"
+/** True if the model can run directly on the phone right now. */
+    val runsOnDevice: Boolean get() = runtimeAvailable ?: (engine != "llama.cpp")
 }
 
 object ModelCatalog {
@@ -176,6 +178,7 @@ object ModelCatalog {
                     "https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/main/gemma-4-E2B_q4_0-it.gguf", 3194, "fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634"),
             ),
             note = "Gemma4 E2B for text post-processing (cleanup, translate, rewrite). Text-only, no vision.",
+            runtimeAvailable = false,
         ),
         // smolvlm-500m-gguf removed: superseded by smolvlm2-500m-gguf (newer, video-capable).
         ModelAsset(
@@ -188,6 +191,7 @@ object ModelCatalog {
                     "https://huggingface.co/ggml-org/SmolVLM2-500M-Video-Instruct-GGUF/resolve/main/mmproj-SmolVLM2-500M-Video-Instruct-Q8_0.gguf", 104, "921dc7e259f308e5b027111fa185efcbf33db13f6e35749ddf7f5cdb60ef520b"),
             ),
             note = "On-device caption/chat uses the bundled llama.cpp VLM runtime (libsmolvlm_jni); CPU only.",
+            runtimeAvailable = true,
         ),
         ModelAsset(
             id = "liquid-fusion-vl-2b", kind = "vlm", engine = "llama.cpp",
@@ -199,6 +203,7 @@ object ModelCatalog {
                     "https://huggingface.co/adriandj3/Liquid-Fusion-VL-2B/resolve/main/mmproj-Liquid-Fusion-VL-2B-F16.gguf", 361, "af1c740ea59f8bb935a18f6113dada82485dbc6e20b1f8839276ee9538f9eb6d"),
             ),
             note = "runtime_pending: llama.cpp LFM3-VL support is still upstream review. LFM Open License v1.0 with commercial threshold. Benchmarks are self-reported.",
+            runtimeAvailable = false,
         ),
                         // moondream2-text-v1 removed: URL 404 + redundant (smolvlm2 covers captioning).
     )

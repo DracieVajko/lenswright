@@ -446,6 +446,12 @@ class MainActivity : AppCompatActivity() {
             drawer.openDrawer(androidx.core.view.GravityCompat.START)
             ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_menu", "opened navigation drawer")
         }
+        findViewById<MaterialButton>(R.id.btnRefresh).setOnClickListener {
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_refresh", "clicked")
+            refreshServerState()
+            refreshTasks()
+            refreshOutputsNative()
+        }
         navView.setNavigationItemSelectedListener { item ->
             val index = navIds.indexOf(item.itemId)
             if (index >= 0) selectTab(index)
@@ -962,6 +968,8 @@ class MainActivity : AppCompatActivity() {
                 if (json != null) JSONObject(json) else null
             } catch (_: Exception) { null }
             handler.post {
+                findViewById<TextView>(R.id.navHeaderStatus)?.text = if (parsed != null)
+                    "server running · :8101" else "server stopped"
                 if (parsed != null) {
                     serverRunning = true
                     val loaded = parsed.optString("current_model", "")
@@ -3125,7 +3133,27 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun httpLog(method: String, url: String, started: Long,
+                        code: Int? = null, bytes: Int? = null, error: String? = null) {
+        val path = runCatching { android.net.Uri.parse(url).path ?: url }.getOrDefault(url)
+        val ms = System.currentTimeMillis() - started
+        val message = when {
+            error != null -> "$method $path failed after ${ms}ms: $error"
+            code != null -> "$method $path → $code in ${ms}ms" + (bytes?.let { " (${it} B)" } ?: "")
+            else -> "$method $path …"
+        }
+        val level = when {
+            error != null -> ConsoleLogger.Level.ERROR
+            code != null && code in 200..299 -> ConsoleLogger.Level.SUCCESS
+            code != null -> ConsoleLogger.Level.ERROR
+            else -> ConsoleLogger.Level.INFO
+        }
+        ConsoleLogger.log(level, "http", message)
+    }
+
     private fun httpPostJson(url: String, body: String): String? {
+        val started = System.currentTimeMillis()
+        httpLog("POST", url, started)
         return try {
             val conn = URL(url).openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
@@ -3141,8 +3169,10 @@ class MainActivity : AppCompatActivity() {
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val resp = stream?.bufferedReader()?.use { it.readText() }
             conn.disconnect()
+            httpLog("POST", url, started, code = code, bytes = resp?.length)
             resp
         } catch (e: Exception) {
+            httpLog("POST", url, started, error = e.message)
             log("HTTP error: ${e.message}")
             null
         }
@@ -3156,6 +3186,8 @@ class MainActivity : AppCompatActivity() {
         mime: String,
         fileBytes: ByteArray,
     ): String? {
+        val started = System.currentTimeMillis()
+        httpLog("POST", url, started)
         return try {
             val boundary = "----LenswrightBoundary" + System.currentTimeMillis()
             val conn = URL(url).openConnection() as HttpURLConnection
@@ -3183,8 +3215,10 @@ class MainActivity : AppCompatActivity() {
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val resp = stream?.bufferedReader()?.use { it.readText() }
             conn.disconnect()
+            httpLog("POST", url, started, code = code, bytes = resp?.length)
             resp
         } catch (e: Exception) {
+            httpLog("POST", url, started, error = e.message)
             log("HTTP error: ${e.message}")
             null
         }
@@ -3647,6 +3681,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun httpGet(url: String): String? {
+        val started = System.currentTimeMillis()
         return try {
             val conn = URL(url).openConnection() as HttpURLConnection
             conn.connectTimeout = 1500
@@ -3659,8 +3694,10 @@ class MainActivity : AppCompatActivity() {
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }
             conn.disconnect()
+            httpLog("GET", url, started, code = code, bytes = body?.length)
             if (code in 200..299) body else null
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            httpLog("GET", url, started, error = e.message)
             null
         }
     }
