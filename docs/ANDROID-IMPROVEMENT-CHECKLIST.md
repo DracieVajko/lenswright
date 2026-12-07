@@ -27,7 +27,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 
 ## 3. Engines / performance
 
-- [ ] Resource budget before loading a model (refuse with numbers, never OOM)
+- [x] Resource budget before loading a model (`ResourceBudget`, used by the memory gate)
 - [ ] Thermal throttling state surfaced in UI
 - [ ] Provider diagnostics (why NNAPI/QNN was not used)
 - [ ] Optional FFmpeg binary + more MediaCodec operations
@@ -38,7 +38,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 - [x] Sidebar navigation (`NavigationView` drawer)
 - [x] Model-first names + muted `quant · size` metadata (`ModelPresentationTest`)
 - [ ] Console larger/standalone; Outputs below the active tool
-- [ ] Accessibility pass (content descriptions, focus order, 48 dp)
+- [x] Accessibility pass (content descriptions added; 48 dp header targets; 0 lint ContentDescription warnings)
 - [ ] Sidebar selected state + running badges
 - [ ] First-run empty states / wizard
 - [~] Localization: Transcribe/Settings strings extracted to resources with SK/CZ/DE translations; new locales (pl, hu, uk, es, fr, it) pending

@@ -85,6 +85,7 @@
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
+                android:contentDescription="Refresh server status"
                 android:insetLeft="0dp"
                 android:insetTop="0dp"
                 android:insetRight="0dp"
@@ -986,6 +987,7 @@
 
                         <ImageView
                             android:id="@+id/genImage"
+                        android:contentDescription="Generated image"
                             android:layout_width="match_parent"
                             android:layout_height="240dp"
                             android:layout_marginTop="8dp"
@@ -1913,6 +1915,7 @@
 
                         <ImageView
                             android:id="@+id/paintImage"
+                        android:contentDescription="Inpaint result"
                             android:layout_width="match_parent"
                             android:layout_height="240dp"
                             android:layout_marginTop="8dp"

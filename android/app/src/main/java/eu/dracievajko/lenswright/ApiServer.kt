@@ -3082,10 +3082,9 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
      */
     private fun requireMemory(neededMb: Long, what: String) {
         val avail = availableMb()
-        if (avail < neededMb) {
-            throw ModelWillNotLoadError(
-                "low memory: ${avail} MB available, $what needs ~${neededMb} MB. " +
-                    "Close other apps or use a smaller model.", -1, -1)
+        val decision = ResourceBudget.decide(neededMb = neededMb, freeMb = avail)
+        if (!decision.ok) {
+            throw ModelWillNotLoadError("$what: ${decision.reason}", -1, -1)
         }
     }
 
