@@ -1114,6 +1114,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                             "cuda" to false,
                             "onnxruntime" to true,
                             "whisper_native" to WhisperLib.isAvailable(),
+                            "ffmpeg" to (appContext?.let { FfmpegEngine.status(it) }
+                                ?: mapOf("available" to false)),
                             "java_heap_free_mb" to (rt.freeMemory() / 1048576),
                             "java_heap_max_mb" to (rt.maxMemory() / 1048576),
                         ),
@@ -1270,6 +1272,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 var endS = ""
                 var quality = "0"
                 var requestId = ""
+                val ffArgs = mutableListOf<String>()
                 call.receiveMultipart().forEachPart { part ->
                     when (part) {
                         is PartData.FileItem -> if (part.name == "file") {
@@ -1282,6 +1285,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                             "end" -> endS = part.value
                             "quality" -> quality = part.value
                             "request_id" -> requestId = part.value
+                            "arg" -> ffArgs.add(part.value)
                             else -> {}
                         }
                         else -> {}
@@ -1302,6 +1306,40 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 try {
                     tmp.writeBytes(bytes)
                     lastHeavyUse = System.currentTimeMillis()
+                    if (op == "run") {
+                        val out = File(ctx.cacheDir, "ffmpeg_out_${System.currentTimeMillis()}.bin")
+                        val resolved = ffArgs.map {
+                            it.replace("{input}", tmp.absolutePath)
+                                .replace("{output}", out.absolutePath)
+                        }
+                        val res = withContext(heavyDispatcher) { FfmpegEngine.run(ctx, resolved) }
+                        if (res == null) {
+                            call.respond(HttpStatusCode.BadRequest, jsonOf(
+                                "error" to "ffmpeg binary not available",
+                                "detail" to "Install an ffmpeg executable or use the MediaCodec operations."))
+                            return@post
+                        }
+                        if (res.exitCode != 0 || !out.isFile) {
+                            call.respond(HttpStatusCode.BadRequest, jsonOf(
+                                "error" to "ffmpeg failed (exit ${res.exitCode})",
+                                "detail" to res.output.takeLast(1200)))
+                            return@post
+                        }
+                        val bytesOut = out.readBytes()
+                        out.delete()
+                        val meta = runCatching {
+                            OutputStore.store(ctx, "file", ".bin", bytesOut, httpRid)
+                        }.getOrNull()
+                        call.respond(jsonOf(
+                            "file" to android.util.Base64.encodeToString(bytesOut, android.util.Base64.NO_WRAP),
+                            "filename" to "ffmpeg-output.bin",
+                            "request_id" to httpRid,
+                            "engine" to "ffmpeg",
+                            "outputs" to outputList(meta),
+                            "info" to mapOf("size" to bytesOut.size),
+                        ))
+                        return@post
+                    }
                     val result = withContext(heavyDispatcher) {
                         when (op) {
                             "info" -> null to MediaTools.info(tmp)

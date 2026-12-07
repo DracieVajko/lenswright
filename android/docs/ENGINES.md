@@ -14,7 +14,24 @@ phone. Only a real on-device run is `EXECUTED`/`VALIDATED`.
 | **LiteRT-LM** | OCR | `litertlm-android` | Implemented | `XiaomiOcrEngine.kt`; Xiaomi-OCR-0 int8, arm64 CPU, 1.25 GB. 3–4 GB free RAM required; honest 503 otherwise. |
 | **Android TextToSpeech** | Speech output | System TTS | Implemented | `ApiServer.handleSpeech`; depends on the device's installed TTS voices. |
 | **MediaCodec / MediaMuxer / MediaExtractor** | Tools: convert, trim, compress, extract, remux | Platform | Implemented subset | `MediaTools.kt`. VP9 encoding is explicitly unsupported; advanced ffmpeg filters return 503. |
-| **FFmpeg** | Full media filter graph | Not bundled on Android | **Not available on device** | The PC edition used ffmpeg; the Android app ships no ffmpeg binary (licence/size). MediaCodec tools cover the common operations, the rest answer 503. A future optional ffmpeg package would need a licence review. |
+| **FFmpeg** | Full media filter graph | Optional external binary | **Optional** | No ffmpeg binary is shipped (licence/size). `FfmpegEngine` detects an executable at `nativeLibraryDir/libffmpeg.so`, `filesDir/ffmpeg` or `settings[ffmpeg_path]`; `POST /v1/ffmpeg/run` with repeated `arg` fields (and `{input}`/`{output}` placeholders) uses it. Without it, MediaCodec tools cover the common operations and the rest answer 400/503. |
+
+## System-on-chip adaptation
+
+`SocProfile` classifies the device from Android Build fields (explicit
+`SOC_MANUFACTURER`/`SOC_MODEL` on API 31+, then hardware/board names):
+
+| SoC family | Example devices | Provider order | Notes |
+|---|---|---|---|
+| Qualcomm Snapdragon | many vivo/Xiaomi/OnePlus/Samsung | QNN → NNAPI → XNNPACK | QNN HTP only when a context binary exists; NNAPI remains the cross-device default |
+| MediaTek | Dimensity/Helio phones | NNAPI → XNNPACK | NNAPI reaches NeuroPilot where the vendor implements it; no QNN |
+| Exynos | Samsung | NNAPI → XNNPACK | no QNN |
+| Google Tensor | Pixel | NNAPI → XNNPACK | Tensor is detected before the generic ARM heuristic |
+| Unknown | everything else | NNAPI → XNNPACK | NNAPI is tried first; CPU fallback always exists |
+
+Branding never decides alone: a Samsung phone with a Snapdragon SoC is
+classified as Qualcomm. Detection is a hint, not a support claim. `/v1/device/profile`
+reports the family and the preferred provider list.
 | **LAME (JNI)** | MP3 encoding | `libmp3_jni.so` | Optional | `Mp3Encoder.kt`/`mp3_jni.cpp`. If the library is not bundled the tool reports `Unsupported`, never fake output. |
 | **Gemini Nano / ML Kit GenAI** | Text summarize | System-provided | Optional | `ApiServer` summarize routes; availability and download state are checked, and unsupported devices get an honest error. |
 | **Sherpa-ONNX** | Alternative ASR | Not bundled | **Stub** | `SherpaOnnxLib.kt` returns "not implemented in this build" with TODO notes. Do not list it as working. |

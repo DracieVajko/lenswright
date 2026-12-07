@@ -171,50 +171,29 @@ object LcmOnnxEngine {
         }
     }
 
-    /** Detect chipset family from CPU ABI and hardware properties. */
+    /** Detect chipset family from Android Build fields (pure classification). */
     private fun detectChipset(): Chipset {
-        val abis = Build.SUPPORTED_ABIS.joinToString(",").lowercase()
-        val hardware = Build.HARDWARE.lowercase()
-        val board = Build.BOARD.lowercase()
-        val brand = Build.BRAND.lowercase()
-        val model = Build.MODEL.lowercase()
-
-        // Qualcomm Snapdragon
-        if ("msm" in hardware || "qcom" in hardware || "snapdragon" in hardware ||
-            abis.contains("arm64-v8a") && ("samsung" !in brand && "xiaomi" !in brand && "oneplus" !in brand)) {
-            // Check more specifically
-            if ("qcom" in hardware || "msm" in hardware || board.contains("kona") || board.contains("lahaina") ||
-                board.contains("sm8") || board.contains("sm7") || board.contains("sm6")) {
-                return Chipset.SNAPDRAGON
-            }
+        val socManufacturer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Build.SOC_MANUFACTURER.orEmpty()
+        } else ""
+        val socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Build.SOC_MODEL.orEmpty()
+        } else ""
+        return when (SocProfile.classify(
+            manufacturer = Build.MANUFACTURER.orEmpty(),
+            hardware = Build.HARDWARE.orEmpty(),
+            board = Build.BOARD.orEmpty(),
+            brand = Build.BRAND.orEmpty(),
+            model = Build.MODEL.orEmpty(),
+            socManufacturer = socManufacturer,
+            socModel = socModel,
+        )) {
+            SocFamily.QUALCOMM -> Chipset.SNAPDRAGON
+            SocFamily.MEDIATEK -> Chipset.MEDIATEK
+            SocFamily.EXYNOS -> Chipset.EXYNOS
+            // Tensor reaches accelerators through NNAPI like other non-Qualcomm SoCs.
+            SocFamily.TENSOR, SocFamily.UNKNOWN -> Chipset.UNKNOWN
         }
-
-        // MediaTek
-        if ("mtk" in hardware || "mediatek" in hardware || board.contains("mt") ||
-            brand.contains("mediatek") || model.contains("mediatek")) {
-            return Chipset.MEDIATEK
-        }
-
-        // Samsung Exynos
-        if ("samsungexynos" in hardware || "exynos" in hardware || board.contains("exynos") ||
-            brand.contains("samsung") && board.contains("univ")) {
-            return Chipset.EXYNOS
-        }
-
-        // Brand-based heuristics
-        if (brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco")) {
-            // Could be Snapdragon or MediaTek - default to unknown, NNAPI will handle it
-            return Chipset.UNKNOWN
-        }
-        if (brand.contains("samsung")) {
-            return Chipset.EXYNOS // Most Samsung phones use Exynos or Snapdragon
-        }
-        if (brand.contains("oneplus") || brand.contains("oppo") || brand.contains("vivo") || brand.contains("realme")) {
-            // Often Snapdragon or MediaTek - default to unknown
-            return Chipset.UNKNOWN
-        }
-
-        return Chipset.UNKNOWN
     }
 
     /**

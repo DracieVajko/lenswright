@@ -189,3 +189,17 @@ Limits that are not hidden:
 - OEM battery managers (vivo, Xiaomi, Samsung, …) can still restrict background work beyond Android's own doze rules; the exemption dialog is the supported request, not a guarantee.
 - Android 15+ imposes a time limit on `dataSync` foreground services for apps targeting API 35+. This app targets API 34, so the limit does not apply yet; revisit before raising `targetSdk`.
 - WorkManager's 15-minute floor cannot be bypassed for recurring folder tasks.
+
+## Hardware adaptation (any SoC)
+
+`SocProfile` classifies Qualcomm Snapdragon, MediaTek, Exynos, Google Tensor and unknown SoCs from Android Build fields, with branding used only as a hint. `/v1/device/profile` reports `soc.family` and `accelerators.preferred_providers`.
+
+- **Qualcomm:** QNN (Hexagon NPU) when available and a context binary exists, otherwise NNAPI, then XNNPACK CPU.
+- **MediaTek / Exynos / Tensor / unknown:** NNAPI (vendor GPU/NPU as implemented), then XNNPACK CPU.
+- ONNX Runtime threads are clamped from the CPU core count; image size and device tier come from the JVM heap cap; thermal status is read from PowerManager; storage checks use StatFs before downloads.
+
+No backend is claimed as validated on a device merely because it is detected. GPU/NPU execution, thermal behaviour and Vulkan drivers are device-specific.
+
+## FFmpeg (optional)
+
+The APK ships no ffmpeg binary. `FfmpegEngine` uses one if the user provides it at `nativeLibraryDir/libffmpeg.so`, `filesDir/ffmpeg` or `settings[ffmpeg_path]`. `POST /v1/ffmpeg/run` accepts repeated `arg` form fields with `{input}`/`{output}` placeholders. Without a binary the MediaCodec tools remain the default and unsupported operations answer honestly.
