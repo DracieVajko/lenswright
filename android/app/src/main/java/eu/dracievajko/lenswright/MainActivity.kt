@@ -182,6 +182,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spinnerServerMode: android.widget.Spinner
     private lateinit var switchWifiLock: androidx.appcompat.widget.SwitchCompat
     private lateinit var btnBattery: MaterialButton
+    private lateinit var spinnerEndpoint: android.widget.Spinner
+    private lateinit var btnAddEndpoint: MaterialButton
+    private lateinit var btnDeleteEndpoint: MaterialButton
+    private lateinit var textEndpointHint: TextView
+    private var endpointProfiles: List<EndpointProfile> = emptyList()
     private lateinit var textBatteryStatus: TextView
     private lateinit var cardPcModels: com.google.android.material.card.MaterialCardView
     private lateinit var pcModelsStatus: TextView
@@ -364,6 +369,10 @@ class MainActivity : AppCompatActivity() {
         spinnerServerMode = findViewById(R.id.spinnerServerMode)
         switchWifiLock = findViewById(R.id.switchWifiLock)
         btnBattery = findViewById(R.id.btnBattery)
+        spinnerEndpoint = findViewById(R.id.spinnerEndpoint)
+        btnAddEndpoint = findViewById(R.id.btnAddEndpoint)
+        btnDeleteEndpoint = findViewById(R.id.btnDeleteEndpoint)
+        textEndpointHint = findViewById(R.id.textEndpointHint)
         textBatteryStatus = findViewById(R.id.textBatteryStatus)
         cardPcModels = findViewById(R.id.cardPcModels)
         pcModelsStatus = findViewById(R.id.pcModelsStatus)
@@ -1892,6 +1901,64 @@ class MainActivity : AppCompatActivity() {
                 refreshGenerateModels()
             }
 
+        endpointProfiles = EndpointProfiles.decode(prefs.getString("endpoint_profiles", ""))
+        AppConfig.endpointProfilesJson = EndpointProfiles.encode(endpointProfiles)
+        AppConfig.activeEndpointId = prefs.getString("active_endpoint", "") ?: ""
+        fun persistEndpoints() {
+            AppConfig.endpointProfilesJson = EndpointProfiles.encode(endpointProfiles)
+            prefs.edit()
+                .putString("endpoint_profiles", AppConfig.endpointProfilesJson)
+                .putString("active_endpoint", AppConfig.activeEndpointId).apply()
+        }
+        fun renderEndpoints() {
+            val names = if (endpointProfiles.isEmpty()) listOf("No profiles (use URL above)")
+                else endpointProfiles.map { it.name + if (it.isDefault) " (default)" else "" }
+            spinnerEndpoint.adapter = android.widget.ArrayAdapter(
+                this, android.R.layout.simple_spinner_dropdown_item, names)
+            val index = endpointProfiles.indexOfFirst { it.id == AppConfig.activeEndpointId }
+                .let { if (it >= 0) it else endpointProfiles.indexOfFirst { p -> p.isDefault } }
+            if (index >= 0) spinnerEndpoint.setSelection(index)
+            val active = EndpointProfiles.active(endpointProfiles, AppConfig.activeEndpointId)
+            textEndpointHint.text = if (active == null) "Remote/Auto uses the URL above."
+                else "Remote/Auto uses ${active.normalizedUrl()} · auth=${active.authMode}"
+        }
+        spinnerEndpoint.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val profile = endpointProfiles.getOrNull(position) ?: return
+                if (AppConfig.activeEndpointId == profile.id) return
+                AppConfig.activeEndpointId = profile.id
+                AppConfig.remoteHost = profile.normalizedUrl()
+                editRemoteHost.setText(profile.normalizedUrl())
+                persistEndpoints()
+                updateRemoteStatusText()
+                refreshAudioModels()
+                ConsoleLogger.log(ConsoleLogger.Level.BTN, "endpoint", "selected ${profile.name}")
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+        btnAddEndpoint.setOnClickListener {
+            showEndpointDialog(
+                onSaved = {
+                    persistEndpoints()
+                    editRemoteHost.setText(AppConfig.activeBaseUrl())
+                    AppConfig.remoteHost = AppConfig.activeBaseUrl()
+                    updateRemoteStatusText()
+                    refreshAudioModels()
+                },
+                onRendered = { renderEndpoints() },
+            )
+        }
+        btnDeleteEndpoint.setOnClickListener {
+            val active = EndpointProfiles.active(endpointProfiles, AppConfig.activeEndpointId)
+                ?: return@setOnClickListener
+            endpointProfiles = EndpointProfiles.remove(endpointProfiles, active.id)
+            AppConfig.activeEndpointId = EndpointProfiles.active(endpointProfiles, "")?.id ?: ""
+            persistEndpoints()
+            renderEndpoints()
+            toast("Removed ${active.name}")
+        }
+        renderEndpoints()
+
         btnLlmSettings.setOnClickListener {
             val prefs = getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
             val layout = android.widget.LinearLayout(this)
@@ -2070,7 +2137,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun activeBaseUrl(): String {
         val mode = AppConfig.connectionMode
-        val host = AppConfig.remoteHost.trim().trimEnd('/')
+        val host = AppConfig.activeBaseUrl()
         return if ((mode == "remote" || mode == "auto") && host.isNotBlank()) host else "http://127.0.0.1:8101"
     }
 
@@ -3497,6 +3564,44 @@ class MainActivity : AppCompatActivity() {
         box.addView(row)
         card.addView(box)
         return card
+    }
+
+    private fun showEndpointDialog(onSaved: () -> Unit, onRendered: () -> Unit) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), 0)
+        }
+        val name = EditText(this).apply { hint = "Profile name"; textSize = 12f }
+        val url = EditText(this).apply {
+            hint = "http://192.168.1.100:8101"
+            inputType = InputType.TYPE_TEXT_VARIATION_URI
+            textSize = 12f
+        }
+        box.addView(name)
+        box.addView(url)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Add endpoint profile")
+            .setView(box)
+            .setPositiveButton("Add") { _, _ ->
+                val profile = EndpointProfile(
+                    name = name.text.toString().trim(),
+                    baseUrl = url.text.toString().trim(),
+                    isDefault = endpointProfiles.isEmpty(),
+                )
+                if (!profile.isValid()) {
+                    toast("Enter a name and an http(s) URL")
+                    return@setPositiveButton
+                }
+                endpointProfiles = EndpointProfiles.upsert(endpointProfiles, profile)
+                AppConfig.activeEndpointId = profile.id
+                onSaved()
+                onRendered()
+                ConsoleLogger.log(
+                    ConsoleLogger.Level.SUCCESS, "endpoint", "added ${profile.name}")
+                toast("Saved ${profile.name}")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showAddTaskDialog() {
