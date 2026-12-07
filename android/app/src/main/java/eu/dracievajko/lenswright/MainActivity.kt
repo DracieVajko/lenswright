@@ -231,6 +231,8 @@ class MainActivity : AppCompatActivity() {
 
 // UI state of sections: closed by default, open state survives re-render
     private val expandedKinds = mutableSetOf<String>()
+    // Install rows rendered inside the curated catalogue, keyed by asset id.
+    private val catalogueViews = mutableMapOf<String, Triple<ProgressBar, MaterialButton, TextView>>()
 
     private val livePoller = android.os.Handler(android.os.Looper.getMainLooper())
     private val liveTailExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -1217,6 +1219,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderModels() {
         modelsContainer.removeAllViews()
         modelViews.clear()
+        catalogueViews.clear()
         val assets = downloader.allAssets()
         for (kind in ModelCatalog.kinds) {
             val group = assets.filter { it.kind == kind }
@@ -1329,43 +1332,74 @@ class MainActivity : AppCompatActivity() {
         modelsContainer.addView(header)
         modelsContainer.addView(body)
         val profile = runCatching { DeviceProfiler.profile(this) }.getOrNull()
-        for (model in models) {
-            val row = layoutInflater.inflate(R.layout.item_model, body, false)
-            row.findViewById<TextView>(R.id.modelName).text = "${model.tier} · ${model.name}"
-            val size = model.downloadGb?.let { "$it GB" } ?: "size unknown"
-            val ram = model.freeRamTargetGb?.let { " · $it GB target" } ?: ""
-            val fit = profile?.let { Compatibility.evaluate(model, it) }
-            val status = fit?.get("status") as? String ?: "UNKNOWN_REQUIREMENTS"
-            val licence = model.license.lowercase()
-            val licenceWarning = licence.isEmpty() ||
-                listOf("non-commercial", "research", "community", "bria",
-                    "gemma terms", "check", "verify").any { it in licence }
-            row.findViewById<TextView>(R.id.modelMeta).text =
-                "${if (licenceWarning) "⚠ " else ""}$status · " +
-                "${model.category.replace('_', ' ')} · $size$ram · " +
-                "${model.license} · ${model.runtime}"
-            val action = row.findViewById<MaterialButton>(R.id.modelAction)
-            action.text = "Source"
-            action.setOnClickListener {
-                if (model.downloadUrl.isNotBlank()) {
-                    startActivity(Intent(Intent.ACTION_VIEW,
-                        android.net.Uri.parse(model.downloadUrl)))
+        // Catalogue id -> local install asset, through the Android alias table.
+        val aliases = runCatching { Catalogue.loadAliases(this) }.getOrElse { emptyList() }
+            .filter { it.platform == "android" }
+            .groupBy { it.catalogueId }
+        for ((category, group) in models.groupBy { it.category }.toSortedMap()) {
+            val categoryLabel = category.replace('_', ' ')
+                .replaceFirstChar { it.uppercase() }
+            val subKey = "catalogue:$category"
+            val subHeader = layoutInflater.inflate(R.layout.item_model_section, body, false)
+            subHeader.findViewById<TextView>(R.id.sectionTitle).text = categoryLabel
+            subHeader.findViewById<TextView>(R.id.sectionCount).text = group.size.toString()
+            val subChevron = subHeader.findViewById<ImageView>(R.id.sectionChevron)
+            val subBody = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+            }
+            subHeader.setOnClickListener { toggleSection(subKey, subChevron, subBody) }
+            body.addView(subHeader)
+            body.addView(subBody)
+
+            for (model in group) {
+                val row = layoutInflater.inflate(R.layout.item_model, subBody, false)
+                row.findViewById<TextView>(R.id.modelName).text = "${model.tier} · ${model.name}"
+                val size = model.downloadGb?.let { "$it GB" } ?: "size unknown"
+                val ram = model.freeRamTargetGb?.let { " · $it GB target" } ?: ""
+                val fit = profile?.let { Compatibility.evaluate(model, it) }
+                val status = fit?.get("status") as? String ?: "UNKNOWN_REQUIREMENTS"
+                val licence = model.license.lowercase()
+                val licenceWarning = licence.isEmpty() ||
+                    listOf("non-commercial", "research", "community", "bria",
+                        "gemma terms", "check", "verify").any { it in licence }
+                val meta = row.findViewById<TextView>(R.id.modelMeta)
+                meta.text =
+                    "${if (licenceWarning) "⚠ " else ""}$status · " +
+                    "${model.category.replace('_', ' ')} · $size$ram · " +
+                    "${model.license} · ${model.runtime}"
+                val action = row.findViewById<MaterialButton>(R.id.modelAction)
+                val progress = row.findViewById<ProgressBar>(R.id.modelProgress)
+                val asset = downloader.findAsset(model.id)
+                    ?: aliases[model.id]?.firstNotNullOfOrNull { a -> downloader.findAsset(a.localId) }
+                if (asset != null) {
+                    val views = Triple(progress, action, meta)
+                    catalogueViews[asset.id] = views
+                    renderModelRowFor(asset, views)
+                } else {
+                    action.text = "Source"
+                    action.setOnClickListener {
+                        if (model.downloadUrl.isNotBlank()) {
+                            startActivity(Intent(Intent.ACTION_VIEW,
+                                android.net.Uri.parse(model.downloadUrl)))
+                        }
+                    }
+                    progress.visibility = View.GONE
                 }
+                row.setOnClickListener {
+                    val reasons = (fit?.get("warnings") as? List<*>)?.filterNotNull()
+                        ?.joinToString("\n").orEmpty()
+                    val evidence = (fit?.get("evidence") as? List<*>)?.filterNotNull()
+                        ?.joinToString("\n").orEmpty()
+                    android.widget.Toast.makeText(
+                        this,
+                        listOf(status, reasons, evidence).filter { it.isNotBlank() }
+                            .joinToString("\n"),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+                subBody.addView(row)
             }
-            row.setOnClickListener {
-                val reasons = (fit?.get("warnings") as? List<*>)?.filterNotNull()
-                    ?.joinToString("\n").orEmpty()
-                val evidence = (fit?.get("evidence") as? List<*>)?.filterNotNull()
-                    ?.joinToString("\n").orEmpty()
-                android.widget.Toast.makeText(
-                    this,
-                    listOf(status, reasons, evidence).filter { it.isNotBlank() }
-                        .joinToString("\n"),
-                    android.widget.Toast.LENGTH_LONG,
-                ).show()
-            }
-            row.findViewById<ProgressBar>(R.id.modelProgress).visibility = View.GONE
-            body.addView(row)
         }
         if ("catalogue" in expandedKinds) body.visibility = View.VISIBLE
     }
@@ -1448,7 +1482,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderModelRow(asset: ModelAsset) {
-        val views = modelViews[asset.id] ?: return
+        modelViews[asset.id]?.let { renderModelRowFor(asset, it) }
+        catalogueViews[asset.id]?.let { renderModelRowFor(asset, it) }
+    }
+
+    private fun renderModelRowFor(
+        asset: ModelAsset,
+        views: Triple<ProgressBar, MaterialButton, TextView>,
+    ) {
         val (progress, action, meta) = views
         val ready = downloader.isReady(asset.id)
         val p = downloader.progress(asset.id)
@@ -1551,7 +1592,7 @@ class MainActivity : AppCompatActivity() {
 
 /** Poll progress directly from the downloader (no DownloadManager). */
     private fun refreshDownloads() {
-        for ((assetId, views) in modelViews) {
+        for ((assetId, views) in modelViews.entries + catalogueViews.entries) {
             val p = downloader.progress(assetId) ?: continue
             if (p.state == InstallState.DOWNLOADING || p.state == InstallState.QUEUED ||
                 p.state == InstallState.VERIFYING
