@@ -1237,8 +1237,10 @@ class MainActivity : AppCompatActivity() {
                 val action = row.findViewById<MaterialButton>(R.id.modelAction)
                 val progress = row.findViewById<ProgressBar>(R.id.modelProgress)
 
-                name.text = asset.label
-                meta.text = "${asset.sizeMb} MB · ${asset.id}"
+                name.text = asset.title
+                val quant = if (asset.quant == "unknown") "" else " · ${asset.quant}"
+                val format = if (asset.format.isBlank()) "" else " · ${asset.format}"
+                meta.text = "${asset.sizeMb} MB$quant$format · ${asset.engine}"
                 action.setOnClickListener {
                     if (downloader.isReady(asset.id)) confirmUninstall(asset) else startDownload(asset)
                 }

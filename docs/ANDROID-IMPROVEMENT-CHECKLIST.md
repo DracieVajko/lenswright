@@ -1,0 +1,72 @@
+﻿# Android improvement checklist
+
+Working record for the 2026-12-07 improvement session. Items are done in order;
+each one is only checked after its tests/build ran. Details go to the linked
+documents as they are written.
+
+Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
+`[!]` blocked (needs device or external decision)
+
+## 1. Background / server reliability
+
+- [x] Server lifecycle modes (manual / always / scheduled / sticky) with tests
+      (`ServerMode.kt`, `ServerModeTest.kt`)
+- [ ] Watchdog that restarts a crashed server loop
+- [ ] Notification actions: Stop / Restart / Open
+- [ ] Optional Wi-Fi lock while the server runs
+- [ ] Scheduled windows / thermal-aware policy
+- [ ] Document Android background limits honestly (`android/docs/ANDROID.md`)
+
+## 2. Model management
+
+- [x] Durable console history (`FileConsoleStore`, `ConsolePersistenceTest`)
+- [x] Durable job store (`JobStore`, `JobStoreTest`: survives restart, marks running jobs interrupted, bounded)
+- [ ] Import local models from LM Studio / Ollama / HF cache
+- [ ] Model variants + LoRA metadata
+- [ ] Obsolete-download cleanup (exists; verify)
+
+## 3. Engines / performance
+
+- [ ] Resource budget before loading a model (refuse with numbers, never OOM)
+- [ ] Thermal throttling state surfaced in UI
+- [ ] Provider diagnostics (why NNAPI/QNN was not used)
+- [ ] Optional FFmpeg binary + more MediaCodec operations
+- [!] Real per-SoC benchmarks (needs device)
+
+## 4. UI
+
+- [x] Sidebar navigation (`NavigationView` drawer)
+- [x] Model-first names + muted `quant · size` metadata (`ModelPresentationTest`)
+- [ ] Console larger/standalone; Outputs below the active tool
+- [ ] Accessibility pass (content descriptions, focus order, 48 dp)
+- [ ] Sidebar selected state + running badges
+- [ ] First-run empty states / wizard
+- [ ] Localization: extract hardcoded text, add new locales
+
+## 5. API / integrations
+
+- [ ] Configurable endpoint profiles (name, URL, auth ref, timeout, headers, test)
+- [ ] Rate limiting, request size cap, CORS settings
+- [ ] OpenAI streaming for chat / transcription deltas
+- [ ] MCP server manager
+- [ ] Settings/model export-import
+
+## 6. Voice
+
+- [ ] Voice copy + emotion presets (see `docs/superpowers/plans/2026-12-05-lenswright-voice-copy-tts.md`)
+- [ ] Local TTS option beside system TTS
+- [ ] Share-intent dictation
+
+## 7. Quality
+
+- [ ] Golden image tests for the LCM pipeline
+- [ ] Compatibility database (device + runtime + model + result)
+- [ ] Benchmark lab report
+
+## Evidence log
+
+| Date | Command / check | Result |
+|---|---|---|
+| 2026-12-07 | `:app:testDebugUnitTest :app:assembleDebug` | BUILD SUCCESSFUL |
+| 2026-12-07 | `:app:lintDebug` | BUILD SUCCESSFUL, 0 errors, 322 warnings |
+| 2026-12-07 | `ServerModeTest`, `JobStoreTest`, `ModelPresentationTest` | PASS |
