@@ -16,6 +16,13 @@ import androidx.core.app.NotificationCompat
  * The notification shows the real state (port + mode).
  */
 class DiffusionService : Service() {
+    companion object {
+        /** Process-wide view of the server service, for task lifecycle logic. */
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+    }
+
     private var server: ApiServer? = null
 
     override fun onCreate() {
@@ -74,6 +81,7 @@ class DiffusionService : Service() {
         }
         if (server == null) {
             server = ApiServer(AppGraph.manager, ModelDownloader(this), applicationContext).also { it.start(wait = false) }
+            isRunning = true
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
                 .notify(1, notification)
         }
@@ -81,6 +89,7 @@ class DiffusionService : Service() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         // LiveCapture.stop() drains in-flight commits (bounded ~5 s) and issues
         // the session-close POST, so it must never run on the main thread (ANR
         // risk). The local API server has to stay up until that close POST has

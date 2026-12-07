@@ -203,3 +203,16 @@ No backend is claimed as validated on a device merely because it is detected. GP
 ## FFmpeg (optional)
 
 The APK ships no ffmpeg binary. `FfmpegEngine` uses one if the user provides it at `nativeLibraryDir/libffmpeg.so`, `filesDir/ffmpeg` or `settings[ffmpeg_path]`. `POST /v1/ffmpeg/run` accepts repeated `arg` form fields with `{input}`/`{output}` placeholders. Without a binary the MediaCodec tools remain the default and unsupported operations answer honestly.
+
+### Server lifecycle modes
+
+Settings → **Server lifecycle** persists one of four modes:
+
+| Mode | Boot | Behavior |
+|---|---|---|
+| Manual | no start | User starts/stops from the Server screen. |
+| Always on | starts | Keeps running; Android restarts the sticky service. |
+| Scheduled only | no start | A scheduled task tries to start the server, and it is stopped again after the task when the task started it. Background foreground-service limits can refuse the start; the task itself still runs through WorkManager. |
+| Keep running once started | starts only if it was running at shutdown | Once started, it stays until the user stops it. |
+
+The last running state is stored with the mode, so a reboot can restore the intended behavior. The battery-exemption button remains the supported way to ask Android not to pause the server in the background; OEM power managers may still restrict it.

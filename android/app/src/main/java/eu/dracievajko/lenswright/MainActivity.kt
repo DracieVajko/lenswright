@@ -179,7 +179,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spinnerAcceleration: android.widget.Spinner
     private lateinit var spinnerConnectionMode: android.widget.Spinner
     private lateinit var editRemoteHost: EditText
-    private lateinit var switchBootStart: androidx.appcompat.widget.SwitchCompat
+    private lateinit var spinnerServerMode: android.widget.Spinner
     private lateinit var btnBattery: MaterialButton
     private lateinit var textBatteryStatus: TextView
     private lateinit var cardPcModels: com.google.android.material.card.MaterialCardView
@@ -360,7 +360,7 @@ class MainActivity : AppCompatActivity() {
         spinnerAcceleration = findViewById(R.id.spinnerAcceleration)
         spinnerConnectionMode = findViewById(R.id.spinnerConnectionMode)
         editRemoteHost = findViewById(R.id.editRemoteHost)
-        switchBootStart = findViewById(R.id.switchBootStart)
+        spinnerServerMode = findViewById(R.id.spinnerServerMode)
         btnBattery = findViewById(R.id.btnBattery)
         textBatteryStatus = findViewById(R.id.textBatteryStatus)
         cardPcModels = findViewById(R.id.cardPcModels)
@@ -918,9 +918,11 @@ class MainActivity : AppCompatActivity() {
 
 
     private fun toggleServer() {
+        val prefs = getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
         if (serverRunning) {
             stopService(Intent(this, DiffusionService::class.java))
             serverRunning = false
+            prefs.edit().putBoolean(ServerMode.LAST_RUNNING, false).apply()
             log("server stop requested")
             renderServerState()
         } else {
@@ -930,6 +932,8 @@ class MainActivity : AppCompatActivity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i)
                 else startService(i)
                 serverRunning = true
+                prefs.edit().putBoolean(ServerMode.LAST_RUNNING, true)
+                    .putBoolean(ServerMode.STARTED_BY_TASK, false).apply()
                 log("server starting…")
             } catch (e: Throwable) {
                 // Background start restrictions: report it instead of crashing.
@@ -1851,11 +1855,18 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
 
-        switchBootStart.isChecked = prefs.getBoolean("boot_start", true)
-        switchBootStart.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean("boot_start", checked).apply()
-            ConsoleLogger.log(
-                ConsoleLogger.Level.BTN, "boot_start", if (checked) "enabled" else "disabled")
+        val modes = ServerMode.entries
+        spinnerServerMode.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, modes.map { it.label })
+        spinnerServerMode.setSelection(modes.indexOf(ServerMode.fromKey(
+            prefs.getString(ServerMode.KEY, ServerMode.MANUAL.key))).coerceAtLeast(0))
+        spinnerServerMode.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val mode = modes[position]
+                prefs.edit().putString(ServerMode.KEY, mode.key).apply()
+                ConsoleLogger.log(ConsoleLogger.Level.BTN, "server_mode", mode.key)
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
         btnBattery.setOnClickListener { requestBatteryExemption() }
         updateBatteryStatus()
