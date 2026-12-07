@@ -2538,7 +2538,71 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             post("/v1/audio/speech") {
                 handleSpeech(call)
             }
+            get("/v1/audio/voices") {
+                call.respond(jsonOf(
+                    "voices" to loadVoices().map {
+                        mapOf("id" to it.id, "name" to it.name,
+                            "language" to it.language, "source" to it.source)
+                    },
+                    "emotions" to VoiceProfiles.emotions.map {
+                        mapOf("id" to it.id, "label" to it.label, "applies" to it.applies)
+                    },
+                    "engine" to "android-system-tts",
+                    "installed" to true,
+                    "supports_clone" to false,
+                ))
+            }
+            post("/v1/audio/voices/clone") {
+                var name = ""
+                var language = ""
+                var consent = false
+                call.receiveMultipart().forEachPart { part ->
+                    if (part is PartData.FormItem) {
+                        when (part.name) {
+                            "name" -> name = part.value
+                            "language" -> language = part.value
+                            "consent" -> consent = part.value.lowercase() in setOf("true", "1", "yes", "on")
+                        }
+                    }
+                    // The reference audio is read and dropped: no runtime exists,
+                    // and keeping user voice samples without one would be wrong.
+                    part.dispose()
+                }
+                if (!VoiceProfiles.valid(name, language, consent)) {
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        jsonOf("error" to "name, language and consent are required"))
+                    return@post
+                }
+                call.respond(
+                    HttpStatusCode.ServiceUnavailable,
+                    jsonOf(
+                        "error" to "voice_cloning_requires_runtime",
+                        "reason" to "No on-device zero-shot TTS runtime is bundled. " +
+                            "Use a system voice, or a PC server with a cloning backend.",
+                        "supports_clone" to false,
+                    ))
+            }
+            delete("/v1/audio/voices/{id}") {
+                val id = call.parameters["id"] ?: ""
+                val profiles = loadVoices()
+                val kept = profiles.filterNot { it.id == id }
+                saveVoices(kept)
+                call.respond(jsonOf("id" to id, "removed" to (kept.size != profiles.size)))
+            }
         }
+    }
+
+    private fun voicesFile() = File(appContext!!.filesDir, "voices.json")
+
+    private fun loadVoices(): List<VoiceProfile> =
+        appContext?.let {
+            val f = voicesFile()
+            if (f.isFile) VoiceProfiles.decode(f.readText()) else emptyList()
+        } ?: emptyList()
+
+    private fun saveVoices(profiles: List<VoiceProfile>) {
+        appContext?.let { voicesFile().writeText(VoiceProfiles.encode(profiles)) }
     }
 
     private suspend fun handleSpeech(call: io.ktor.server.application.ApplicationCall) {
@@ -2552,6 +2616,25 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         val voice = json.get("voice")?.asString ?: "sk"
         val lang = json.get("language")?.asString
         val speed = json.get("speed")?.asFloat ?: 1.0f
+        val voiceId = json.get("voice_id")?.asString ?: ""
+        val emotion = json.get("emotion")?.asString ?: ""
+        val profile = loadVoices().firstOrNull { it.id == voiceId }
+        if (profile != null && profile.source == "cloned") {
+            call.respond(
+                HttpStatusCode.ServiceUnavailable,
+                jsonOf(
+                    "error" to "voice_cloning_requires_runtime",
+                    "reason" to "Cloned voices need a zero-shot TTS runtime that is not bundled. " +
+                        "The system voice still works.",
+                ))
+            return
+        }
+        if (emotion.isNotBlank()) {
+            val preset = VoiceProfiles.emotion(emotion)
+            call.response.headers.append("X-Emotion-Requested", emotion)
+            call.response.headers.append(
+                "X-Emotion-Applied", if (preset?.applies == "backend") "true" else "false")
+        }
         val ctx = appContext
         if (ctx == null) {
             call.respond(io.ktor.http.HttpStatusCode.ServiceUnavailable, jsonOf("error" to "no application context"))

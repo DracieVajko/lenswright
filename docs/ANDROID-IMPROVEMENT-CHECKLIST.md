@@ -54,7 +54,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 
 ## 6. Voice
 
-- [ ] Voice copy + emotion presets (see `docs/superpowers/plans/2026-12-05-lenswright-voice-copy-tts.md`)
+- [~] Voice copy + emotion presets: profile/emotion model, `/v1/audio/voices`, consent checks and honest 503 verified on device; cloning runtime still missing
 - [ ] Local TTS option beside system TTS
 - [ ] Share-intent dictation
 
