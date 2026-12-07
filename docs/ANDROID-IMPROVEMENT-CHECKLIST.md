@@ -11,9 +11,9 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 
 - [x] Server lifecycle modes (manual / always / scheduled / sticky) with tests
       (`ServerMode.kt`, `ServerModeTest.kt`)
-- [ ] Watchdog that restarts a crashed server loop
-- [ ] Notification actions: Stop / Restart / Open
-- [ ] Optional Wi-Fi lock while the server runs
+- [x] Watchdog that restarts a crashed server loop
+- [x] Notification actions: Stop / Restart / Open
+- [x] Optional Wi-Fi lock while the server runs (`wifi_lock` setting)
 - [ ] Scheduled windows / thermal-aware policy
 - [ ] Document Android background limits honestly (`android/docs/ANDROID.md`)
 

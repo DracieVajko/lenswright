@@ -180,6 +180,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spinnerConnectionMode: android.widget.Spinner
     private lateinit var editRemoteHost: EditText
     private lateinit var spinnerServerMode: android.widget.Spinner
+    private lateinit var switchWifiLock: androidx.appcompat.widget.SwitchCompat
     private lateinit var btnBattery: MaterialButton
     private lateinit var textBatteryStatus: TextView
     private lateinit var cardPcModels: com.google.android.material.card.MaterialCardView
@@ -361,6 +362,7 @@ class MainActivity : AppCompatActivity() {
         spinnerConnectionMode = findViewById(R.id.spinnerConnectionMode)
         editRemoteHost = findViewById(R.id.editRemoteHost)
         spinnerServerMode = findViewById(R.id.spinnerServerMode)
+        switchWifiLock = findViewById(R.id.switchWifiLock)
         btnBattery = findViewById(R.id.btnBattery)
         textBatteryStatus = findViewById(R.id.textBatteryStatus)
         cardPcModels = findViewById(R.id.cardPcModels)
@@ -1869,6 +1871,14 @@ class MainActivity : AppCompatActivity() {
                 ConsoleLogger.log(ConsoleLogger.Level.BTN, "server_mode", mode.key)
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+        switchWifiLock.isChecked = prefs.getBoolean("wifi_lock", false)
+        switchWifiLock.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("wifi_lock", checked).apply()
+            ConsoleLogger.log(
+                ConsoleLogger.Level.BTN, "wifi_lock", if (checked) "enabled" else "disabled")
+            toast(if (checked) "Wi-Fi lock applies on the next server start"
+            else "Wi-Fi lock disabled on the next server start")
         }
         btnBattery.setOnClickListener { requestBatteryExemption() }
         updateBatteryStatus()
