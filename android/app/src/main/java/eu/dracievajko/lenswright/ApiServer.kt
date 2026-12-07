@@ -49,6 +49,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray as KxJsonArray
 import kotlinx.serialization.json.JsonObject as KxJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -2438,6 +2439,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     return@post
                 }
                 val model = root["model"]?.jsonPrimitive?.contentOrNull ?: ""
+                val stream = root["stream"]?.jsonPrimitive?.booleanOrNull ?: false
                 val maxTokens = root["max_tokens"]?.jsonPrimitive?.intOrNull ?: 256
                 val messages: KxJsonArray = root["messages"]?.jsonArray ?: KxJsonArray(emptyList())
 
@@ -2510,11 +2512,37 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 if (answer == null) {
                     throw ModelWillNotLoadError("vlm chat failed: " + SmolVlmEngine.lastError, -1, -1)
                 }
+                val chatId = "chatcmpl-" + UUID.randomUUID().toString().replace("-", "").take(12)
+                val created = System.currentTimeMillis() / 1000
+                if (stream) {
+                    // The VLM engine returns the whole answer at once, so this is
+                    // an honest single-chunk SSE stream, not token streaming.
+                    val gson = com.google.gson.Gson()
+                    val first = mapOf(
+                        "id" to chatId, "object" to "chat.completion.chunk",
+                        "created" to created, "model" to "smolvlm2-500m-gguf",
+                        "choices" to listOf(mapOf(
+                            "index" to 0,
+                            "delta" to mapOf("role" to "assistant", "content" to answer),
+                            "finish_reason" to null)),
+                    )
+                    val last = mapOf(
+                        "id" to chatId, "object" to "chat.completion.chunk",
+                        "created" to created, "model" to "smolvlm2-500m-gguf",
+                        "choices" to listOf(mapOf(
+                            "index" to 0, "delta" to emptyMap<String, Any>(),
+                            "finish_reason" to "stop")),
+                    )
+                    val body = "data: " + gson.toJson(first) + "\n\n" +
+                        "data: " + gson.toJson(last) + "\n\n" + "data: [DONE]\n\n"
+                    call.respondText(body, ContentType.parse("text/event-stream"))
+                    return@post
+                }
                 call.respond(
                     jsonOf(
-                        "id" to "chatcmpl-" + UUID.randomUUID().toString().replace("-", "").take(12),
+                        "id" to chatId,
                         "object" to "chat.completion",
-                        "created" to System.currentTimeMillis() / 1000,
+                        "created" to created,
                         "model" to "smolvlm2-500m-gguf",
                         "choices" to listOf(
                             mapOf(
@@ -2537,6 +2565,59 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             }
             post("/v1/audio/speech") {
                 handleSpeech(call)
+            }
+            get("/v1/mcp/servers") {
+                call.respond(jsonOf(
+                    "servers" to loadMcpServers().map {
+                        mapOf("id" to it.id, "name" to it.name,
+                            "transport" to it.transport, "url" to it.url,
+                            "command" to it.command, "args" to it.args,
+                            "enabled" to it.enabled)
+                    },
+                    "client_available" to false,
+                ))
+            }
+            post("/v1/mcp/servers") {
+                val body = try { JSONObject(call.receiveText()) } catch (_: Exception) { JSONObject() }
+                val server = McpServerConfig(
+                    name = body.optString("name"),
+                    transport = body.optString("transport", "http"),
+                    url = body.optString("url"),
+                    command = body.optString("command"),
+                    args = body.optJSONArray("args")?.let { a ->
+                        (0 until a.length()).map { a.optString(it) }
+                    } ?: emptyList(),
+                    enabled = body.optBoolean("enabled", false),
+                )
+                if (!server.isValid()) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf(
+                        "error" to "invalid server: http needs url, stdio needs command, name is required"))
+                    return@post
+                }
+                val servers = McpServers.upsert(loadMcpServers(), server)
+                saveMcpServers(servers)
+                call.respond(jsonOf("id" to server.id, "saved" to true,
+                    "client_available" to false))
+            }
+            delete("/v1/mcp/servers/{id}") {
+                val id = call.parameters["id"] ?: ""
+                val before = loadMcpServers()
+                val after = McpServers.remove(before, id)
+                saveMcpServers(after)
+                call.respond(jsonOf("id" to id, "removed" to (after.size != before.size)))
+            }
+            post("/v1/mcp/servers/{id}/test") {
+                val id = call.parameters["id"] ?: ""
+                val server = loadMcpServers().firstOrNull { it.id == id }
+                if (server == null) {
+                    call.respond(HttpStatusCode.NotFound, jsonOf("error" to "unknown server: $id"))
+                    return@post
+                }
+                call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
+                    "error" to "mcp_client_not_bundled",
+                    "reason" to "MCP tool execution is not implemented in this build; " +
+                        "the configuration is stored but cannot be tested.",
+                    "server" to server.name))
             }
             get("/v1/audio/voices") {
                 call.respond(jsonOf(
@@ -2603,6 +2684,17 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
 
     private fun saveVoices(profiles: List<VoiceProfile>) {
         appContext?.let { voicesFile().writeText(VoiceProfiles.encode(profiles)) }
+    }
+
+    private fun mcpFile() = File(appContext!!.filesDir, "mcp-servers.json")
+
+    private fun loadMcpServers(): List<McpServerConfig> = appContext?.let {
+        val f = mcpFile()
+        if (f.isFile) McpServers.decode(f.readText()) else emptyList()
+    } ?: emptyList()
+
+    private fun saveMcpServers(servers: List<McpServerConfig>) {
+        appContext?.let { mcpFile().writeText(McpServers.encode(servers)) }
     }
 
     private suspend fun handleSpeech(call: io.ktor.server.application.ApplicationCall) {
