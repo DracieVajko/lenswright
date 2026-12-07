@@ -14,6 +14,7 @@ phone. Only a real on-device run is `EXECUTED`/`VALIDATED`.
 | **LiteRT-LM** | OCR | `litertlm-android` | Implemented | `XiaomiOcrEngine.kt`; Xiaomi-OCR-0 int8, arm64 CPU, 1.25 GB. 3–4 GB free RAM required; honest 503 otherwise. |
 | **Android TextToSpeech** | Speech output | System TTS | Implemented | `ApiServer.handleSpeech`; depends on the device's installed TTS voices. |
 | **MediaCodec / MediaMuxer / MediaExtractor** | Tools: convert, trim, compress, extract, remux | Platform | Implemented subset | `MediaTools.kt`. VP9 encoding is explicitly unsupported; advanced ffmpeg filters return 503. |
+| **FFmpeg** | Full media filter graph | Not bundled on Android | **Not available on device** | The PC edition used ffmpeg; the Android app ships no ffmpeg binary (licence/size). MediaCodec tools cover the common operations, the rest answer 503. A future optional ffmpeg package would need a licence review. |
 | **LAME (JNI)** | MP3 encoding | `libmp3_jni.so` | Optional | `Mp3Encoder.kt`/`mp3_jni.cpp`. If the library is not bundled the tool reports `Unsupported`, never fake output. |
 | **Gemini Nano / ML Kit GenAI** | Text summarize | System-provided | Optional | `ApiServer` summarize routes; availability and download state are checked, and unsupported devices get an honest error. |
 | **Sherpa-ONNX** | Alternative ASR | Not bundled | **Stub** | `SherpaOnnxLib.kt` returns "not implemented in this build" with TODO notes. Do not list it as working. |

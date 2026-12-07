@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Keep the local server alive in the background and restart it after reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Vulkan is preferred by the NCNN upscaler, which has a CPU fallback.
          ONNX Runtime and the audio/VLM engines do not require Vulkan. -->
@@ -40,6 +44,14 @@
             android:name=".DiffusionService"
             android:foregroundServiceType="dataSync|microphone|mediaProjection"
             android:exported="false" />
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <!-- WorkManager promotes long transcriptions to a dataSync foreground
              service; Android 14 requires the type on the merged service. -->
         <service

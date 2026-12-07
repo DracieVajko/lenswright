@@ -168,3 +168,24 @@ set a token in Settings to require `Authorization: Bearer <token>` on `/v1/*`
 (`/health` stays open). Use a trusted LAN or tailnet; do not expose port 8101 to
 the internet. Cleartext HTTP is intentional for localhost/LAN and should be
 reviewed before any public deployment.
+
+## Background operation and scheduled tasks
+
+The local server runs in a foreground service (`DiffusionService`):
+
+- `startForeground()` with the `dataSync` type (plus microphone/media projection only while those features are used).
+- `START_STICKY`, so Android recreates the service after it is killed.
+- The notification is low-importance and ongoing; without notification permission it may be hidden, but the service still runs.
+
+Additional reliability controls:
+
+- **Boot receiver:** `RECEIVE_BOOT_COMPLETED` + `BootReceiver` restarts the server after a reboot when **Start server after reboot** is enabled (default on). WorkManager's own receiver also reschedules periodic tasks after boot.
+- **Battery exemption:** Settings → **Battery: allow background** opens the system exemption dialog (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). On vivo/iQOO the system routes to its own power-saving screen; the status line below the button reports whether the app is actually exempt.
+- **Scheduled tasks:** the Tasks tab uses WorkManager periodic work (minimum 15 minutes; daily work is 24 h with an initial delay). It requires storage not low and survives reboots through WorkManager.
+- **Lazy loading:** model weights are loaded on first request, one heavy engine at a time, and released after the idle timeout. The server starts with no weights loaded.
+
+Limits that are not hidden:
+
+- OEM battery managers (vivo, Xiaomi, Samsung, …) can still restrict background work beyond Android's own doze rules; the exemption dialog is the supported request, not a guarantee.
+- Android 15+ imposes a time limit on `dataSync` foreground services for apps targeting API 35+. This app targets API 34, so the limit does not apply yet; revisit before raising `targetSdk`.
+- WorkManager's 15-minute floor cannot be bypassed for recurring folder tasks.
