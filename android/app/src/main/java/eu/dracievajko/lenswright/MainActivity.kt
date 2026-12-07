@@ -180,6 +180,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spinnerAcceleration: android.widget.Spinner
     private lateinit var spinnerConnectionMode: android.widget.Spinner
     private lateinit var editRemoteHost: EditText
+    private lateinit var switchBootStart: androidx.appcompat.widget.SwitchCompat
+    private lateinit var btnBattery: MaterialButton
+    private lateinit var textBatteryStatus: TextView
     private lateinit var cardPcModels: com.google.android.material.card.MaterialCardView
     private lateinit var pcModelsStatus: TextView
     private lateinit var pcModelsContainer: LinearLayout
@@ -358,6 +361,9 @@ class MainActivity : AppCompatActivity() {
         spinnerAcceleration = findViewById(R.id.spinnerAcceleration)
         spinnerConnectionMode = findViewById(R.id.spinnerConnectionMode)
         editRemoteHost = findViewById(R.id.editRemoteHost)
+        switchBootStart = findViewById(R.id.switchBootStart)
+        btnBattery = findViewById(R.id.btnBattery)
+        textBatteryStatus = findViewById(R.id.textBatteryStatus)
         cardPcModels = findViewById(R.id.cardPcModels)
         pcModelsStatus = findViewById(R.id.pcModelsStatus)
         pcModelsContainer = findViewById(R.id.pcModelsContainer)
@@ -1856,6 +1862,15 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
 
+        switchBootStart.isChecked = prefs.getBoolean("boot_start", true)
+        switchBootStart.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("boot_start", checked).apply()
+            ConsoleLogger.log(
+                ConsoleLogger.Level.BTN, "boot_start", if (checked) "enabled" else "disabled")
+        }
+        btnBattery.setOnClickListener { requestBatteryExemption() }
+        updateBatteryStatus()
+
         editRemoteHost.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) {
                 val host = editRemoteHost.text.toString().trim()
@@ -3298,6 +3313,47 @@ class MainActivity : AppCompatActivity() {
         "sk" -> "Slovak"; "cs" -> "Czech"; "en" -> "English"; "de" -> "German"
         "fr" -> "French"; "es" -> "Spanish"; "it" -> "Italian"; "pl" -> "Polish"
         "ru" -> "Russian"; "uk" -> "Ukrainian"; "hu" -> "Hungarian"; else -> code
+    }
+
+    private fun batteryUnrestricted(): Boolean {
+        val pm = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun updateBatteryStatus() {
+        val ok = batteryUnrestricted()
+        textBatteryStatus.text = if (ok) {
+            "Battery optimization is off for Lenswright: the server can keep running in the background."
+        } else {
+            "Battery optimization is ON: Android may pause the server when the screen is off. Tap the button to allow background running."
+        }
+        btnBattery.text = if (ok) "Battery: unrestricted" else "Battery: allow background"
+        ConsoleLogger.log(
+            ConsoleLogger.Level.INFO, "battery",
+            if (ok) "app is exempt from battery optimization" else "app is battery-optimized")
+    }
+
+    private fun requestBatteryExemption() {
+        if (batteryUnrestricted()) {
+            toast("Battery optimization is already off for Lenswright")
+            return
+        }
+        ConsoleLogger.log(ConsoleLogger.Level.BTN, "battery", "requesting exemption")
+        try {
+            startActivity(android.content.Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:$packageName"),
+            ))
+        } catch (e: Exception) {
+            // Some vendors block the direct dialog; open the settings list instead.
+            startActivity(android.content.Intent(
+                android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::textBatteryStatus.isInitialized) updateBatteryStatus()
     }
 
     private fun appendConsole(entry: ConsoleLogger.Entry) {

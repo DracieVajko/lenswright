@@ -456,6 +456,31 @@
                             android:layout_marginTop="8dp"
                             android:text="LLM settings (cloud / PC)" />
 
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/switchBootStart"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:checked="true"
+                            android:text="Start server after reboot"
+                            android:textSize="12sp" />
+
+                        <Button
+                            android:id="@+id/btnBattery"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Battery: allow background" />
+
+                        <TextView
+                            android:id="@+id/textBatteryStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text=""
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="11sp" />
+
                         <TextView
                             android:id="@+id/textRemoteStatus"
                             android:layout_width="match_parent"
