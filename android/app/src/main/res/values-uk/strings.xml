@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lenswright</string>
+    <string name="tab_server">Огляд</string>
+    <string name="tab_generate">Генерувати</string>
+    <string name="tab_transcribe">Транскрибувати</string>
+    <string name="tab_upscale">Збільшити</string>
+    <string name="tab_caption">Опис</string>
+    <string name="tab_inpaint">Редагування та inpaint</string>
+    <string name="tab_tools">Інструменти</string>
+    <string name="tab_tasks">Завдання</string>
+    <string name="tab_outputs">Результати</string>
+    <string name="tab_models">Моделі</string>
+    <string name="tab_settings">Налаштування</string>
+    <string name="title_generate">Згенерувати зображення</string>
+    <string name="title_transcribe">Транскрибувати аудіо</string>
+    <string name="title_upscale">Збільшити зображення</string>
+    <string name="title_caption">Описати зображення</string>
+    <string name="title_inpaint">Inpaint / редагування</string>
+    <string name="title_tools">Інструменти</string>
+    <string name="title_tasks">Заплановані завдання</string>
+    <string name="tasks_hint">Сканує вибрану теку, транскрибує нові аудіофайли та зберігає текст у Download/Lenswright. Android може відкласти запуск; мінімальний інтервал – 15 хвилин. Підтеки не скануються.</string>
+    <string name="tasks_empty">Завдань ще немає. Додайте завдання для автоматичної транскрипції теки записів.</string>
+    <string name="action_add_task">+ Додати завдання</string>
+    <string name="btn_generate">Генерувати</string>
+    <string name="btn_transcribe">Транскрибувати</string>
+    <string name="btn_upscale">Збільшити</string>
+    <string name="btn_colorize">Колоризувати (DeOldify)</string>
+    <string name="btn_caption">Описати</string>
+    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="btn_inpaint">Inpaint виділеної області</string>
+    <string name="btn_save_image">Зберегти зображення</string>
+    <string name="btn_save_transcript">Зберегти транскрипцію</string>
+    <string name="btn_open_audio">Відкрити аудіофайл</string>
+    <string name="btn_open_image">Відкрити зображення</string>
+    <string name="btn_open_mask">Відкрити маску (білий = перемалювати)</string>
+    <string name="btn_add_model">+ Додати модель за URL</string>
+    <string name="btn_start">Старт</string>
+    <string name="btn_stop">Стоп</string>
+    <string name="server_stopped">Сервер зупинено</string>
+    <string name="server_running">Сервер працює</string>
+    <string name="server_starting">Сервер запускається…</string>
+    <string-array name="sort_options">
+        <item>Дата (новіші)</item>
+        <item>Назва (A-Z)</item>
+        <item>Розмір (менші)</item>
+    </string-array>
+    <string name="label_recording_quality">Якість запису</string>
+    <string name="label_model_installed">Модель (лише встановлені)</string>
+    <string name="label_language">Мова</string>
+    <string name="label_output">Вивід</string>
+    <string name="label_delete_source">Видалити джерело після успіху</string>
+    <string name="label_debug_console">Консоль налагодження · усі дії</string>
+    <string name="action_clear">Очистити</string>
+    <string name="label_server_lifecycle">Життєвий цикл сервера</string>
+    <string name="label_endpoint_profiles">Профілі кінцевих точок</string>
+    <string name="label_no_installed_model">Немає встановленої моделі</string>
+    <string name="btn_add">Додати</string>
+    <string name="btn_delete">Видалити</string>
+    <string name="label_wifi_lock">Тримати Wi-Fi активним під час роботи сервера</string>
+    <string name="label_battery">Батарея: дозволити роботу у фоні</string>
+    <string name="label_battery_unrestricted">Батарея: без обмежень</string>
+    <string name="hint_no_installed_model">Немає встановленої моделі. Встановіть її в розділі Моделі.</string>
+</resources>

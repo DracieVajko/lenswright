@@ -41,7 +41,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 - [x] Accessibility pass (content descriptions added; 48 dp header targets; 0 lint ContentDescription warnings)
 - [ ] Sidebar selected state + running badges
 - [ ] First-run empty states / wizard
-- [~] Localization: Transcribe/Settings strings extracted to resources with SK/CZ/DE translations; new locales (pl, hu, uk, es, fr, it) pending
+- [x] Localization: 10 locales (en, sk, cs, de + draft pl, hu, uk, es, fr, it), prompt arrays non-translatable; see `docs/LOCALIZATION.md`
 
 ## 5. API / integrations
 

@@ -1760,7 +1760,10 @@ class MainActivity : AppCompatActivity() {
         AppConfig.acceleration = accel
 
         val themeModes = listOf("system" to "System", "light" to "Light", "dark" to "Dark")
-        val langs = listOf("en" to "English", "sk" to "Slovak", "cs" to "Czech", "de" to "German")
+        val langs = listOf(
+            "en" to "English", "sk" to "Slovak", "cs" to "Czech", "de" to "German",
+            "pl" to "Polish", "hu" to "Hungarian", "uk" to "Ukrainian",
+            "es" to "Spanish", "fr" to "French", "it" to "Italian")
         val accels = listOf("auto" to "Auto", "cpu" to "CPU", "gpu" to "GPU (NNAPI, deprecated)")
 
         spinnerTheme.adapter = android.widget.ArrayAdapter(this,
