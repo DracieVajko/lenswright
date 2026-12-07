@@ -23,6 +23,19 @@ object AppConfig {
     /** PC server URL when in remote/auto mode (e.g. "http://192.168.1.100:8101" or "http://100.x.y.z:8101" for Tailscale). */
     @Volatile var remoteHost: String = ""
 
+    /** Named endpoint profiles as JSON; see [EndpointProfiles]. */
+    @Volatile var endpointProfilesJson: String = ""
+
+    /** Selected endpoint profile id (empty = default/first). */
+    @Volatile var activeEndpointId: String = ""
+
+    /** Selected profile URL, or the legacy remote host when no profile exists. */
+    fun activeBaseUrl(): String {
+        val profiles = EndpointProfiles.decode(endpointProfilesJson)
+        val active = EndpointProfiles.active(profiles, activeEndpointId)
+        return active?.normalizedUrl() ?: remoteHost.trim().trimEnd('/')
+    }
+
     /** LLM provider for post-processing: "gemma" (on-device), "gemini" (Gemini Nano),
      *  "openai", "mistral", "custom" (OpenAI-compatible), "pc" (forward to PC server). */
     @Volatile var llmProvider: String = "none"

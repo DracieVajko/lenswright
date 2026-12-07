@@ -25,7 +25,7 @@ object PcModelClient {
     }
 
     private fun baseUrl(): String {
-        val host = AppConfig.remoteHost.trim().trimEnd('/')
+        val host = AppConfig.activeBaseUrl()
         return if (host.startsWith("http")) host else "http://$host"
     }
 

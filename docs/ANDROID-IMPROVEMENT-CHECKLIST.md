@@ -45,7 +45,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 
 ## 5. API / integrations
 
-- [ ] Configurable endpoint profiles (name, URL, auth ref, timeout, headers, test)
+- [x] Configurable endpoint profiles (name, URL, auth ref, timeout, headers validation; Add/Delete UI)
 - [ ] Rate limiting, request size cap, CORS settings
 - [ ] OpenAI streaming for chat / transcription deltas
 - [ ] MCP server manager
