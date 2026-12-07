@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lenswright</string>
+    <string name="tab_server">Áttekintés</string>
+    <string name="tab_generate">Generálás</string>
+    <string name="tab_transcribe">Átírás</string>
+    <string name="tab_upscale">Felnagyítás</string>
+    <string name="tab_caption">Leírás</string>
+    <string name="tab_inpaint">Szerkesztés és inpaint</string>
+    <string name="tab_tools">Eszközök</string>
+    <string name="tab_tasks">Feladatok</string>
+    <string name="tab_outputs">Kimenetek</string>
+    <string name="tab_models">Modellek</string>
+    <string name="tab_settings">Beállítások</string>
+    <string name="title_generate">Kép generálása</string>
+    <string name="title_transcribe">Hang átírása</string>
+    <string name="title_upscale">Kép felnagyítása</string>
+    <string name="title_caption">Kép leírása</string>
+    <string name="title_inpaint">Inpaint / szerkesztés</string>
+    <string name="title_tools">Eszközök</string>
+    <string name="title_tasks">Ütemezett feladatok</string>
+    <string name="tasks_hint">Átvizsgálja a kiválasztott mappát, átírja az új hangfelvételeket, és a szöveget a Download/Lenswright mappába menti. Az Android késleltetheti a futtatást; a minimális időköz 15 perc. Az almappák nem kerülnek átvizsgálásra.</string>
+    <string name="tasks_empty">Még nincsenek feladatok. Adj hozzá egyet egy hangfelvétel-mappa automatikus átírásához.</string>
+    <string name="action_add_task">+ Feladat hozzáadása</string>
+    <string name="btn_generate">Generálás</string>
+    <string name="btn_transcribe">Átírás</string>
+    <string name="btn_upscale">Felnagyítás</string>
+    <string name="btn_colorize">Színezés (DeOldify)</string>
+    <string name="btn_caption">Leírás</string>
+    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="btn_inpaint">Kijelölt terület inpaint</string>
+    <string name="btn_save_image">Kép mentése</string>
+    <string name="btn_save_transcript">Átírás mentése</string>
+    <string name="btn_open_audio">Hangfájl megnyitása</string>
+    <string name="btn_open_image">Képfájl megnyitása</string>
+    <string name="btn_open_mask">Maszk megnyitása (fehér = újrafestés)</string>
+    <string name="btn_add_model">+ Modell hozzáadása URL-ről</string>
+    <string name="btn_start">Indítás</string>
+    <string name="btn_stop">Leállítás</string>
+    <string name="server_stopped">Szerver leállítva</string>
+    <string name="server_running">Szerver fut</string>
+    <string name="server_starting">Szerver indítása…</string>
+    <string-array name="sort_options">
+        <item>Dátum (legújabb)</item>
+        <item>Név (A-Z)</item>
+        <item>Méret (legkisebb)</item>
+    </string-array>
+    <string name="label_recording_quality">Felvétel minősége</string>
+    <string name="label_model_installed">Modell (csak telepített)</string>
+    <string name="label_language">Nyelv</string>
+    <string name="label_output">Kimenet</string>
+    <string name="label_delete_source">Forrás törlése siker esetén</string>
+    <string name="label_debug_console">Hibakereső konzol · minden művelet</string>
+    <string name="action_clear">Törlés</string>
+    <string name="label_server_lifecycle">Szerver életciklusa</string>
+    <string name="label_endpoint_profiles">Végpontprofilok</string>
+    <string name="label_no_installed_model">Nincs telepített modell</string>
+    <string name="btn_add">Hozzáadás</string>
+    <string name="btn_delete">Törlés</string>
+    <string name="label_wifi_lock">Wi-Fi ébren tartása a szerver futása alatt</string>
+    <string name="label_battery">Akkumulátor: háttér engedélyezése</string>
+    <string name="label_battery_unrestricted">Akkumulátor: korlátozás nélkül</string>
+    <string name="hint_no_installed_model">Nincs telepített modell. Telepíts egyet a Modellek alatt.</string>
+</resources>

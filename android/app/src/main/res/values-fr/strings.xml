@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lenswright</string>
+    <string name="tab_server">Aperçu</string>
+    <string name="tab_generate">Générer</string>
+    <string name="tab_transcribe">Transcrire</string>
+    <string name="tab_upscale">Agrandir</string>
+    <string name="tab_caption">Description</string>
+    <string name="tab_inpaint">Édition et inpaint</string>
+    <string name="tab_tools">Outils</string>
+    <string name="tab_tasks">Tâches</string>
+    <string name="tab_outputs">Résultats</string>
+    <string name="tab_models">Modèles</string>
+    <string name="tab_settings">Réglages</string>
+    <string name="title_generate">Générer une image</string>
+    <string name="title_transcribe">Transcrire l\'audio</string>
+    <string name="title_upscale">Agrandir l\'image</string>
+    <string name="title_caption">Décrire l\'image</string>
+    <string name="title_inpaint">Inpaint / édition</string>
+    <string name="title_tools">Outils</string>
+    <string name="title_tasks">Tâches planifiées</string>
+    <string name="tasks_hint">Analyse le dossier choisi, transcrit les nouveaux fichiers audio et écrit le texte dans Download/Lenswright. Android peut retarder l\'exécution ; l\'intervalle minimal est de 15 minutes. Les sous-dossiers ne sont pas analysés.</string>
+    <string name="tasks_empty">Aucune tâche. Ajoutez-en une pour transcrire automatiquement un dossier d\'enregistrements.</string>
+    <string name="action_add_task">+ Ajouter une tâche</string>
+    <string name="btn_generate">Générer</string>
+    <string name="btn_transcribe">Transcrire</string>
+    <string name="btn_upscale">Agrandir</string>
+    <string name="btn_colorize">Coloriser (DeOldify)</string>
+    <string name="btn_caption">Décrire</string>
+    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="btn_inpaint">Inpaint de la zone masquée</string>
+    <string name="btn_save_image">Enregistrer l\'image</string>
+    <string name="btn_save_transcript">Enregistrer la transcription</string>
+    <string name="btn_open_audio">Ouvrir un fichier audio</string>
+    <string name="btn_open_image">Ouvrir une image</string>
+    <string name="btn_open_mask">Ouvrir le masque (blanc = repeindre)</string>
+    <string name="btn_add_model">+ Ajouter un modèle par URL</string>
+    <string name="btn_start">Démarrer</string>
+    <string name="btn_stop">Arrêter</string>
+    <string name="server_stopped">Serveur arrêté</string>
+    <string name="server_running">Serveur en cours</string>
+    <string name="server_starting">Démarrage du serveur…</string>
+    <string-array name="sort_options">
+        <item>Date (plus récent)</item>
+        <item>Nom (A-Z)</item>
+        <item>Taille (plus petit)</item>
+    </string-array>
+    <string name="label_recording_quality">Qualité d\'enregistrement</string>
+    <string name="label_model_installed">Modèle (installés uniquement)</string>
+    <string name="label_language">Langue</string>
+    <string name="label_output">Sortie</string>
+    <string name="label_delete_source">Supprimer la source après succès</string>
+    <string name="label_debug_console">Console de débogage · toutes les actions</string>
+    <string name="action_clear">Effacer</string>
+    <string name="label_server_lifecycle">Cycle de vie du serveur</string>
+    <string name="label_endpoint_profiles">Profils d\'endpoint</string>
+    <string name="label_no_installed_model">Aucun modèle installé</string>
+    <string name="btn_add">Ajouter</string>
+    <string name="btn_delete">Supprimer</string>
+    <string name="label_wifi_lock">Garder le Wi-Fi actif pendant le serveur</string>
+    <string name="label_battery">Batterie : autoriser l\'arrière-plan</string>
+    <string name="label_battery_unrestricted">Batterie : sans restriction</string>
+    <string name="hint_no_installed_model">Aucun modèle installé. Installez-en un dans Modèles.</string>
+</resources>

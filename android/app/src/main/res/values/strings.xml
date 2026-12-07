@@ -47,7 +47,7 @@
     <item>Size (smallest first)</item>
 </string-array>
 
-<string-array name="sample_prompts">
+<string-array name="sample_prompts" translatable="false">
     <item>a neon sign reading OPEN LATE reflected in a rain puddle on a city street at night</item>
     <item>a cat in a moss garden, soft morning light, ceramic textures</item>
     <item>a tiny moss garden on a windowsill, rain on the glass, warm film photography</item>
@@ -58,7 +58,7 @@
     <item>a paper boat on a flooded marble hallway, soft window light</item>
 </string-array>
 
-<string-array name="style_colors">
+<string-array name="style_colors" translatable="false">
     <item>cool tones</item>
     <item>dawn</item>
     <item>desaturated</item>
@@ -79,7 +79,7 @@
     <item>warm tones</item>
 </string-array>
 
-<string-array name="style_styles">
+<string-array name="style_styles" translatable="false">
     <item>3D render</item>
     <item>abstract</item>
     <item>anime</item>
@@ -102,7 +102,7 @@
     <item>watercolor</item>
 </string-array>
 
-<string-array name="style_adjectives">
+<string-array name="style_adjectives" translatable="false">
     <item>cinematic</item>
     <item>detailed</item>
     <item>dreamy</item>
