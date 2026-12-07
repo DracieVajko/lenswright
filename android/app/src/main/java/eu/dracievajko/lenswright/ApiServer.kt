@@ -311,6 +311,25 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
     private val jobStore: JobStore? by lazy {
         appContext?.let { JobStore(File(it.filesDir, "jobs.jsonl")) }
     }
+    private val compatStore: CompatibilityStore? by lazy {
+        appContext?.let { CompatibilityStore(File(it.filesDir, "compatibility.jsonl")) }
+    }
+
+    /** Local evidence for which engine/model combination worked on this phone. */
+    private fun recordCompatibility(
+        state: String, engine: String, model: String, reason: String = "", elapsedMs: Long = 0,
+    ) {
+        val soc = SocProfile.classify(
+            android.os.Build.MANUFACTURER.orEmpty(), android.os.Build.HARDWARE.orEmpty(),
+            android.os.Build.BOARD.orEmpty(), android.os.Build.BRAND.orEmpty(),
+            android.os.Build.MODEL.orEmpty(),
+        ).name.lowercase()
+        compatStore?.record(
+            state = state, engine = engine, modelId = model, reason = reason,
+            elapsedMs = elapsedMs, device = android.os.Build.MODEL.orEmpty(),
+            soc = soc, sdk = android.os.Build.VERSION.SDK_INT,
+        )
+    }
 
     // Heavy inference is serialized: two concurrent ORT runs crashed with
     // SIGSEGV inside libonnxruntime on Android. limitedParallelism(1) queues
@@ -400,7 +419,11 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 else -> throw IllegalArgumentException("unknown job type: $type")
             }
+            recordCompatibility("ok", type, job.getOrElse("model") { "" })
         } catch (e: Exception) {
+            recordCompatibility(
+                "error", type, job.getOrElse("model") { "" },
+                reason = e.message ?: e.javaClass.simpleName)
             bs.results.add(mapOf("index" to index, "type" to type, "ok" to false,
                 "error" to (e.message ?: e.javaClass.simpleName)))
             if (bs.stopOnError) { bs.state = "error"; bs.error = e.message ?: ""; return }
@@ -880,6 +903,26 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         ),
                     )
                 }
+            }
+            get("/v1/compatibility") {
+                val store = compatStore
+                if (store == null) {
+                    call.respond(jsonOf("summary" to emptyMap<String, Any>(), "records" to emptyList<Any>()))
+                    return@get
+                }
+                call.respond(
+                    jsonOf(
+                        "summary" to store.summary(),
+                        "records" to store.list(100).map {
+                            mapOf(
+                                "state" to it.state, "engine" to it.engine,
+                                "model_id" to it.modelId, "reason" to it.reason,
+                                "elapsed_ms" to it.elapsedMs, "device" to it.device,
+                                "soc" to it.soc, "sdk" to it.sdk, "ts" to it.timestamp,
+                            )
+                        },
+                    ),
+                )
             }
             get("/v1/jobs") {
                 val limit = (call.request.queryParameters["limit"] ?: "100").toIntOrNull() ?: 100
