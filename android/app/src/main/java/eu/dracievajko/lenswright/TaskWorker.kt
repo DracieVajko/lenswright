@@ -46,6 +46,27 @@ class TaskWorker(
             Log.w(TAG, "foreground promotion failed: ${e.message}")
         }
 
+        val prefs = applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val mode = ServerMode.fromKey(prefs.getString(ServerMode.KEY, ServerMode.MANUAL.key))
+        if (mode.shouldStartForTask(DiffusionService.isRunning)) {
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(
+                    applicationContext,
+                    android.content.Intent(applicationContext, DiffusionService::class.java))
+                prefs.edit().putBoolean(ServerMode.STARTED_BY_TASK, true).apply()
+                ConsoleLogger.log(
+                    ConsoleLogger.Level.INFO, "server",
+                    "started for scheduled task (mode=scheduled)")
+            } catch (e: Exception) {
+                // Background FGS limits can refuse this; the task itself does
+                // not need the HTTP server to run.
+                Log.w(TAG, "could not start server for task: ${e.message}")
+                ConsoleLogger.log(
+                    ConsoleLogger.Level.WARN, "server",
+                    "scheduled start refused: ${e.message}")
+            }
+        }
+
         val outcome = try {
             runTask(task)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -53,6 +74,16 @@ class TaskWorker(
         } catch (e: Exception) {
             Log.e(TAG, "task '${task.name}' failed", e)
             RunOutcome("error: ${e.message ?: e::class.java.simpleName}")
+        } finally {
+            if (mode.shouldStopAfterTask(prefs.getBoolean(ServerMode.STARTED_BY_TASK, false))) {
+                applicationContext.stopService(
+                    android.content.Intent(applicationContext, DiffusionService::class.java))
+                prefs.edit().putBoolean(ServerMode.STARTED_BY_TASK, false)
+                    .putBoolean(ServerMode.LAST_RUNNING, false).apply()
+                ConsoleLogger.log(
+                    ConsoleLogger.Level.INFO, "server",
+                    "stopped after scheduled task (mode=scheduled)")
+            }
         }
         TaskStore.recordRun(
             applicationContext,

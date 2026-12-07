@@ -456,14 +456,18 @@
                             android:layout_marginTop="8dp"
                             android:text="LLM settings (cloud / PC)" />
 
-                        <androidx.appcompat.widget.SwitchCompat
-                            android:id="@+id/switchBootStart"
+                        <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:checked="true"
-                            android:text="Start server after reboot"
-                            android:textSize="12sp" />
+                            android:text="Server lifecycle"
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="11sp" />
+
+                        <Spinner
+                            android:id="@+id/spinnerServerMode"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content" />
 
                         <Button
                             android:id="@+id/btnBattery"

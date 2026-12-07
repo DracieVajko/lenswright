@@ -14,14 +14,19 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
         val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("boot_start", true)) {
-            ConsoleLogger.log(ConsoleLogger.Level.INFO, "boot", "server autostart disabled")
+        val mode = ServerMode.fromKey(prefs.getString(ServerMode.KEY, ServerMode.MANUAL.key))
+        val wasRunning = prefs.getBoolean(ServerMode.LAST_RUNNING, false)
+        if (!mode.shouldStartAtBoot(wasRunning)) {
+            ConsoleLogger.log(
+                ConsoleLogger.Level.INFO, "boot",
+                "server not started after reboot (mode=${mode.key}, wasRunning=$wasRunning)")
             return
         }
         try {
             ContextCompat.startForegroundService(
                 context, Intent(context, DiffusionService::class.java))
-            ConsoleLogger.log(ConsoleLogger.Level.SUCCESS, "boot", "server started after reboot")
+            ConsoleLogger.log(
+                ConsoleLogger.Level.SUCCESS, "boot", "server started after reboot (mode=${mode.key})")
         } catch (e: Exception) {
             ConsoleLogger.log(
                 ConsoleLogger.Level.ERROR, "boot", "could not start server: ${e.message}")
