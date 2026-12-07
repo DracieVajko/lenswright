@@ -61,3 +61,16 @@ litertlm      1   (Xiaomi-OCR-0)
 A model listed here is installable, not automatically validated. See
 `docs/RUNTIME-CATALOGUE-CHECKLIST.md` and `docs/ANDROID-DOWNLOAD-CATALOGUE.md`
 for verified URLs and known limits.
+
+## Golden image regression
+
+`android/tests/test_golden_images.py` re-runs a fixed LCM request and compares an
+8x8 average hash against `testdata/golden/*.json` (hamming tolerance). The first
+reference (`lcm-sd15.json`, 256x256, 4 steps, seed 42) was captured on the vivo
+V2415 and passes with hamming 0.
+
+Note from that run: the `lcm-dreamshaper-int8-onnx` asset contains the raw INT8
+UNet graph with `ConvInteger(10)`, which ORT Android does not implement. The
+engine now prefers `unet/model_qdq_inline.onnx` when present; otherwise that
+asset fails to init with an honest error. Use a QDQ-converted model or the FP32
+`lcm-sd15-onnx` asset.

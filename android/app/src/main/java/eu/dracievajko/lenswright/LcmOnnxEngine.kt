@@ -146,7 +146,11 @@ object LcmOnnxEngine {
                 Log.i(TAG, "acceleration=$accel chipset=$detectedChipset providerOk=$providerOk")
             }
 
-            unet = env!!.createSession((dir.resolve("unet/model.onnx")).absolutePath, opts)
+            // Prefer the QDQ-converted graph: ORT Android does not implement
+            // ConvInteger, which the raw INT8 export contains.
+            val qdq = dir.resolve("unet/model_qdq_inline.onnx")
+            val unetPath = if (qdq.isFile) qdq else dir.resolve("unet/model.onnx")
+            unet = env!!.createSession(unetPath.absolutePath, opts)
             textEncoder = env!!.createSession((dir.resolve("text_encoder/model.onnx")).absolutePath, opts)
             vae = env!!.createSession((dir.resolve("vae_decoder/model.onnx")).absolutePath, opts)
 
