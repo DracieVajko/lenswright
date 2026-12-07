@@ -177,7 +177,7 @@ class ModelDownloader(private val ctx: Context) {
                     kind = o.optString("kind", "custom"),
                     label = o.optString("label", o.getString("id")),
                     engine = o.optString("engine", "custom"),
-                    note = o.optString("note", "Custom model (URL)"),
+                    note = o.optString("note", "Custom model"),
                     custom = true,
                     files = listOf(
                         ModelFile(
@@ -242,6 +242,68 @@ class ModelDownloader(private val ctx: Context) {
         prefs.edit().putString(KEY_CUSTOM, arr.toString()).apply()
         enqueue(asset)
         return asset
+    }
+
+    /**
+     * Import a model file that already exists on the phone. The bytes go into
+     * `models/<id>/`, a normal `.READY` manifest is written, and the model is
+     * registered as a custom local asset so every picker can use it.
+     */
+    fun importLocal(
+        name: String,
+        kind: String,
+        engine: String,
+        fileName: String,
+        bytes: ByteArray,
+    ): ModelAsset {
+        require(bytes.isNotEmpty()) { "empty file" }
+        val clean = LocalImportPlan.modelId(name, allAssets().map { it.id }.toSet())
+        val dir = modelDir(clean)
+        if (dir.exists()) throw IOException("model '$clean' already exists")
+        val safeName = LocalImportPlan.fileName(fileName)
+        try {
+            dir.mkdirs()
+            val target = File(dir, safeName)
+            target.writeBytes(bytes)
+            val sha = sha256(target)
+            manifest(clean).writeText(
+                LocalImportPlan.manifest(
+                    id = clean,
+                    kind = kind,
+                    engine = engine,
+                    files = listOf(LocalImportPlan.LocalFile(safeName, bytes.size.toLong())),
+                    shas = mapOf(safeName to sha),
+                ))
+            val asset = ModelAsset(
+                id = clean,
+                kind = kind.ifBlank { "custom" },
+                label = name.ifBlank { clean },
+                engine = engine.ifBlank { "custom" },
+                note = "Imported from this phone",
+                custom = true,
+                files = listOf(ModelFile(
+                    path = safeName,
+                    url = "local://$safeName",
+                    sizeMb = bytes.size / 1e6.toLong(),
+                    sha256 = sha,
+                )),
+            )
+            val arr = try {
+                JSONArray(prefs.getString(KEY_CUSTOM, "[]") ?: "[]")
+            } catch (_: Exception) {
+                JSONArray()
+            }
+            arr.put(JSONObject()
+                .put("id", asset.id).put("kind", asset.kind).put("label", asset.label)
+                .put("url", "local://$safeName").put("file", safeName)
+                .put("sizeMb", asset.sizeMb).put("engine", asset.engine))
+            prefs.edit().putString(KEY_CUSTOM, arr.toString()).apply()
+            Log.i(TAG, "imported ${asset.id} (${bytes.size} bytes) from local storage")
+            return asset
+        } catch (e: Exception) {
+            dir.deleteRecursively()
+            throw e
+        }
     }
 
     fun removeCustom(assetId: String) {
