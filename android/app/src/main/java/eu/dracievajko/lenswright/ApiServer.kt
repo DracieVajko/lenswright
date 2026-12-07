@@ -2705,7 +2705,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             call.respond(io.ktor.http.HttpStatusCode.BadRequest, jsonOf("error" to "missing input"))
             return
         }
-        val voice = json.get("voice")?.asString ?: "sk"
+        val voice = json.get("voice")?.asString ?: ""
         val lang = json.get("language")?.asString
         val speed = json.get("speed")?.asFloat ?: 1.0f
         val voiceId = json.get("voice_id")?.asString ?: ""
@@ -2732,7 +2732,9 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             call.respond(io.ktor.http.HttpStatusCode.ServiceUnavailable, jsonOf("error" to "no application context"))
             return
         }
-        val localeCode = if (voice.matches(Regex("[a-zA-Z]{2}(-[A-Za-z]{2})?"))) voice else (lang ?: "sk")
+        // An explicit voice code wins; otherwise honour language, then Slovak.
+        val localeCode = if (voice.matches(Regex("[a-zA-Z]{2}(-[A-Za-z]{2})?"))) voice
+        else (lang?.takeIf { it.isNotBlank() } ?: voice.ifBlank { "sk" })
         val locale = if (localeCode.contains("-")) {
             val p = localeCode.split("-")
             java.util.Locale(p[0], p[1])

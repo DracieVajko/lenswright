@@ -61,4 +61,11 @@
     <string name="label_battery">Akkumulátor: háttér engedélyezése</string>
     <string name="label_battery_unrestricted">Akkumulátor: korlátozás nélkül</string>
     <string name="hint_no_installed_model">Nincs telepített modell. Telepíts egyet a Modellek alatt.</string>
+    <string name="title_voice">Hang</string>
+    <string name="label_text_to_speak">Felolvasandó szöveg</string>
+    <string name="label_emotion">Érzelem</string>
+    <string name="btn_generate_speech">Beszéd generálása</string>
+    <string name="title_clone_voice">Hang klónozása</string>
+    <string name="clone_hint">Rövid referenciafelvételt használ. A klónozáshoz zero-shot TTS futtatókörnyezet kell; ez a build csak rendszerhangokat tartalmaz.</string>
+    <string name="btn_clone_voice">Referencia kiválasztása és klónozás</string>
 </resources>

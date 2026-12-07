@@ -61,4 +61,11 @@
     <string name="label_battery">Batteria: consenti background</string>
     <string name="label_battery_unrestricted">Batteria: senza restrizioni</string>
     <string name="hint_no_installed_model">Nessun modello installato. Installane uno in Modelli.</string>
+    <string name="title_voice">Voce</string>
+    <string name="label_text_to_speak">Testo da leggere</string>
+    <string name="label_emotion">Emozione</string>
+    <string name="btn_generate_speech">Genera voce</string>
+    <string name="title_clone_voice">Clona voce</string>
+    <string name="clone_hint">Usa una breve registrazione di riferimento. La clonazione richiede un runtime TTS zero-shot; questa versione ha solo le voci di sistema.</string>
+    <string name="btn_clone_voice">Scegli riferimento e clona</string>
 </resources>

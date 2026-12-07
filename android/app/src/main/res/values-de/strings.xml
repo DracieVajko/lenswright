@@ -56,4 +56,11 @@
     <string name="label_battery">Akku: Hintergrundbetrieb erlauben</string>
     <string name="label_battery_unrestricted">Akku: uneingeschränkt</string>
     <string name="hint_no_installed_model">Kein installiertes Modell. Installiere eines unter Modelle.</string>
+    <string name="title_voice">Stimme</string>
+    <string name="label_text_to_speak">Text zum Sprechen</string>
+    <string name="label_emotion">Emotion</string>
+    <string name="btn_generate_speech">Sprache erzeugen</string>
+    <string name="title_clone_voice">Stimme klonen</string>
+    <string name="clone_hint">Nutzt eine kurze Referenzaufnahme. Klonen braucht eine Zero-Shot-TTS-Laufzeit; dieser Build hat nur Systemstimmen.</string>
+    <string name="btn_clone_voice">Referenz wählen und klonen</string>
 </resources>

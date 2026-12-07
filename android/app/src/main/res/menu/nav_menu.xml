@@ -8,6 +8,7 @@
         <item android:id="@+id/nav_caption" android:icon="@drawable/ic_tab_caption" android:title="@string/tab_caption" />
         <item android:id="@+id/nav_inpaint" android:icon="@drawable/ic_tab_edit" android:title="@string/tab_inpaint" />
         <item android:id="@+id/nav_tools" android:icon="@drawable/ic_tab_tools" android:title="@string/tab_tools" />
+        <item android:id="@+id/nav_voice" android:icon="@drawable/ic_mic" android:title="@string/title_voice" />
         <item android:id="@+id/nav_outputs" android:icon="@drawable/ic_tab_outputs" android:title="@string/tab_outputs" />
         <item android:id="@+id/nav_models" android:icon="@drawable/ic_tab_models" android:title="@string/tab_models" />
         <item android:id="@+id/nav_settings" android:icon="@drawable/ic_tab_settings" android:title="@string/tab_settings" />

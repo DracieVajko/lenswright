@@ -56,4 +56,11 @@
     <string name="label_battery">Baterie: povolit běh na pozadí</string>
     <string name="label_battery_unrestricted">Baterie: bez omezení</string>
     <string name="hint_no_installed_model">Žádný nainstalovaný model. Nainstaluj ho v Modely.</string>
+    <string name="title_voice">Hlas</string>
+    <string name="label_text_to_speak">Text k přečtení</string>
+    <string name="label_emotion">Emoce</string>
+    <string name="btn_generate_speech">Vytvořit řeč</string>
+    <string name="title_clone_voice">Klonovat hlas</string>
+    <string name="clone_hint">Použije krátkou referenční nahrávku. Klonování potřebuje zero-shot TTS runtime; tento build má jen systémové hlasy.</string>
+    <string name="btn_clone_voice">Vybrat nahrávku a klonovat</string>
 </resources>
