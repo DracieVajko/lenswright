@@ -398,7 +398,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Language"
+                            android:text="@string/label_language"
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
@@ -453,7 +453,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Endpoint profiles"
+                            android:text="@string/label_endpoint_profiles"
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
@@ -475,7 +475,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="48dp"
                                 android:layout_marginStart="8dp"
-                                android:text="Add"
+                                android:text="@string/btn_add"
                                 app:cornerRadius="8dp"
                                 app:strokeColor="@color/lenswright_border" />
 
@@ -485,7 +485,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="48dp"
                                 android:layout_marginStart="8dp"
-                                android:text="Delete"
+                                android:text="@string/btn_delete"
                                 app:cornerRadius="8dp"
                                 app:strokeColor="@color/lenswright_border" />
                         </LinearLayout>
@@ -510,7 +510,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Server lifecycle"
+                            android:text="@string/label_server_lifecycle"
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
@@ -540,7 +540,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Keep Wi-Fi awake while the server runs"
+                            android:text="@string/label_wifi_lock"
                             android:textSize="12sp" />
 
                         <TextView
@@ -1130,7 +1130,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Recording quality"
+                                android:text="@string/label_recording_quality"
                                 android:textColor="@color/lenswright_muted"
                                 android:textSize="11sp" />
 
@@ -1287,7 +1287,7 @@
                                 <TextView
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:text="Model (installed only)"
+                                    android:text="@string/label_model_installed"
                                     android:textColor="@color/lenswright_muted"
                                     android:textSize="11sp" />
 
@@ -1307,7 +1307,7 @@
                                 <TextView
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:text="Language"
+                                    android:text="@string/label_language"
                                     android:textColor="@color/lenswright_muted"
                                     android:textSize="11sp" />
 
@@ -1333,7 +1333,7 @@
                                 <TextView
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:text="Output"
+                                    android:text="@string/label_output"
                                     android:textColor="@color/lenswright_muted"
                                     android:textSize="11sp" />
 
@@ -1349,7 +1349,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
-                                android:text="Delete source after success"
+                                android:text="@string/label_delete_source"
                                 android:textSize="11sp" />
                         </LinearLayout>
 
@@ -1416,7 +1416,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Debug console · all actions"
+                                android:text="@string/label_debug_console"
                                 android:textColor="@color/lenswright_text"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
@@ -1427,7 +1427,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:minWidth="0dp"
-                                android:text="Clear"
+                                android:text="@string/action_clear"
                                 android:textSize="11sp"
                                 app:cornerRadius="8dp"
                                 app:strokeColor="@color/lenswright_border" />
@@ -1501,7 +1501,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Clear"
+                                android:text="@string/action_clear"
                                 app:cornerRadius="8dp"
                                 app:strokeColor="@color/lenswright_border" />
 

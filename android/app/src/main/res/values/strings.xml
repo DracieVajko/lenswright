@@ -110,4 +110,20 @@
     <item>sharp</item>
     <item>atmospheric</item>
 </string-array>
+    <string name="label_recording_quality">Recording quality</string>
+    <string name="label_model_installed">Model (installed only)</string>
+    <string name="label_language">Language</string>
+    <string name="label_output">Output</string>
+    <string name="label_delete_source">Delete source after success</string>
+    <string name="label_debug_console">Debug console · all actions</string>
+    <string name="action_clear">Clear</string>
+    <string name="label_server_lifecycle">Server lifecycle</string>
+    <string name="label_endpoint_profiles">Endpoint profiles</string>
+    <string name="label_no_installed_model">No installed model</string>
+    <string name="btn_add">Add</string>
+    <string name="btn_delete">Delete</string>
+    <string name="label_wifi_lock">Keep Wi-Fi awake while the server runs</string>
+    <string name="label_battery">Battery: allow background</string>
+    <string name="label_battery_unrestricted">Battery: unrestricted</string>
+    <string name="hint_no_installed_model">No installed model. Install one in Models.</string>
 </resources>
