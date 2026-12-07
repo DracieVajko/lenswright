@@ -46,7 +46,8 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 ## 5. API / integrations
 
 - [x] Configurable endpoint profiles (name, URL, auth ref, timeout, headers validation; Add/Delete UI)
-- [ ] Rate limiting, request size cap, CORS settings
+- [x] Rate limiting (600/min, burst 120) + 512 MB declared request cap
+- [ ] CORS settings
 - [ ] OpenAI streaming for chat / transcription deltas
 - [ ] MCP server manager
 - [ ] Settings/model export-import
