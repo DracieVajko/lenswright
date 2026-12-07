@@ -147,7 +147,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabLabels: List<String>
     private val tabButtons = mutableListOf<MaterialButton>()
     private var currentTab = 0
-    private lateinit var swipeDetector: android.view.GestureDetector
 
     // scheduled tasks
     private lateinit var screenTasks: View
@@ -544,24 +543,6 @@ class MainActivity : AppCompatActivity() {
 
         renderModels()
         initActions()
-
-        swipeDetector = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: android.view.MotionEvent): Boolean = true
-            override fun onFling(
-                e1: android.view.MotionEvent?,
-                e2: android.view.MotionEvent,
-                velocityX: Float,
-                velocityY: Float,
-            ): Boolean {
-                val dx = e2.x - (e1?.x ?: 0f)
-                val dy = e2.y - (e1?.y ?: 0f)
-                if (kotlin.math.abs(dx) > kotlin.math.abs(dy) && kotlin.math.abs(dx) > 120f) {
-                    if (dx < 0) nextTab() else prevTab()
-                    return true
-                }
-                return false
-            }
-        })
 
         tabLabels = listOf(
             getString(R.string.tab_server), getString(R.string.tab_generate),
@@ -3305,14 +3286,6 @@ class MainActivity : AppCompatActivity() {
                 (tabBar.parent as? android.widget.HorizontalScrollView)?.smoothScrollTo(target, 0)
             }
         }
-    }
-
-    private fun nextTab() { if (currentTab < screenList.lastIndex) selectTab(currentTab + 1) }
-    private fun prevTab() { if (currentTab > 0) selectTab(currentTab - 1) }
-
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
-        if (ev != null && ::swipeDetector.isInitialized) swipeDetector.onTouchEvent(ev)
-        return super.dispatchTouchEvent(ev)
     }
 
     // ---------- log ----------
