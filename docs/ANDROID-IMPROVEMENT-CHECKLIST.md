@@ -61,7 +61,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 ## 7. Quality
 
 - [ ] Golden image tests for the LCM pipeline
-- [ ] Compatibility database (device + runtime + model + result)
+- [x] Compatibility database (`CompatibilityStore`, `GET /v1/compatibility`, local only)
 - [ ] Benchmark lab report
 
 ## Evidence log
