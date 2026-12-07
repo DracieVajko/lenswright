@@ -537,6 +537,21 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         }
 
 
+        // Explicit CORS: only configured browser origins get headers. Preflight
+        // is answered before auth, because browsers do not send Authorization on it.
+        intercept(io.ktor.server.application.ApplicationCallPipeline.Monitoring) {
+            val origin = call.request.headers["Origin"]
+            val headers = CorsPolicy.decide(
+                origin, call.request.httpMethod.value, CorsPolicy.parse(AppConfig.corsOrigins))
+            headers.forEach { (key, value) -> call.response.headers.append(key, value) }
+            if (call.request.httpMethod == io.ktor.http.HttpMethod.Options && !origin.isNullOrBlank()) {
+                call.respond(HttpStatusCode.NoContent)
+                finish()
+                return@intercept
+            }
+            proceed()
+        }
+
         // Optional LAN auth: when AppConfig.authToken is set, every request except
         // /health must carry "Authorization: Bearer <token>". Disabled by default.
         intercept(io.ktor.server.application.ApplicationCallPipeline.Monitoring) {

@@ -29,6 +29,9 @@ object AppConfig {
     /** Selected endpoint profile id (empty = default/first). */
     @Volatile var activeEndpointId: String = ""
 
+    /** Comma-separated browser origins allowed to call the API. Empty = deny. */
+    @Volatile var corsOrigins: String = ""
+
     /** Selected profile URL, or the legacy remote host when no profile exists. */
     fun activeBaseUrl(): String {
         val profiles = EndpointProfiles.decode(endpointProfilesJson)

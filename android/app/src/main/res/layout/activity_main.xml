@@ -499,6 +499,22 @@
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="CORS origins (comma-separated, empty = deny)"
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="11sp" />
+
+                        <EditText
+                            android:id="@+id/editCorsOrigins"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="http://localhost:5173"
+                            android:inputType="textUri"
+                            android:textSize="12sp" />
+
                         <Button
                             android:id="@+id/btnLlmSettings"
                             android:layout_width="match_parent"
