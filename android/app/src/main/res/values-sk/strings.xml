@@ -40,4 +40,20 @@
     <string name="action_add_task">+ Pridať úlohu</string>
     <string name="btn_colorize">Kolorovať (DeOldify)</string>
     <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="label_recording_quality">Kvalita nahrávania</string>
+    <string name="label_model_installed">Model (len nainštalované)</string>
+    <string name="label_language">Jazyk</string>
+    <string name="label_output">Výstup</string>
+    <string name="label_delete_source">Zmazať zdroj po úspechu</string>
+    <string name="label_debug_console">Debug konzola · všetky akcie</string>
+    <string name="action_clear">Vymazať</string>
+    <string name="label_server_lifecycle">Životný cyklus servera</string>
+    <string name="label_endpoint_profiles">Profily endpointov</string>
+    <string name="label_no_installed_model">Žiadny nainštalovaný model</string>
+    <string name="btn_add">Pridať</string>
+    <string name="btn_delete">Zmazať</string>
+    <string name="label_wifi_lock">Držať Wi-Fi aktívnu počas behu servera</string>
+    <string name="label_battery">Batéria: povoliť beh na pozadí</string>
+    <string name="label_battery_unrestricted">Batéria: bez obmedzení</string>
+    <string name="hint_no_installed_model">Žiadny nainštalovaný model. Nainštaluj ho v Modely.</string>
 </resources>

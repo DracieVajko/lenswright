@@ -1079,7 +1079,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyAudioPicker(result: ModelPicker.PickerResult) {
-        val items = if (result.empty) listOf("No installed model")
+        val items = if (result.empty) listOf(getString(R.string.label_no_installed_model))
         else result.choices.map { it.id }
         spinnerModel.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, items)
@@ -1097,7 +1097,7 @@ class MainActivity : AppCompatActivity() {
                 "installed audio models: ${result.choices.joinToString { it.id }} · selected=${result.selectedId}",
             )
         } else {
-            transcribeStatus.text = "No installed model. Install one in Models."
+            transcribeStatus.text = getString(R.string.hint_no_installed_model)
             btnTranscribe.isEnabled = false
             ConsoleLogger.log(ConsoleLogger.Level.WARN, "models", "no installed audio model; transcribe disabled")
         }
@@ -3424,7 +3424,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             "Battery optimization is ON: Android may pause the server when the screen is off. Tap the button to allow background running."
         }
-        btnBattery.text = if (ok) "Battery: unrestricted" else "Battery: allow background"
+        btnBattery.text = if (ok) getString(R.string.label_battery_unrestricted)
+        else getString(R.string.label_battery)
         ConsoleLogger.log(
             ConsoleLogger.Level.INFO, "battery",
             if (ok) "app is exempt from battery optimization" else "app is battery-optimized")

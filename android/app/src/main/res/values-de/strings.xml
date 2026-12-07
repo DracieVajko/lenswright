@@ -40,4 +40,20 @@
     <string name="action_add_task">+ Aufgabe hinzufügen</string>
     <string name="btn_colorize">Kolorieren (DeOldify)</string>
     <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="label_recording_quality">Aufnahmequalität</string>
+    <string name="label_model_installed">Modell (nur installiert)</string>
+    <string name="label_language">Sprache</string>
+    <string name="label_output">Ausgabe</string>
+    <string name="label_delete_source">Quelle nach Erfolg löschen</string>
+    <string name="label_debug_console">Debug-Konsole · alle Aktionen</string>
+    <string name="action_clear">Leeren</string>
+    <string name="label_server_lifecycle">Server-Lebenszyklus</string>
+    <string name="label_endpoint_profiles">Endpunkt-Profile</string>
+    <string name="label_no_installed_model">Kein installiertes Modell</string>
+    <string name="btn_add">Hinzufügen</string>
+    <string name="btn_delete">Löschen</string>
+    <string name="label_wifi_lock">WLAN während des Serverbetriebs aktiv halten</string>
+    <string name="label_battery">Akku: Hintergrundbetrieb erlauben</string>
+    <string name="label_battery_unrestricted">Akku: uneingeschränkt</string>
+    <string name="hint_no_installed_model">Kein installiertes Modell. Installiere eines unter Modelle.</string>
 </resources>

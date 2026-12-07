@@ -41,7 +41,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 - [ ] Accessibility pass (content descriptions, focus order, 48 dp)
 - [ ] Sidebar selected state + running badges
 - [ ] First-run empty states / wizard
-- [ ] Localization: extract hardcoded text, add new locales
+- [~] Localization: Transcribe/Settings strings extracted to resources with SK/CZ/DE translations; new locales (pl, hu, uk, es, fr, it) pending
 
 ## 5. API / integrations
 
