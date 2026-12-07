@@ -186,6 +186,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnAddEndpoint: MaterialButton
     private lateinit var btnDeleteEndpoint: MaterialButton
     private lateinit var textEndpointHint: TextView
+    private lateinit var editCorsOrigins: EditText
     private var endpointProfiles: List<EndpointProfile> = emptyList()
     private lateinit var textBatteryStatus: TextView
     private lateinit var cardPcModels: com.google.android.material.card.MaterialCardView
@@ -373,6 +374,7 @@ class MainActivity : AppCompatActivity() {
         btnAddEndpoint = findViewById(R.id.btnAddEndpoint)
         btnDeleteEndpoint = findViewById(R.id.btnDeleteEndpoint)
         textEndpointHint = findViewById(R.id.textEndpointHint)
+        editCorsOrigins = findViewById(R.id.editCorsOrigins)
         textBatteryStatus = findViewById(R.id.textBatteryStatus)
         cardPcModels = findViewById(R.id.cardPcModels)
         pcModelsStatus = findViewById(R.id.pcModelsStatus)
@@ -1958,6 +1960,19 @@ class MainActivity : AppCompatActivity() {
             toast("Removed ${active.name}")
         }
         renderEndpoints()
+
+        editCorsOrigins.setText(prefs.getString("cors_origins", ""))
+        AppConfig.corsOrigins = prefs.getString("cors_origins", "") ?: ""
+        editCorsOrigins.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) {
+                val value = editCorsOrigins.text.toString().trim()
+                prefs.edit().putString("cors_origins", value).apply()
+                AppConfig.corsOrigins = value
+                ConsoleLogger.log(
+                    ConsoleLogger.Level.BTN, "cors",
+                    if (value.isBlank()) "deny all cross-origin requests" else value)
+            }
+        }
 
         btnLlmSettings.setOnClickListener {
             val prefs = getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
