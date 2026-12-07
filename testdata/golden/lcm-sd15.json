@@ -1,0 +1,18 @@
+{
+  "request": {
+    "prompt": "a red cube on a white table, studio light",
+    "size": "256x256",
+    "steps": 4,
+    "seed": 42,
+    "model": "lcm-sd15-onnx"
+  },
+  "algorithm": "average hash 8x8 grayscale, threshold=mean; compare with hamming distance",
+  "ahash": "1111111111110111100000011000000111000011110000111110001111111111",
+  "max_hamming": 10,
+  "engine": "onnx-lcm",
+  "captured_size": "256x256",
+  "captured_elapsed_s": 35.895,
+  "captured_on": "vivo V2415, Android 17, arm64-v8a",
+  "captured_at": "2026-12-07",
+  "note": "Reference from the on-device ONNX LCM pipeline. Different GPUs/backends may shift pixels; hamming distance tolerates small drift."
+}

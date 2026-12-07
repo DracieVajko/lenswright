@@ -60,7 +60,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 
 ## 7. Quality
 
-- [ ] Golden image tests for the LCM pipeline
+- [x] Golden image test (`android/tests/test_golden_images.py`, `testdata/golden/lcm-sd15.json`, verified PASS on device)
 - [x] Compatibility database (`CompatibilityStore`, `GET /v1/compatibility`, local only)
 - [ ] Benchmark lab report
 
