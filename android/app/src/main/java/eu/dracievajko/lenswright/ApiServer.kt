@@ -1008,6 +1008,49 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     call.respond(HttpStatusCode.BadRequest, jsonOf("error" to (e.message ?: "add failed")))
                 }
             }
+            post("/v1/models/import") {
+                var bytes = ByteArray(0)
+                var fileName = "model.bin"
+                var name = ""
+                var kind = "custom"
+                var engine = "custom"
+                call.receiveMultipart().forEachPart { part ->
+                    when (part) {
+                        is PartData.FileItem -> if (part.name == "file") {
+                            fileName = part.originalFileName ?: "model.bin"
+                            bytes = part.provider().readBytes()
+                        }
+                        is PartData.FormItem -> when (part.name) {
+                            "name" -> name = part.value
+                            "kind" -> kind = part.value
+                            "engine" -> engine = part.value
+                            else -> {}
+                        }
+                        else -> {}
+                    }
+                    part.dispose()
+                }
+                if (bytes.isEmpty()) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "empty file"))
+                    return@post
+                }
+                try {
+                    val asset = downloader.importLocal(
+                        name = name.ifBlank { fileName.substringBeforeLast('.') },
+                        kind = kind, engine = engine, fileName = fileName, bytes = bytes,
+                    )
+                    call.respond(jsonOf(
+                        "id" to asset.id, "name" to asset.id, "kind" to asset.kind,
+                        "engine" to asset.engine, "size_mb" to asset.sizeMb,
+                        "installed" to downloader.isReady(asset.id),
+                        "path" to File(downloader.modelsDir(), asset.id).absolutePath,
+                    ))
+                } catch (e: Exception) {
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        jsonOf("error" to (e.message ?: "import failed")))
+                }
+            }
             get("/v1/models/custom") {
                 val root = downloader.modelsDir()
                 val rows = downloader.customAssets().map { a ->

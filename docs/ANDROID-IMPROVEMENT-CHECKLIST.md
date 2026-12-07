@@ -21,7 +21,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 
 - [x] Durable console history (`FileConsoleStore`, `ConsolePersistenceTest`)
 - [x] Durable job store (`JobStore`, `JobStoreTest`: survives restart, marks running jobs interrupted, bounded)
-- [ ] Import local models from LM Studio / Ollama / HF cache
+- [~] Import local models: verified `POST /v1/models/import` (file upload -> manifest -> picker); scanning LM Studio/Ollama/HF stores pending
 - [ ] Model variants + LoRA metadata
 - [ ] Obsolete-download cleanup (exists; verify)
 
