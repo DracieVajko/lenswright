@@ -61,4 +61,11 @@
     <string name="label_battery">Батарея: дозволити роботу у фоні</string>
     <string name="label_battery_unrestricted">Батарея: без обмежень</string>
     <string name="hint_no_installed_model">Немає встановленої моделі. Встановіть її в розділі Моделі.</string>
+    <string name="title_voice">Голос</string>
+    <string name="label_text_to_speak">Текст для озвучення</string>
+    <string name="label_emotion">Емоція</string>
+    <string name="btn_generate_speech">Створити мовлення</string>
+    <string name="title_clone_voice">Клонувати голос</string>
+    <string name="clone_hint">Використовує короткий еталонний запис. Клонування потребує zero-shot TTS середовища; ця збірка має лише системні голоси.</string>
+    <string name="btn_clone_voice">Вибрати запис і клонувати</string>
 </resources>

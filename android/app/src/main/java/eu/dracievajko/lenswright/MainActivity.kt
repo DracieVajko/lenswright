@@ -139,7 +139,7 @@ class MainActivity : AppCompatActivity() {
     private val navIds = listOf(
         R.id.nav_overview, R.id.nav_generate, R.id.nav_transcribe,
         R.id.nav_upscale, R.id.nav_caption, R.id.nav_inpaint,
-        R.id.nav_tools, R.id.nav_outputs, R.id.nav_models,
+        R.id.nav_tools, R.id.nav_voice, R.id.nav_outputs, R.id.nav_models,
         R.id.nav_settings, R.id.nav_tasks,
     )
     // tabs
@@ -150,6 +150,17 @@ class MainActivity : AppCompatActivity() {
 
     // scheduled tasks
     private lateinit var screenTasks: View
+    private lateinit var screenVoice: View
+    private lateinit var voiceText: EditText
+    private lateinit var spinnerEmotion: android.widget.Spinner
+    private lateinit var spinnerVoiceLang: android.widget.Spinner
+    private lateinit var btnVoiceGenerate: MaterialButton
+    private lateinit var voiceStatus: TextView
+    private lateinit var btnCloneVoice: MaterialButton
+    private lateinit var cloneStatus: TextView
+    private var voiceRefUri: android.net.Uri? = null
+    private var ttsPlayer: android.media.MediaPlayer? = null
+    private val voiceLangList = listOf("sk", "en", "cs", "de", "pl", "hu", "uk", "es", "fr", "it")
     private lateinit var tasksContainer: LinearLayout
     private lateinit var tasksEmpty: TextView
     private lateinit var btnAddTask: MaterialButton
@@ -494,6 +505,14 @@ class MainActivity : AppCompatActivity() {
         screenTools = findViewById(R.id.screenTools)
         screenInpaint = findViewById(R.id.screenInpaint)
         screenTasks = findViewById(R.id.screenTasks)
+        screenVoice = findViewById(R.id.screenVoice)
+        voiceText = findViewById(R.id.voiceText)
+        spinnerEmotion = findViewById(R.id.spinnerEmotion)
+        spinnerVoiceLang = findViewById(R.id.spinnerVoiceLang)
+        btnVoiceGenerate = findViewById(R.id.btnVoiceGenerate)
+        voiceStatus = findViewById(R.id.voiceStatus)
+        btnCloneVoice = findViewById(R.id.btnCloneVoice)
+        cloneStatus = findViewById(R.id.cloneStatus)
         btnAddTask = findViewById(R.id.btnAddTask)
         tasksContainer = findViewById(R.id.tasksContainer)
         tasksEmpty = findViewById(R.id.tasksEmpty)
@@ -563,21 +582,21 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.tab_server), getString(R.string.tab_generate),
             getString(R.string.tab_transcribe), getString(R.string.tab_upscale),
             getString(R.string.tab_caption), getString(R.string.tab_inpaint),
-            getString(R.string.tab_tools), getString(R.string.tab_outputs),
-            getString(R.string.tab_models), getString(R.string.tab_settings),
-            getString(R.string.tab_tasks))
+            getString(R.string.tab_tools), getString(R.string.title_voice),
+            getString(R.string.tab_outputs), getString(R.string.tab_models),
+            getString(R.string.tab_settings), getString(R.string.tab_tasks))
         screenList = listOf(
             screenServer, screenGenerate, screenTranscribe,
-            screenUpscale, screenCaption, screenInpaint, screenTools,
+            screenUpscale, screenCaption, screenInpaint, screenTools, screenVoice,
             screenOutputs, screenModels, screenSettings, screenTasks,
         )
         val tabIcons = listOf(
             R.drawable.ic_tab_overview, R.drawable.ic_tab_generate,
             R.drawable.ic_tab_transcribe, R.drawable.ic_tab_upscale,
             R.drawable.ic_tab_caption, R.drawable.ic_tab_edit,
-            R.drawable.ic_tab_tools, R.drawable.ic_tab_outputs,
-            R.drawable.ic_tab_models, R.drawable.ic_tab_settings,
-            R.drawable.ic_tab_tasks)
+            R.drawable.ic_tab_tools, R.drawable.ic_mic,
+            R.drawable.ic_tab_outputs, R.drawable.ic_tab_models,
+            R.drawable.ic_tab_settings, R.drawable.ic_tab_tasks)
         val tabWidth = (100 * resources.displayMetrics.density).toInt()
         for ((index, label) in tabLabels.withIndex()) {
             val btn = MaterialButton(this).apply {
@@ -1683,6 +1702,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val pickVoiceRef = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            result.data?.data?.let { uri ->
+                voiceRefUri = uri
+                cloneStatus.text = uri.lastPathSegment ?: uri.toString()
+                confirmCloneConsent(uri)
+            }
+        }
+    }
+
     private val pickImage = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -2126,6 +2157,20 @@ class MainActivity : AppCompatActivity() {
         btnTranscribe.setOnClickListener {
             ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_transcribe", "clicked")
             runTranscribe()
+        }
+        spinnerEmotion.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            VoiceProfiles.emotions.map { it.label })
+        spinnerVoiceLang.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, voiceLangList)
+        spinnerVoiceLang.setSelection(voiceLangList.indexOf("sk").coerceAtLeast(0))
+        btnVoiceGenerate.setOnClickListener {
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_voice_generate", "clicked")
+            runVoiceGenerate()
+        }
+        btnCloneVoice.setOnClickListener {
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_clone_voice", "clicked")
+            openDocument("audio/*", "Recordings", pickVoiceRef)
         }
         btnLiveStart.setOnClickListener { beginLiveStart() }
         btnLiveStop.setOnClickListener {
@@ -2879,6 +2924,121 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun runVoiceGenerate() {
+        val text = voiceText.text.toString().trim()
+        if (text.isEmpty()) { toast("Enter text first"); return }
+        val emotion = VoiceProfiles.emotions
+            .getOrNull(spinnerEmotion.selectedItemPosition)?.id ?: "neutral"
+        val lang = voiceLangList.getOrNull(spinnerVoiceLang.selectedItemPosition) ?: "sk"
+        btnVoiceGenerate.isEnabled = false
+        voiceStatus.text = "generating…"
+        Thread {
+            val payload = org.json.JSONObject()
+                .put("input", text).put("emotion", emotion).put("language", lang).toString()
+            val bytes = httpPostBytes("${activeBaseUrl()}/v1/audio/speech", payload)
+            handler.post {
+                btnVoiceGenerate.isEnabled = true
+                if (bytes == null || bytes.isEmpty()) {
+                    voiceStatus.text = "error: no audio (see console)"
+                    return@post
+                }
+                val file = java.io.File(cacheDir, "tts_${System.currentTimeMillis()}.wav")
+                file.writeBytes(bytes)
+                val meta = OutputStore.store(this, "audio", ".wav", bytes, "voice")
+                val preset = VoiceProfiles.emotion(emotion)
+                voiceStatus.text = "generated ${bytes.size / 1024} KB · " +
+                    "${meta?.get("path") ?: file.name}" +
+                    (if (preset != null && preset.applies != "backend")
+                        "\nEmotion '$emotion' is not applied by the system engine (${preset.applies})."
+                    else "")
+                playTts(file)
+            }
+        }.start()
+    }
+
+    private fun playTts(file: java.io.File) {
+        try {
+            ttsPlayer?.release()
+            ttsPlayer = android.media.MediaPlayer().apply {
+                setDataSource(file.absolutePath)
+                setOnCompletionListener { release() }
+                prepare()
+                start()
+            }
+        } catch (e: Exception) {
+            ConsoleLogger.log(ConsoleLogger.Level.ERROR, "voice", "playback failed: ${e.message}")
+        }
+    }
+
+    private fun httpPostBytes(url: String, body: String): ByteArray? {
+        val started = System.currentTimeMillis()
+        httpLog("POST", url, started)
+        return try {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 120_000
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json")
+            if (AppConfig.authToken.isNotBlank()) {
+                conn.setRequestProperty("Authorization", "Bearer ${AppConfig.authToken}")
+            }
+            conn.outputStream.use { it.write(body.toByteArray()) }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                val bytes = conn.inputStream.use { it.readBytes() }
+                conn.disconnect()
+                httpLog("POST", url, started, code = code, bytes = bytes.size)
+                bytes
+            } else {
+                val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                conn.disconnect()
+                httpLog("POST", url, started, code = code, bytes = err.length)
+                ConsoleLogger.log(
+                    ConsoleLogger.Level.ERROR, "voice", "HTTP $code: ${err.take(300)}")
+                null
+            }
+        } catch (e: Exception) {
+            httpLog("POST", url, started, error = e.message)
+            null
+        }
+    }
+
+    private fun confirmCloneConsent(uri: android.net.Uri) {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Clone this voice?")
+            .setMessage("Only clone a voice you own or have permission to use. " +
+                "The reference audio stays on this phone.")
+            .setPositiveButton("I have permission") { _, _ -> uploadVoiceRef(uri) }
+            .setNegativeButton("Cancel") { _, _ ->
+                voiceRefUri = null
+                cloneStatus.text = ""
+            }
+            .show()
+    }
+
+    private fun uploadVoiceRef(uri: android.net.Uri) {
+        cloneStatus.text = "uploading reference…"
+        Thread {
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes == null) {
+                handler.post { cloneStatus.text = "error: cannot read file" }
+                return@Thread
+            }
+            val name = uri.lastPathSegment ?: "reference"
+            val resp = httpMultipart(
+                "${activeBaseUrl()}/v1/audio/voices/clone",
+                mapOf(
+                    "name" to "Voice ${System.currentTimeMillis()}",
+                    "language" to "sk",
+                    "consent" to "true",
+                ),
+                "file", name, "audio/*", bytes,
+            )
+            handler.post { cloneStatus.text = resp?.take(400) ?: "error: no response" }
+        }.start()
+    }
+
     private fun toggleRecording() {
         if (isRecording) {
             stopRecording()
@@ -3406,10 +3566,11 @@ class MainActivity : AppCompatActivity() {
             4 -> "Caption images"
             5 -> "Edit and inpaint"
             6 -> "Tools"
-            7 -> "Generated files"
-            8 -> "Installed and available models"
-            9 -> "Server role and runtime"
-            10 -> "Scheduled folder transcription"
+            7 -> "Voice and speech"
+            8 -> "Generated files"
+            9 -> "Installed and available models"
+            10 -> "Server role and runtime"
+            11 -> "Scheduled folder transcription"
             else -> ""
         }
         if (next === screenTasks) refreshTasks()

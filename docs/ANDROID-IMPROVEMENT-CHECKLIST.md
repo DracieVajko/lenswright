@@ -30,7 +30,8 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 - [x] Resource budget before loading a model (`ResourceBudget`, used by the memory gate)
 - [ ] Thermal throttling state surfaced in UI
 - [ ] Provider diagnostics (why NNAPI/QNN was not used)
-- [ ] Optional FFmpeg binary + more MediaCodec operations
+- [~] Optional FFmpeg binary: pinned fetch script + packaging path done; on-device execution pending a connected phone
+- [ ] More MediaCodec operations
 - [!] Real per-SoC benchmarks (needs device)
 
 ## 4. UI

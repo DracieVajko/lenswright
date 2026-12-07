@@ -126,4 +126,11 @@
     <string name="label_battery">Battery: allow background</string>
     <string name="label_battery_unrestricted">Battery: unrestricted</string>
     <string name="hint_no_installed_model">No installed model. Install one in Models.</string>
+    <string name="title_voice">Voice</string>
+    <string name="label_text_to_speak">Text to speak</string>
+    <string name="label_emotion">Emotion</string>
+    <string name="btn_generate_speech">Generate speech</string>
+    <string name="title_clone_voice">Clone voice</string>
+    <string name="clone_hint">Uses a short reference recording. Cloning needs a zero-shot TTS runtime; this build has system voices only.</string>
+    <string name="btn_clone_voice">Choose reference &amp; clone</string>
 </resources>

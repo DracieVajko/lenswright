@@ -53,7 +53,15 @@ object FfmpegEngine {
     fun run(ctx: Context, args: List<String>, timeoutMs: Long = TIMEOUT_MS): FfmpegResult? {
         val bin = binary(ctx) ?: return null
         val process = try {
-            ProcessBuilder(buildCommand(bin, args)).redirectErrorStream(true).start()
+            ProcessBuilder(buildCommand(bin, args))
+                .redirectErrorStream(true)
+                .apply {
+                    // ffmpeg links against libc++_shared.so, which lives in the
+                    // app's native library directory next to the executable.
+                    environment()["LD_LIBRARY_PATH"] =
+                        ctx.applicationInfo.nativeLibraryDir
+                }
+                .start()
         } catch (e: Exception) {
             return FfmpegResult(-1, "could not start ffmpeg: ${e.message}")
         }
