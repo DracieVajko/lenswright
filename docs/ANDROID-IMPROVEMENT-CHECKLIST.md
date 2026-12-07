@@ -48,8 +48,8 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 - [x] Configurable endpoint profiles (name, URL, auth ref, timeout, headers validation; Add/Delete UI)
 - [x] Rate limiting (600/min, burst 120) + 512 MB declared request cap
 - [x] CORS settings (explicit origin allowlist, `*` opt-in, preflight before auth)
-- [ ] OpenAI streaming for chat / transcription deltas
-- [ ] MCP server manager
+- [~] Chat SSE compatibility (single final chunk); true token streaming blocked by engines
+- [~] MCP server registry + validation API verified; MCP client/tool execution not bundled
 - [ ] Settings/model export-import
 
 ## 6. Voice
