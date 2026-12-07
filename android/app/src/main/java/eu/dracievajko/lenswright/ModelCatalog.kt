@@ -1,5 +1,7 @@
 package eu.dracievajko.lenswright
 
+import java.util.Locale
+
 /**
 * Model catalog — the single source of truth for Android.
  *
@@ -31,7 +33,14 @@ data class ModelAsset(
     /** Explicit runtime availability for this asset; null = derive from engine. */
     val runtimeAvailable: Boolean? = null,
     val custom: Boolean = false,
+    /** Verified quantization label; `unknown` when it was not checked. */
+    val quant: String = "unknown",
+    /** Container/packaging format, e.g. gguf, onnx, ncnn, litertlm. */
+    val format: String = "",
 ) {
+    /** Model-first title for lists, never a repository URL or a note. */
+    val title: String get() = ModelCatalog.prettyName(id)
+
     val sizeMb: Long get() = files.sumOf { it.sizeMb }
 
 /** First URL — backward compatibility with the UI and API (`has_source`). */
@@ -263,8 +272,37 @@ private val ocr: List<ModelAsset> = listOf(
         ),
     )
 
+    /**
+     * Quantization/format confirmed from the asset itself. Anything not listed
+     * stays `unknown` rather than guessing from a filename.
+     */
+    private val presentation: Map<String, Pair<String, String>> = mapOf(
+        "whisper-large-v3-turbo" to ("FP16" to "gguf"),
+        "whisper-large-v3-turbo-q5_0" to ("Q5_0" to "gguf"),
+        "whisper-large-v3" to ("FP16" to "gguf"),
+        "whisper-medium" to ("FP16" to "gguf"),
+        "whisper-small" to ("FP16" to "gguf"),
+        "whisper-base" to ("FP16" to "gguf"),
+        "whisper-tiny" to ("FP16" to "gguf"),
+        "liquid-fusion-vl-2b" to ("Q4_K_M" to "gguf"),
+        "smolvlm2-500m-gguf" to ("Q8_0" to "gguf"),
+        "gemma4-e2b-gguf" to ("Q4_0" to "gguf"),
+        "xiaomi-ocr-0" to ("INT8" to "litertlm"),
+        "lcm-dreamshaper-int8-onnx" to ("INT8" to "onnx"),
+        "lcm-sd15-onnx" to ("unknown" to "onnx"),
+        "realesrgan-x4plus-ncnn" to ("unknown" to "ncnn"),
+        "realesrgan-x4plus-anime-6b" to ("unknown" to "ncnn"),
+        "deoldify-artistic" to ("unknown" to "onnx"),
+        "ddcolor-full" to ("unknown" to "onnx"),
+        "ddcolor-artistic" to ("unknown" to "onnx"),
+    )
+
     val assets: List<ModelAsset> =
-        audio + image + upscale + vlm + ocr + colorize
+        (audio + image + upscale + vlm + ocr + colorize).map { asset ->
+            presentation[asset.id]?.let { (quant, format) ->
+                asset.copy(quant = quant, format = format)
+            } ?: asset
+        }
 
     val kinds: List<String> = listOf("audio", "image", "upscale", "vlm", "ocr", "colorize", "custom")
 
@@ -280,6 +318,20 @@ private val ocr: List<ModelAsset> = listOf(
     }
 
     fun find(id: String): ModelAsset? = assets.firstOrNull { it.id == id }
+
+    private val nameTokens = mapOf(
+        "vlm" to "VLM", "vl" to "VL", "ocr" to "OCR", "tts" to "TTS",
+        "gguf" to "GGUF", "onnx" to "ONNX", "ncnn" to "NCNN", "q5_0" to "Q5_0",
+        "q8_0" to "Q8_0", "int8" to "INT8", "fp8" to "FP8", "v3" to "v3",
+        "v2" to "v2", "2b" to "2B", "500m" to "500M",
+    )
+
+    /** "whisper-large-v3-turbo-q5_0" -> "Whisper Large v3 Turbo Q5_0". */
+    fun prettyName(id: String): String =
+        id.split('-', '_').filter { it.isNotBlank() }.joinToString(" ") { token ->
+            nameTokens[token.lowercase()]
+                ?: token.replaceFirstChar { it.uppercase(Locale.US) }
+        }
 
     fun forImageModel(registryId: String): ModelAsset =
         assets.firstOrNull { it.kind == "image" && it.id == registryId }

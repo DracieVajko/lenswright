@@ -307,6 +307,9 @@ class ApiServer(
     private val progress = ConcurrentHashMap<String, JobProgress>()
 private val batchState = ConcurrentHashMap<String, BatchState>()
     private var engine: NettyApplicationEngine? = null
+    private val jobStore: JobStore? by lazy {
+        appContext?.let { JobStore(File(it.filesDir, "jobs.jsonl")) }
+    }
 
     // Heavy inference is serialized: two concurrent ORT runs crashed with
     // SIGSEGV inside libonnxruntime on Android. limitedParallelism(1) queues
@@ -408,6 +411,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
 
     private fun progressStart(id: String, total: Int = MOBILE_STEPS_MAX) {
         progress[id] = JobProgress(id, JobState.RUNNING, 0, total, 0)
+        jobStore?.start(id, "image", total)
     }
 
     private fun progressDone(id: String) {
@@ -416,15 +420,23 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             it.step = it.total
             it.percent = 100
         }
+        jobStore?.finish(id, "done")
     }
 
     private fun progressError(id: String) {
         progress[id]?.let { it.status = JobState.ERROR }
+        jobStore?.finish(id, "error")
     }
 
     fun start(wait: Boolean = false): NettyApplicationEngine {
 // Explicit 0.0.0.0: the default bind may be IPv6-only ([::]), which adb forward
 // (IPv4 127.0.0.1) cannot reach — requests then hang/500.
+        val interrupted = jobStore?.markInterrupted() ?: 0
+        if (interrupted > 0) {
+            ConsoleLogger.log(
+                ConsoleLogger.Level.WARN, "jobs",
+                "$interrupted running job(s) marked interrupted after restart")
+        }
         val eng = embeddedServer(Netty, host = "0.0.0.0", port = SERVER_PORT) { module() }
         engine = eng
         eng.start(wait = wait)
@@ -826,6 +838,22 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         ),
                     )
                 }
+            }
+            get("/v1/jobs") {
+                val limit = (call.request.queryParameters["limit"] ?: "100").toIntOrNull() ?: 100
+                val jobs = jobStore?.list(limit.coerceIn(1, 500)) ?: emptyList()
+                call.respond(
+                    jsonOf(
+                        "jobs" to jobs.map {
+                            mapOf(
+                                "id" to it.id, "kind" to it.kind, "state" to it.state,
+                                "percent" to it.percent, "message" to it.message,
+                                "error" to it.error, "started" to it.startedAt,
+                                "finished" to it.finishedAt,
+                            )
+                        },
+                    ),
+                )
             }
             get("/v1/models/find") {
                 val q = call.request.queryParameters["q"] ?: ""
