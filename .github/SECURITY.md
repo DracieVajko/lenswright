@@ -8,12 +8,11 @@ Lenswright is developed against the latest `main` branch. Older releases are not
 
 **LAN-only by default; optional bearer-token auth.**
 
-- Both the PC server (`pc/unified_server.py`) and the Android app bind `0.0.0.0:8101` on your local network.
-- By default there is **no auth** on either server. Any device on the same LAN can call any endpoint.
-- An optional bearer token can be enabled: set `LENSWRIGHT_API_TOKEN` on the PC server, or configure an auth token in the Android app's Settings dialog. When a token is set, all `/v1/*` routes (including the `/v1/realtime` WebSocket) require `Authorization: Bearer <token>`.
+- The Android app binds `0.0.0.0:8101` on your local network.
+- By default there is **no auth**. Any device on the same LAN can call any endpoint.
+- An optional bearer token can be enabled in the Android app's Settings dialog. When a token is set, all `/v1/*` routes (including the `/v1/realtime` WebSocket) require `Authorization: Bearer <token>`.
 - The unauthenticated posture applies only when no token is configured.
-- **Do not expose ports 8101 / 8102 to the internet.** Use Tailscale, WireGuard or your LAN firewall to restrict access.
-- The NSFW safety checker is disabled in the PC launchers.
+- **Do not expose port 8101 to the internet.** Use Tailscale, WireGuard or your LAN firewall to restrict access.
 - Models are downloaded lazily and never bundled; no model weights are shipped with the software.
 - No telemetry, no phone-home, no cloud calls after model download.
 
@@ -22,7 +21,7 @@ Lenswright is developed against the latest `main` branch. Older releases are not
 Please email the maintainer (DracieVajko via GitHub) or open a private issue. Include:
 
 - Lenswright version (`VERSION` file / `GET /v1/settings`)
-- Platform (PC Windows/Linux/macOS or Android version + device)
+- Android version + device
 - Steps to reproduce
 - Expected vs. actual behavior
 
