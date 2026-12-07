@@ -485,6 +485,14 @@
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />
 
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/switchWifiLock"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Keep Wi-Fi awake while the server runs"
+                            android:textSize="12sp" />
+
                         <TextView
                             android:id="@+id/textRemoteStatus"
                             android:layout_width="match_parent"
