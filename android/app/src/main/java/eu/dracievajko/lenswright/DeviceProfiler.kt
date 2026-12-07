@@ -41,6 +41,15 @@ object DeviceProfiler {
         val socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Build.SOC_MODEL
         } else null
+        val socFamily = SocProfile.classify(
+            manufacturer = Build.MANUFACTURER.orEmpty(),
+            hardware = Build.HARDWARE.orEmpty(),
+            board = Build.BOARD.orEmpty(),
+            brand = Build.BRAND.orEmpty(),
+            model = Build.MODEL.orEmpty(),
+            socManufacturer = socManufacturer.orEmpty(),
+            socModel = socModel.orEmpty(),
+        )
         val npuEvidence = features.filter {
             val n = it.lowercase()
             n.contains("npu") || n.contains("neural") || n.contains("ai.")
@@ -71,6 +80,7 @@ object DeviceProfiler {
                 "board" to Build.BOARD,
                 "device" to Build.DEVICE,
                 "abis" to Build.SUPPORTED_ABIS.toList(),
+                "family" to socFamily.name.lowercase(),
             ),
             "cpu" to linkedMapOf(
                 "logical_cores" to Runtime.getRuntime().availableProcessors(),
@@ -98,6 +108,7 @@ object DeviceProfiler {
                 "vulkan" to pkg.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION),
                 "npu" to "unknown",
                 "npu_evidence" to npuEvidence,
+                "preferred_providers" to SocProfile.providerPreference(socFamily, gpuRequested = true),
             ),
             "storage" to linkedMapOf(
                 "total_gb" to (stat?.let { round1(it.totalBytes / 1e9) }),
