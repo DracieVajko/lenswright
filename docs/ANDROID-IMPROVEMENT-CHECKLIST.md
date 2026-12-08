@@ -74,4 +74,6 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 | 2026-12-07 | `ServerModeTest`, `JobStoreTest`, `ModelPresentationTest` | PASS |
 | 2026-12-08 | `android/tests/verify_device.py` on vivo V2415 | 15/15 PASS: install, health, 12-item sidebar, ffmpeg -version, WAV→MP3, voices/clone/speech, MCP registry, jobs, compatibility, transcription |
 | 2026-12-08 | VLM caption on vivo V2415 | PASS: SmolVLM2 500M, engine `smolvlm-llama`, 5.6 s |
+| 2026-12-08 | QDQ-converted Dreamshaper | PASS: inpaint, outpaint and img2img 200 on device |
+| 2026-12-08 | Orphan whisper fallback | PASS: transcription with the removed q5_0 asset |
 | 2026-12-08 | Image/upscale/colorize/OCR/harmonize on vivo V2415 | PASS |

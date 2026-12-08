@@ -81,8 +81,9 @@ def multipart(fields, file_field, file_name, file_bytes, mime="application/octet
     return b"".join(out), boundary
 
 
-def post_multipart(path, fields, file_name, file_bytes, mime="application/octet-stream", timeout=600):
-    body, boundary = multipart(fields, "file", file_name, file_bytes, mime)
+def post_multipart(path, fields, file_name, file_bytes, mime="application/octet-stream",
+                   timeout=600, file_field="file"):
+    body, boundary = multipart(fields, file_field, file_name, file_bytes, mime)
     req = urllib.request.Request(
         f"http://127.0.0.1:{PORT}{path}", data=body,
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
@@ -374,7 +375,8 @@ def main() -> int:
         code, body = post_multipart(
             "/v1/images/edits",
             {"prompt": "make it warmer", "strength": "0.5", "size": "256x256"},
-            "in.png", __import__("base64").b64decode(image_b64), "image/png")
+            "in.png", __import__("base64").b64decode(image_b64), "image/png",
+            file_field="image")
         check_encoder_op("edits (img2img)", code, body)
 
     if "xiaomi-ocr-0" in installed:
