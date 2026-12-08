@@ -9,20 +9,18 @@ Engine details: [`ENGINES.md`](ENGINES.md). Downloads and URL evidence:
 
 ## Transcription (whisper.cpp) — all work
 
+Policy: Q8 variants for the size ladder, plus two full-precision references
+(turbo and small). `large-v3` Q8 is not published upstream, so the large Q8 slot
+is `whisper-large-v3-turbo-q8_0`.
+
 | Asset | Size | Quant | Notes |
 |---|---:|---|---|
-| `whisper-large-v3-turbo` | 1.55 GB | FP16 | default when installed |
-| `whisper-large-v3-turbo-q8_0` | 874 MB | Q8_0 | near-lossless, 8 GB+ phones |
-| `whisper-large-v3-turbo-q5_0` | 547 MB | Q5_0 | fast fallback; verified on device |
-| `whisper-large-v3` | 2.95 GB | FP16 | highest accuracy, high RAM |
-| `whisper-large-v3-q5_0` | 1.08 GB | Q5_0 | smaller large-v3 |
-| `whisper-medium` | 1.5 GB | FP16 | balanced |
-| `whisper-medium-q5_0` | 539 MB | Q5_0 | medium accuracy, small |
-| `whisper-small` | 465 MB | FP16 | lower memory |
+| `whisper-large-v3-turbo` | 1.55 GB | FP16 | turbo full-precision reference |
+| `whisper-large-v3-turbo-q8_0` | 874 MB | Q8_0 | the large Q8 option |
+| `whisper-small` | 465 MB | FP16 | smaller full-precision reference |
+| `whisper-medium-q8_0` | 823 MB | Q8_0 | middle option |
 | `whisper-small-q8_0` | 264 MB | Q8_0 | near-lossless small |
-| `whisper-base` | 141 MB | FP16 | fastest useful baseline |
-| `whisper-base-q8_0` | 81 MB | Q8_0 | small and more accurate than f16 base |
-| `whisper-tiny` | 74 MB | FP16 | minimum footprint |
+| `whisper-base-q8_0` | 81 MB | Q8_0 | low memory |
 | `whisper-tiny-q8_0` | 43 MB | Q8_0 | smallest usable |
 
 All use the same `whisper.cpp` JNI engine, so “works” is shared; accuracy and
