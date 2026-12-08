@@ -1687,14 +1687,14 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 )
             }
             post("/v1/images/edits") {
-// Multipart: image (binary) + prompt, n, size, quality, strength, request_id.
-// `model` is accepted and ignored: the device ships one img2img model
-// (lcm-dreamshaper-int8-onnx), so a client-sent model name cannot be honoured.
+// Multipart: image (binary) + prompt, n, size, quality, strength, model, request_id.
+// An empty model uses the first installed, usable image model.
                 var prompt = ""
                 var n = 1
                 var size = "512x512"
                 var quality = "medium"
                 var requestId = ""
+                var model = ""
                 var hasImage = false
                 var imageBytes = ByteArray(0)
                 call.receiveMultipart().forEachPart { part ->
@@ -1705,6 +1705,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                             "size" -> size = part.value
                             "quality" -> quality = part.value
                             "request_id" -> requestId = part.value
+                            "model" -> model = part.value
                         }
                         is PartData.FileItem -> if (part.name == "image") {
                             hasImage = true
@@ -1731,7 +1732,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val steps = mobileSteps(quality, null)
                 val startedAt = System.currentTimeMillis()
                 val seed = System.currentTimeMillis()
-                val modelId = "lcm-dreamshaper-int8-onnx"
+                val modelId = model.ifEmpty { defaultImageModel() }
                 if (!downloader.isReady(modelId)) {
                     throw ModelWillNotLoadError("model $modelId not downloaded", -1, -1)
                 }
@@ -1796,7 +1797,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     return@post
                 }
                 val rid = req.request_id.ifEmpty { UUID.randomUUID().toString() }
-                val modelId = "lcm-dreamshaper-int8-onnx"
+                val modelId = req.model.ifEmpty { defaultImageModel() }
                 if (!downloader.isReady(modelId)) {
                     throw ModelWillNotLoadError("model $modelId not downloaded", -1, -1)
                 }
@@ -1880,7 +1881,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         jsonOf("error" to "result too large: ${newW}x${newH} (max side 2048, 4 MP)"))
                     return@post
                 }
-                val modelId = "lcm-dreamshaper-int8-onnx"
+                val modelId = req.model.ifEmpty { defaultImageModel() }
                 if (!downloader.isReady(modelId)) {
                     throw ModelWillNotLoadError("model $modelId not downloaded", -1, -1)
                 }
@@ -3368,6 +3369,21 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
             sb.append(c.third).append("\n\n")
         }
         return sb.toString()
+    }
+
+    /**
+     * First installed image model that can actually initialize. The raw INT8
+     * DreamShaper UNet contains ConvInteger, which ORT Android does not
+     * implement, so it is only chosen when a QDQ-converted graph exists.
+     */
+    private fun defaultImageModel(): String {
+        val installed = ModelCatalog.forKind("image").filter { downloader.isReady(it.id) }
+        val usable = installed.filter { asset ->
+            asset.id != "lcm-dreamshaper-int8-onnx" ||
+                File(downloader.modelDir(asset.id), "unet/model_qdq_inline.onnx").isFile
+        }
+        return (usable.firstOrNull() ?: installed.firstOrNull())?.id
+            ?: "lcm-dreamshaper-int8-onnx"
     }
 
     private fun requireModelReady(assetId: String) {
