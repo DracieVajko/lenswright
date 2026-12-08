@@ -103,6 +103,11 @@ android {
         resources {
             excludes += setOf("**/*.bin", "**/*.param", "**/*.gguf", "META-INF/INDEX.LIST", "META-INF/io.netty.versions.properties", "META-INF/DEPENDENCIES")
         }
+        // The optional FFmpeg CLI runs as a real file from nativeLibraryDir,
+        // so native libraries must be extracted instead of loaded from the APK.
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     sourceSets {
