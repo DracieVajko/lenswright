@@ -167,6 +167,9 @@ the PC’s installed flags; local mode uses `ModelDownloader.isReady()`.
 ```powershell
 cd android
 .\gradlew.bat :app:testDebugUnitTest --no-daemon
+
+# PC-as-client suite against a running phone endpoint
+python tests\test_pc_client.py --base http://<phone-ip>:8101
 ```
 
 JVM tests cover catalogue parsing, compatibility, output contracts, model-picker
