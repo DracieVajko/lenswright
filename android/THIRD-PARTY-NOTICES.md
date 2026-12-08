@@ -14,6 +14,16 @@
 - Without the binary the app still works: the MediaCodec tools cover the common
   media operations and unsupported ones answer honestly.
 
+## Sculta (optional 3D engine)
+
+- Component: `libsculta.so` (the Sculta CLI, a static aarch64-musl Rust binary).
+- Source: [wrong-nebula/sculta](https://github.com/wrong-nebula/sculta) v0.4.6.
+- Fetched by `android/tools/fetch_sculta.ps1` with a pinned SHA-256; not committed.
+- Licence: **GNU General Public License v3.0 or later**. If you distribute an APK
+  containing it, provide the corresponding source (or a valid written offer)
+  and keep the GPL notice. Lenswright's own code remains MIT.
+- Without the binary, `/v1/3d/eval` answers 503 and the rest of the app works.
+
 ## Other engines
 
 | Component | Licence / source |
@@ -24,5 +34,6 @@
 | ncnn | BSD-3-Clause, https://github.com/Tencent/ncnn |
 | LiteRT-LM | Google terms, https://ai.google.dev/edge/litert |
 | LAME (optional MP3 JNI) | LGPL, https://lame.sourceforge.io |
+| Sculta (optional 3D CLI) | GPL-3.0-or-later, https://github.com/wrong-nebula/sculta |
 
 Model weights keep their own licences; they are never bundled.
