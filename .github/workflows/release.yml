@@ -19,9 +19,10 @@ name: Release
 # to job-level `env` first, and the condition tests `env.*`. That is a hard
 # GitHub Actions rule, not a style choice.
 
+# Manual only: releases are cut from a locally verified, release-signed APK
+# that includes the optional FFmpeg build. Run this workflow from the Actions
+# tab when a CI-built APK is wanted instead.
 on:
-  push:
-    tags: [ "v*" ]
   workflow_dispatch:
 
 permissions:
