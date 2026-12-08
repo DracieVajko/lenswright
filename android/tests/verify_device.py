@@ -307,6 +307,8 @@ def main() -> int:
     code, _, body = http_json("/v1/compatibility")
     check("compatibility endpoint", code == 200 and "summary" in json.loads(body), str(code))
 
+    code, _, body = http_json("/v1/models/catalog")
+    installed = {m["id"] for m in json.loads(body)["models"] if m["installed"]} if code == 200 else set()
     if "xiaomi-ocr-0" in installed:
         code, body = post_multipart(
             "/v1/images/ocr", {"language": "en", "model": "xiaomi-ocr-0"},
@@ -317,8 +319,6 @@ def main() -> int:
         skip("OCR", "xiaomi-ocr-0 not installed")
 
     # Generations (only for installed models)
-    code, _, body = http_json("/v1/models/catalog")
-    installed = {m["id"] for m in json.loads(body)["models"] if m["installed"]} if code == 200 else set()
     image_b64 = ""
     if "lcm-sd15-onnx" in installed:
         code, _, body = http_json(
