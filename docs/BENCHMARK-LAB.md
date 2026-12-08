@@ -23,8 +23,14 @@ build, not as a cross-device ranking.
 | Model | `lcm-sd15-onnx` (FP32 ONNX LCM Dreamshaper) |
 | Request | 256×256, 4 steps, seed 42, prompt “a red cube on a white table, studio light” |
 | Engine reported | `onnx-lcm` |
-| Wall time (3 runs) | 35.9 s · 35.1 s · 34.3 s |
-| Golden hash | PASS, hamming distance 0 |
+| Wall time before tuning (runs) | 36.9 s · 36.7 s · 35.9 s · 35.1 s · 34.3 s |
+| Wall time after tuning | 31.0 s (cold) · 16.3 s (warm, model resident) |
+| Golden hash | PASS, hamming distance 0 before and after |
+
+Tuning (2026-12-08): all cores up to 8 for intra-op, inter-op threads 1,
+sequential execution mode, XNNPACK thread count set. The output hash is
+unchanged, so this is a speed change, not a quality change. The warm number is
+not comparable to the cold runs: the model stays resident between requests.
 
 A 512×512 request is larger and was not measured in this pass.
 
