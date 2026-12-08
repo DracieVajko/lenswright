@@ -210,6 +210,15 @@ class ModelDownloader(private val ctx: Context) {
     fun findAsset(id: String): ModelAsset? = allAssets().firstOrNull { it.id == id }
 
     /**
+     * Installed folders whose catalogue entry was removed. They stay usable
+     * (manifest-driven) until the user deletes them from Models.
+     */
+    fun orphanAssets(): List<ModelAsset> = orphanIds().mapNotNull { id ->
+        val man = manifest(id)
+        if (!man.isFile) null else OrphanAssets.fromManifest(id, man.readText())
+    }
+
+    /**
 * Register a custom model from any direct URL (GGUF/ONNX/bin/safetensors)
 * and start downloading it into `models/<name>/` immediately.
      */

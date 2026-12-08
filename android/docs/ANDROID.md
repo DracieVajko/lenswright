@@ -216,3 +216,5 @@ Settings → **Server lifecycle** persists one of four modes:
 | Keep running once started | starts only if it was running at shutdown | Once started, it stays until the user stops it. |
 
 The last running state is stored with the mode, so a reboot can restore the intended behavior. The battery-exemption button remains the supported way to ask Android not to pause the server in the background; OEM power managers may still restrict it.
+
+Removed catalogue entries are not lost: if their folder and `.READY` manifest still exist, `OrphanAssets` rebuilds a local-only asset (`<id> (obsolete)`) so the model pickers can keep using it until the user deletes it in Models.

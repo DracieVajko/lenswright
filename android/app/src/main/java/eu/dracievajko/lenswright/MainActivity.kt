@@ -1089,7 +1089,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshAudioModels() {
-        val local = downloader.allAssets().filter { it.kind == "audio" }
+        val local = (downloader.allAssets() + downloader.orphanAssets())
+            .filter { it.kind == "audio" }
         val mode = AppConfig.connectionMode
         val previous = (spinnerModel.selectedItem as? SpinnerItem)?.id
         if (mode == "local") {

@@ -347,7 +347,8 @@ private val ocr: List<ModelAsset> = listOf(
 
     /** "whisper-large-v3-turbo-q5_0" -> "Whisper Large v3 Turbo Q5_0". */
     fun prettyName(id: String): String =
-        id.split('-', '_').filter { it.isNotBlank() }.joinToString(" ") { token ->
+        // Split on '-' only: q5_0 / q8_0 are single tokens kept by nameTokens.
+        id.split('-').filter { it.isNotBlank() }.joinToString(" ") { token ->
             nameTokens[token.lowercase()]
                 ?: token.replaceFirstChar { it.uppercase(Locale.US) }
         }
