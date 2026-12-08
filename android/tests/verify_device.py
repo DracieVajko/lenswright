@@ -241,10 +241,10 @@ def main() -> int:
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"arg\"\r\n\r\n-y\r\n".encode(),
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"arg\"\r\n\r\n-i\r\n".encode(),
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"arg\"\r\n\r\n{{input}}\r\n".encode(),
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"arg\"\r\n\r\n-codec:a\r\n".encode(),
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"arg\"\r\n\r\nlibmp3lame\r\n".encode(),
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"arg\"\r\n\r\n-c:a\r\n".encode(),
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"arg\"\r\n\r\naac\r\n".encode(),
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"arg\"\r\n\r\n{{output}}\r\n".encode(),
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"output_ext\"\r\n\r\nmp3\r\n".encode(),
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"output_ext\"\r\n\r\nm4a\r\n".encode(),
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"tone.wav\"\r\nContent-Type: audio/wav\r\n\r\n".encode(),
         wav,
         f"\r\n--{boundary}--\r\n".encode(),
@@ -259,10 +259,10 @@ def main() -> int:
         code, body = exc.code, exc.read()
     if code == 200:
         payload = json.loads(body)
-        check("ffmpeg WAV -> MP3", payload.get("filename") == "ffmpeg-output.mp3"
+        check("ffmpeg WAV -> M4A", payload.get("filename") == "ffmpeg-output.m4a"
               and bool(payload.get("outputs")), str(payload.get("filename")))
     elif code == 400 and b"not available" in body:
-        skip("ffmpeg WAV -> MP3", "binary not installed in this APK")
+        skip("ffmpeg WAV -> M4A", "binary not installed in this APK")
     else:
         check("ffmpeg WAV -> MP3", False, body[:200].decode("utf-8", "replace"))
 
