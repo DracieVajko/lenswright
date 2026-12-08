@@ -628,7 +628,7 @@ class MainActivity : AppCompatActivity() {
         // Headless start for tests / automation:
         //   adb shell am start -n eu.odysseus.diffusion/eu.dracievajko.lenswright.MainActivity --ez start_server true
         if (intent?.getBooleanExtra("start_server", false) == true) {
-            window.decorView.post { if (!serverRunning) toggleServer() }
+            window.decorView.post { ensureServerStarted() }
         }
         tabBar.post { selectTab(0) }
 
@@ -646,8 +646,8 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         // `am start` on an already running activity delivers here, not to onCreate.
-        if (intent?.getBooleanExtra("start_server", false) == true && !serverRunning) {
-            window.decorView.post { toggleServer() }
+        if (intent?.getBooleanExtra("start_server", false) == true) {
+            window.decorView.post { ensureServerStarted() }
         }
     }
 
@@ -951,6 +951,30 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- server ----------
 
+
+    /**
+     * Idempotent start used by the `start_server` extra. The optimistic
+     * `serverRunning` flag can be stale after the service died or the APK was
+     * replaced, so check the real port before deciding.
+     */
+    private fun ensureServerStarted() {
+        Thread {
+            val alive = try {
+                java.net.Socket("127.0.0.1", 8101).use { true }
+            } catch (_: Exception) {
+                false
+            }
+            handler.post {
+                if (alive) {
+                    serverRunning = true
+                    renderServerState()
+                } else {
+                    serverRunning = false
+                    toggleServer()
+                }
+            }
+        }.start()
+    }
 
     private fun toggleServer() {
         val prefs = getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
