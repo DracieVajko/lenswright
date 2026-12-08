@@ -44,6 +44,11 @@
             android:name=".DiffusionService"
             android:foregroundServiceType="dataSync|microphone|mediaProjection"
             android:exported="false" />
+        <!-- Native engines run here so their aborts cannot kill the API server. -->
+        <service
+            android:name=".NativeWorkerService"
+            android:exported="false"
+            android:process=":native" />
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
