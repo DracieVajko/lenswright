@@ -335,7 +335,9 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
     // Heavy inference is serialized: two concurrent ORT runs crashed with
     // SIGSEGV inside libonnxruntime on Android. limitedParallelism(1) queues
     // requests without blocking the Ktor/Netty event loop.
-    private val heavyDispatcher = Dispatchers.IO.limitedParallelism(1)
+    // Also takes NativeLock per dispatched block, so engine release from
+    // onTrimMemory/idle unload waits for the running native call.
+    private val heavyDispatcher = LockedDispatcher(Dispatchers.IO.limitedParallelism(1))
     // The LCM engine now stays resident between requests (repeated ORT
     // session init/release churn was crashing the process); it is released
     // after 10 minutes without image work.

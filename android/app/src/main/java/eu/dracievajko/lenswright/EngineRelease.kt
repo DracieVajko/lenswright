@@ -7,24 +7,27 @@ package eu.dracievajko.lenswright
  * scattered across MainActivity and ApiServer. This gives a single owner
  * for native residency and prevents double-release or missed-release bugs.
  *
+ * Every release runs under [NativeLock], the same gate native inference runs
+ * under, so a trim-memory callback can never free a session mid-run.
+ *
  * GemmaLib uses a handle-based lifecycle (multiple concurrent model
  * instances) and is intentionally excluded — callers release handles
  * directly via GemmaLib.releaseTextModel(handle).
  */
 object EngineRelease {
 
-    fun releaseLcm() = LcmOnnxEngine.release()
+    fun releaseLcm() = NativeLock.withLock { LcmOnnxEngine.release() }
 
-    fun releaseUpscalers() {
+    fun releaseUpscalers() = NativeLock.withLock {
         RealEsrganNcnnEngine.release()
         RealEsrganOnnxEngine.release()
     }
 
-    fun releaseWhisper() = WhisperLib.release()
+    fun releaseWhisper() = NativeLock.withLock { WhisperLib.release() }
 
-    fun releaseVlm() = SmolVlmEngine.release()
+    fun releaseVlm() = NativeLock.withLock { SmolVlmEngine.release() }
 
-    fun releaseColorize() = ColorizeEngine.release()
+    fun releaseColorize() = NativeLock.withLock { ColorizeEngine.release() }
 
     /** Release every loaded engine. Used by watchdog/idle unload and settings reset. */
     fun releaseAll() {
