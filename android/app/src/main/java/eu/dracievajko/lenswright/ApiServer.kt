@@ -1430,6 +1430,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 var quality = "0"
                 var requestId = ""
                 val ffArgs = mutableListOf<String>()
+                var outputExt = ""
                 call.receiveMultipart().forEachPart { part ->
                     when (part) {
                         is PartData.FileItem -> if (part.name == "file") {
@@ -1443,6 +1444,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                             "quality" -> quality = part.value
                             "request_id" -> requestId = part.value
                             "arg" -> ffArgs.add(part.value)
+                            "output_ext" -> outputExt = part.value
                             else -> {}
                         }
                         else -> {}
@@ -1464,7 +1466,9 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     tmp.writeBytes(bytes)
                     lastHeavyUse = System.currentTimeMillis()
                     if (op == "run") {
-                        val out = File(ctx.cacheDir, "ffmpeg_out_${System.currentTimeMillis()}.bin")
+                        val ext = outputExt.trim().trimStart('.').lowercase()
+                            .ifEmpty { "bin" }
+                        val out = File(ctx.cacheDir, "ffmpeg_out_${System.currentTimeMillis()}.$ext")
                         val resolved = ffArgs.map {
                             it.replace("{input}", tmp.absolutePath)
                                 .replace("{output}", out.absolutePath)
@@ -1476,20 +1480,37 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                                 "detail" to "Install an ffmpeg executable or use the MediaCodec operations."))
                             return@post
                         }
-                        if (res.exitCode != 0 || !out.isFile) {
+                        if (res.exitCode != 0) {
                             call.respond(HttpStatusCode.BadRequest, jsonOf(
                                 "error" to "ffmpeg failed (exit ${res.exitCode})",
                                 "detail" to res.output.takeLast(1200)))
                             return@post
                         }
+                        if (!out.isFile) {
+                            // Commands like `-version` or `-i file` succeed without
+                            // writing an output; return their text instead.
+                            call.respond(jsonOf(
+                                "request_id" to httpRid,
+                                "engine" to "ffmpeg",
+                                "info" to res.output.takeLast(4000),
+                                "outputs" to emptyList<Any>(),
+                            ))
+                            return@post
+                        }
                         val bytesOut = out.readBytes()
                         out.delete()
+                        val kind = when (ext) {
+                            "mp4", "mkv", "webm", "mov" -> "video"
+                            "mp3", "wav", "m4a", "ogg", "opus", "flac", "aac" -> "audio"
+                            "jpg", "jpeg", "png", "webp" -> "image"
+                            else -> "file"
+                        }
                         val meta = runCatching {
-                            OutputStore.store(ctx, "file", ".bin", bytesOut, httpRid)
+                            OutputStore.store(ctx, kind, ".$ext", bytesOut, httpRid)
                         }.getOrNull()
                         call.respond(jsonOf(
                             "file" to android.util.Base64.encodeToString(bytesOut, android.util.Base64.NO_WRAP),
-                            "filename" to "ffmpeg-output.bin",
+                            "filename" to "ffmpeg-output.$ext",
                             "request_id" to httpRid,
                             "engine" to "ffmpeg",
                             "outputs" to outputList(meta),
