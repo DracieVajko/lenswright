@@ -93,6 +93,18 @@ def post_multipart(path, fields, file_name, file_bytes, mime="application/octet-
         return exc.code, exc.read()
 
 
+def http_json(path, payload=None, headers=None, timeout=120):
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{PORT}{path}", data=data,
+        headers={"Content-Type": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            return response.status, dict(response.headers), response.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, dict(exc.headers), exc.read()
+
+
 def wait_health(timeout=45) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -141,9 +153,15 @@ def main() -> int:
         return 1
 
     adb("shell", "am", "force-stop", PKG)
+    # The screen must be on before start_server: Android blocks foreground
+    # service starts from the background.
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+    adb("shell", "wm", "dismiss-keyguard")
     adb("shell", "am", "start", "-n", ACTIVITY, "--ez", "start_server", "true")
     adb("forward", f"tcp:{PORT}", "tcp:8101")
-    check("server answers /healthz", wait_health())
+    if not check("server answers /healthz", wait_health()):
+        print("server did not start; stopping the rest of the checks")
+        return 1
 
     # Sidebar (wake the screen first: uiautomator dumps whatever is visible)
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
@@ -206,6 +224,47 @@ def main() -> int:
         skip("ffmpeg WAV -> MP3", "binary not installed in this APK")
     else:
         check("ffmpeg WAV -> MP3", False, body[:200].decode("utf-8", "replace"))
+
+    # Voice contract
+    code, _, body = http_json("/v1/audio/voices")
+    voices = json.loads(body) if code == 200 else {}
+    check("voices endpoint", code == 200 and voices.get("supports_clone") is False
+          and len(voices.get("emotions", [])) >= 8,
+          f"clone={voices.get('supports_clone')} emotions={len(voices.get('emotions', []))}")
+    code, body = post_multipart(
+        "/v1/audio/voices/clone", {"name": "Verify", "language": "sk", "consent": "false"},
+        "ref.wav", tone_wav(), "audio/wav")
+    check("clone requires consent", code == 400, body[:100].decode("utf-8", "replace"))
+    code, body = post_multipart(
+        "/v1/audio/voices/clone", {"name": "Verify", "language": "sk", "consent": "true"},
+        "ref.wav", tone_wav(), "audio/wav")
+    check("clone is honest without runtime", code == 503, body[:100].decode("utf-8", "replace"))
+    code, headers, body = http_json(
+        "/v1/audio/speech", {"input": "test", "emotion": "cheerful", "language": "sk"})
+    check("speech with emotion", code == 200 and len(body) > 1000
+          and headers.get("X-Emotion-Applied") == "false",
+          f"{len(body)} bytes, applied={headers.get('X-Emotion-Applied')}")
+
+    # MCP registry
+    code, _, body = http_json(
+        "/v1/mcp/servers", {"name": "Verify", "transport": "http", "url": "http://127.0.0.1:9"})
+    server_id = json.loads(body).get("id") if code == 200 else ""
+    code, _, body = http_json("/v1/mcp/servers")
+    listed = [s["name"] for s in json.loads(body).get("servers", [])] if code == 200 else []
+    check("MCP registry add/list", bool(server_id) and "Verify" in listed, str(listed))
+    code, _, _ = http_json(f"/v1/mcp/servers/{server_id}/test", {})
+    check("MCP test is honest without client", code == 503, str(code))
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}/v1/mcp/servers/{server_id}",
+                                 method="DELETE")
+    with urllib.request.urlopen(req, timeout=30) as response:
+        removed = json.loads(response.read()).get("removed")
+    check("MCP registry delete", removed is True, str(removed))
+
+    # Jobs / compatibility
+    code, _, body = http_json("/v1/jobs")
+    check("jobs endpoint", code == 200 and "jobs" in json.loads(body), str(code))
+    code, _, body = http_json("/v1/compatibility")
+    check("compatibility endpoint", code == 200 and "summary" in json.loads(body), str(code))
 
     # Speech
     if args.speech:
