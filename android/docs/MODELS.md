@@ -31,7 +31,7 @@ memory differ. The large variants are not load-validated on the V2415 yet.
 | Asset | Size | Engine | Status |
 |---|---:|---|---|
 | `lcm-sd15-onnx` | 3.9 GB | onnxruntime | **Works** for generation; img2img/inpaint/outpaint need `vae_encoder/model.onnx`, which this package lacks |
-| `lcm-dreamshaper-int8-onnx` | 1.6 GB | onnxruntime | **Fails on Android as shipped**: raw INT8 UNet uses `ConvInteger`. Works after converting with `tools/convert_lcm_qdq.py` to `unet/model_qdq_inline.onnx`; has `vae_encoder` |
+| `lcm-dreamshaper-int8-onnx` | 1.6 GB | onnxruntime | **Works after QDQ conversion** (verified on the V2415: inpaint, outpaint and img2img returned 200). The shipped raw INT8 UNet uses `ConvInteger` and fails; convert with `tools/convert_lcm_qdq.py` to `unet/model_qdq_inline.onnx`. NNAPI rejects the QDQ graph, so the engine falls back to CPU/XNNPACK. Has `vae_encoder` |
 
 ## Upscaling (NCNN / Vulkan)
 

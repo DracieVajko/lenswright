@@ -83,76 +83,100 @@ object LcmOnnxEngine {
             detectedChipset = detectChipset()
             Log.i(TAG, "detected chipset: $detectedChipset (ABI=${Build.SUPPORTED_ABIS.joinToString(",")})")
 
-            val opts = OrtSession.SessionOptions().apply {
-                val threads = HardwareProfile.optimalThreads(ctx)
-                try { setIntraOpNumThreads(threads) } catch (_: Exception) { /* cleanup */ }
-                try { setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT) } catch (_: Exception) { /* cleanup */ }
+            val threads = HardwareProfile.optimalThreads(ctx)
+            fun baseOptions(): OrtSession.SessionOptions =
+                OrtSession.SessionOptions().apply {
+                    try { setIntraOpNumThreads(threads) } catch (_: Exception) { /* cleanup */ }
+                    try { setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT) } catch (_: Exception) { /* cleanup */ }
+                }
+
+            fun acceleratedOptions(): OrtSession.SessionOptions {
+                val opts = baseOptions()
                 val accel = AppConfig.acceleration.lowercase()
                 var providerOk = false
-
-                if (accel != "cpu") {
-                    // --- NNAPI first: works on ALL devices (MediaTek, Snapdragon, Exynos, etc.) ---
-                    if (accel == "gpu" || accel == "auto") {
-                        try {
-                            addNnapi()
-                            providerOk = true
-                            Log.i(TAG, "NNAPI EP enabled (cross-platform)")
-                        } catch (e: Exception) {
-                            Log.w(TAG, "NNAPI unavailable: ${e.message}")
-                        }
-                    }
-
-                    // --- QNN only on Snapdragon ---
-                    if (!providerOk && accel == "gpu" && detectedChipset == Chipset.SNAPDRAGON) {
-                        try {
-                            val qnnOpts = java.util.HashMap<String, String>()
-                            qnnOpts["qnn.backend_type"] = "htp"
-                            val ctxDir = File(dir, "qnn_contexts")
-                            val ctxFile = File(ctxDir, "unet_qnn_context.bin")
-                            if (ctxFile.isFile()) {
-                                qnnOpts["qnn.context_path"] = ctxFile.absolutePath
-                                Log.i(TAG, "QNN context binary found: ${ctxFile.absolutePath}")
-                            } else {
-                                Log.w(TAG, "QNN context binary missing, will use NNAPI/CPU")
-                            }
-                            addQnn(qnnOpts)
-                            providerOk = true
-                            Log.i(TAG, "QNN EP (Hexagon NPU) enabled on Snapdragon")
-                        } catch (e: Exception) {
-                            Log.w(TAG, "QNN EP unavailable: ${e.message}")
-                        }
-                    }
-
-                    // --- XNNPACK CPU fallback ---
-                    if (!providerOk) {
-                        try {
-                            addXnnpack(java.util.HashMap())
-                            providerOk = true
-                            Log.i(TAG, "XNNPACK provider enabled (CPU fallback)")
-                        } catch (e: Exception) {
-                            Log.w(TAG, "XNNPACK unavailable: ${e.message}")
-                        }
-                    }
-
-                    // Last resort: plain CPU
-                    if (!providerOk) {
-                        Log.i(TAG, "No EP available, using default CPU")
-                        providerOk = true
-                    }
-                } else {
+                if (accel == "cpu") {
                     Log.i(TAG, "acceleration=cpu, using default CPU EP")
-                    providerOk = true
+                    return opts
+                }
+
+                // --- NNAPI first: works on ALL devices (MediaTek, Snapdragon, Exynos, etc.) ---
+                if (accel == "gpu" || accel == "auto") {
+                    try {
+                        opts.addNnapi()
+                        providerOk = true
+                        Log.i(TAG, "NNAPI EP enabled (cross-platform)")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "NNAPI unavailable: ${e.message}")
+                    }
+                }
+
+                // --- QNN only on Snapdragon ---
+                if (!providerOk && accel == "gpu" && detectedChipset == Chipset.SNAPDRAGON) {
+                    try {
+                        val qnnOpts = java.util.HashMap<String, String>()
+                        qnnOpts["qnn.backend_type"] = "htp"
+                        val ctxFile = File(File(dir, "qnn_contexts"), "unet_qnn_context.bin")
+                        if (ctxFile.isFile()) {
+                            qnnOpts["qnn.context_path"] = ctxFile.absolutePath
+                            Log.i(TAG, "QNN context binary found: ${ctxFile.absolutePath}")
+                        } else {
+                            Log.w(TAG, "QNN context binary missing, will use NNAPI/CPU")
+                        }
+                        opts.addQnn(qnnOpts)
+                        providerOk = true
+                        Log.i(TAG, "QNN EP (Hexagon NPU) enabled on Snapdragon")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "QNN EP unavailable: ${e.message}")
+                    }
+                }
+
+                if (!providerOk) {
+                    try {
+                        opts.addXnnpack(java.util.HashMap())
+                        Log.i(TAG, "XNNPACK provider enabled (CPU fallback)")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "XNNPACK unavailable: ${e.message}")
+                    }
                 }
                 Log.i(TAG, "acceleration=$accel chipset=$detectedChipset providerOk=$providerOk")
+                return opts
+            }
+
+            fun cpuOptions(): OrtSession.SessionOptions {
+                val opts = baseOptions()
+                try { opts.addXnnpack(java.util.HashMap()) } catch (_: Exception) { /* plain CPU */ }
+                return opts
             }
 
             // Prefer the QDQ-converted graph: ORT Android does not implement
             // ConvInteger, which the raw INT8 export contains.
             val qdq = dir.resolve("unet/model_qdq_inline.onnx")
             val unetPath = if (qdq.isFile) qdq else dir.resolve("unet/model.onnx")
-            unet = env!!.createSession(unetPath.absolutePath, opts)
-            textEncoder = env!!.createSession((dir.resolve("text_encoder/model.onnx")).absolutePath, opts)
-            vae = env!!.createSession((dir.resolve("vae_decoder/model.onnx")).absolutePath, opts)
+            fun openSessions(opts: OrtSession.SessionOptions) {
+                unet = env!!.createSession(unetPath.absolutePath, opts)
+                try {
+                    textEncoder = env!!.createSession(
+                        dir.resolve("text_encoder/model.onnx").absolutePath, opts)
+                    vae = env!!.createSession(
+                        dir.resolve("vae_decoder/model.onnx").absolutePath, opts)
+                } catch (e: Exception) {
+                    closeSessionsQuietly()
+                    throw e
+                }
+            }
+
+            // A provider can be advertised but reject the graph (NNAPI does
+            // this for QDQ models). Fall back to CPU/XNNPACK instead of failing
+            // the whole engine.
+            var opts = acceleratedOptions()
+            try {
+                openSessions(opts)
+            } catch (e: Exception) {
+                Log.w(TAG, "accelerated providers failed (${e.message}); retrying CPU/XNNPACK")
+                closeSessionsQuietly()
+                opts = cpuOptions()
+                openSessions(opts)
+            }
 
             // Detect VAE output layout by running a dummy inference
             vaeOutputNchw = detectVaeLayout(vae!!, env!!, size = DEFAULT_SIZE)
@@ -241,13 +265,18 @@ object LcmOnnxEngine {
     fun isReady(): Boolean = isReady && unet != null && textEncoder != null && vae != null
 
     fun release() {
+        closeSessionsQuietly()
+        env = null
+        isReady = false
+    }
+
+    /** Close ONNX sessions but keep the environment for a provider retry. */
+    private fun closeSessionsQuietly() {
         try { unet?.close() } catch (_: Exception) { /* cleanup */ }
         try { textEncoder?.close() } catch (_: Exception) { /* cleanup */ }
         try { vae?.close() } catch (_: Exception) { /* cleanup */ }
         try { vaeEncoder?.close() } catch (_: Exception) { /* cleanup */ }
         unet = null; textEncoder = null; vae = null; vaeEncoder = null
-        env = null
-        isReady = false
     }
 
     // ---------- public API ----------
