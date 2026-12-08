@@ -93,6 +93,46 @@ def post_multipart(path, fields, file_name, file_bytes, mime="application/octet-
         return exc.code, exc.read()
 
 
+def png_b64(image) -> str:
+    import base64
+    import io
+
+    buf = io.BytesIO()
+    image.save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def gray_image(b64: str):
+    import base64
+    import io
+
+    from PIL import Image
+
+    return Image.open(io.BytesIO(base64.b64decode(b64))).convert("L")
+
+
+def mask_image(b64: str):
+    from PIL import Image, ImageDraw
+
+    src = Image.open(__import__("io").BytesIO(__import__("base64").b64decode(b64)))
+    mask = Image.new("RGB", src.size, "black")
+    draw = ImageDraw.Draw(mask)
+    draw.rectangle(
+        [src.width // 4, src.height // 4, src.width * 3 // 4, src.height * 3 // 4],
+        fill="white")
+    return mask
+
+
+def text_page():
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", (768, 512), "white")
+    draw = ImageDraw.Draw(img)
+    draw.text((40, 60), "LENSWRIGHT OCR 2026", fill="black")
+    draw.text((40, 140), "Engine verification page", fill="black")
+    return img
+
+
 def http_json(path, payload=None, headers=None, timeout=120):
     data = json.dumps(payload).encode() if payload is not None else None
     req = urllib.request.Request(
@@ -265,6 +305,95 @@ def main() -> int:
     check("jobs endpoint", code == 200 and "jobs" in json.loads(body), str(code))
     code, _, body = http_json("/v1/compatibility")
     check("compatibility endpoint", code == 200 and "summary" in json.loads(body), str(code))
+
+    # Generations (only for installed models)
+    code, _, body = http_json("/v1/models/catalog")
+    installed = {m["id"] for m in json.loads(body)["models"] if m["installed"]} if code == 200 else set()
+    image_b64 = ""
+    if "lcm-sd15-onnx" in installed:
+        code, _, body = http_json(
+            "/v1/images/generations",
+            {"prompt": "a red cube on a white table", "size": "256x256",
+             "steps": 4, "seed": 42, "model": "lcm-sd15-onnx"}, timeout=900)
+        if code == 200:
+            payload = json.loads(body)
+            image_b64 = payload["data"][0]["b64_json"]
+            check("image generation", len(image_b64) > 1000, payload.get("engine", ""))
+        else:
+            check("image generation", False, body[:150].decode("utf-8", "replace"))
+    else:
+        skip("image generation", "lcm-sd15-onnx not installed")
+
+    if image_b64:
+        code, _, body = http_json(
+            "/v1/images/harmonize", {"image": image_b64, "prompt": "soft studio light"},
+            timeout=900)
+        check("harmonize", code == 200 and bool(json.loads(body).get("image"))
+              if code == 200 else False, str(code))
+
+        if "realesrgan-x4plus-ncnn" in installed:
+            code, _, body = http_json(
+                "/v1/images/upscale", {"image": image_b64, "scale": 2}, timeout=900)
+            check("upscale (NCNN)", code == 200 and bool(json.loads(body).get("image"))
+                  if code == 200 else False, str(code))
+        else:
+            skip("upscale", "realesrgan-x4plus-ncnn not installed")
+
+        if "deoldify-artistic" in installed:
+            code, _, body = http_json(
+                "/v1/images/colorize", {"image": png_b64(gray_image(image_b64))}, timeout=900)
+            check("colorize", code == 200 and bool(json.loads(body).get("image"))
+                  if code == 200 else False, str(code))
+        else:
+            skip("colorize", "deoldify-artistic not installed")
+
+        def check_encoder_op(label, code, body):
+            # These need a VAE encoder inside the image model. The installed
+            # models either lack it (lcm-sd15) or carry an INT8 UNet that ORT
+            # Android cannot run, so report a skip with the real reason.
+            if code == 503 and b"vae_encoder" in body:
+                skip(label, "installed image model has no vae_encoder")
+            elif code == 503 and b"ConvInteger" in body:
+                skip(label, "installed image model needs a QDQ-converted UNet")
+            else:
+                check(label, code == 200, str(code))
+
+        code, _, body = http_json(
+            "/v1/images/inpaint",
+            {"image": image_b64, "mask": png_b64(mask_image(image_b64)),
+             "prompt": "a blue ball", "width": 256, "height": 256, "steps": 4},
+            timeout=900)
+        check_encoder_op("inpaint", code, body)
+
+        code, _, body = http_json(
+            "/v1/images/outpaint",
+            {"image": image_b64, "prompt": "continue the scene", "margin": 0.1, "steps": 4},
+            timeout=900)
+        check_encoder_op("outpaint", code, body)
+
+        code, body = post_multipart(
+            "/v1/images/edits",
+            {"prompt": "make it warmer", "strength": "0.5", "size": "256x256"},
+            "in.png", __import__("base64").b64decode(image_b64), "image/png")
+        check_encoder_op("edits (img2img)", code, body)
+
+    if "xiaomi-ocr-0" in installed:
+        code, body = post_multipart(
+            "/v1/images/ocr", {"language": "en", "model": "xiaomi-ocr-0"},
+            "page.png", __import__("base64").b64decode(png_b64(text_page())), "image/png")
+        text = json.loads(body).get("text", "") if code == 200 else ""
+        check("OCR", code == 200 and len(text.strip()) > 3, text[:80])
+    else:
+        skip("OCR", "xiaomi-ocr-0 not installed")
+
+    if "smolvlm2-500m-gguf" in installed and image_b64:
+        code, _, body = http_json(
+            "/v1/images/caption", {"image": image_b64, "prompt": "Describe briefly."},
+            timeout=900)
+        caption = json.loads(body).get("caption", "") if code == 200 else ""
+        check("caption (VLM)", code == 200 and len(caption.strip()) > 3, caption[:80])
+    else:
+        skip("caption (VLM)", "smolvlm2-500m-gguf not installed")
 
     # Speech
     if args.speech:
