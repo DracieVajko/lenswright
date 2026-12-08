@@ -87,6 +87,12 @@ object LcmOnnxEngine {
             fun baseOptions(): OrtSession.SessionOptions =
                 OrtSession.SessionOptions().apply {
                     try { setIntraOpNumThreads(threads) } catch (_: Exception) { /* cleanup */ }
+                    // One heavy run at a time: inter-op parallelism only adds
+                    // scheduling overhead and memory.
+                    try { setInterOpNumThreads(PerformancePolicy.interOpThreads()) } catch (_: Exception) { /* cleanup */ }
+                    try {
+                        setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL)
+                    } catch (_: Exception) { /* cleanup */ }
                     try { setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT) } catch (_: Exception) { /* cleanup */ }
                 }
 
@@ -132,7 +138,7 @@ object LcmOnnxEngine {
 
                 if (!providerOk) {
                     try {
-                        opts.addXnnpack(java.util.HashMap())
+                        opts.addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
                         Log.i(TAG, "XNNPACK provider enabled (CPU fallback)")
                     } catch (e: Exception) {
                         Log.w(TAG, "XNNPACK unavailable: ${e.message}")
@@ -144,7 +150,7 @@ object LcmOnnxEngine {
 
             fun cpuOptions(): OrtSession.SessionOptions {
                 val opts = baseOptions()
-                try { opts.addXnnpack(java.util.HashMap()) } catch (_: Exception) { /* plain CPU */ }
+                try { opts.addXnnpack(mapOf("intra_op_num_threads" to threads.toString())) } catch (_: Exception) { /* plain CPU */ }
                 return opts
             }
 
@@ -854,10 +860,8 @@ object LcmOnnxEngine {
  * Hardware capability detection for adaptive configuration.
  */
 object HardwareProfile {
-    fun optimalThreads(ctx: Context): Int {
-        val cores = Runtime.getRuntime().availableProcessors()
-        return cores.coerceIn(1, 8).let { if (it > 1) it - 1 else 1 }.coerceAtMost(8)
-    }
+    fun optimalThreads(ctx: Context): Int =
+        PerformancePolicy.threads(Runtime.getRuntime().availableProcessors())
 
     fun maxImageSize(ctx: Context): Int {
         val ramMb = (Runtime.getRuntime().maxMemory() / 1024 / 1024).toInt()
