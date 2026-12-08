@@ -22,8 +22,8 @@ android {
         applicationId = "eu.odysseus.diffusion"
         minSdk = 29
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.9.0"
+        versionCode = 3
+        versionName = "0.9.1"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
