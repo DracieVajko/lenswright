@@ -3101,7 +3101,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
 
 // If the requested whisper size is not installed, use the smallest installed
 // audio model (fast) — otherwise every default request would hit 503.
-        val installedAudio = downloader.allAssets()
+        val installedAudio = (downloader.allAssets() + downloader.orphanAssets())
             .filter { it.kind == "audio" && downloader.isReady(it.id) }
         val effectiveModel = when {
             downloader.isReady(modelAsset) -> modelAsset
