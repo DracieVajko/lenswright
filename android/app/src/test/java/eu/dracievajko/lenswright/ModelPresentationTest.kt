@@ -21,8 +21,8 @@ class ModelPresentationTest {
         val turbo = ModelCatalog.find("whisper-large-v3-turbo")!!
         assertEquals("FP16", turbo.quant)
         assertEquals("gguf", turbo.format)
-        val q5 = ModelCatalog.find("whisper-large-v3-turbo-q5_0")!!
-        assertEquals("Q5_0", q5.quant)
+        val q8 = ModelCatalog.find("whisper-large-v3-turbo-q8_0")!!
+        assertEquals("Q8_0", q8.quant)
         val liquid = ModelCatalog.find("liquid-fusion-vl-2b")!!
         assertEquals("Q4_K_M", liquid.quant)
     }
