@@ -105,6 +105,42 @@ object ModelCatalog {
             files = listOf(ggml("tiny", 74, "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21")),
             note = "Lowest-memory fallback; accuracy is limited, especially for Slovak.",
         ),
+        ModelAsset(
+            id = "whisper-large-v3-turbo-q8_0", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Large v3 Turbo q8_0 — 874 MB, near-lossless",
+            files = listOf(ggml("large-v3-turbo-q8_0", 874, "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1")),
+            note = "Better accuracy than q5_0 with ~60% more size; good balance on 8 GB+ phones.",
+        ),
+        ModelAsset(
+            id = "whisper-large-v3-q5_0", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Large v3 q5_0 — 1081 MB, smaller large-v3",
+            files = listOf(ggml("large-v3-q5_0", 1081, "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1")),
+            note = "Quantized large-v3; less RAM than the full 2.95 GB model.",
+        ),
+        ModelAsset(
+            id = "whisper-medium-q5_0", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Medium q5_0 — 539 MB",
+            files = listOf(ggml("medium-q5_0", 539, "19fea4b380c3a618ec4723c3eef2eb785ffba0d0538cf43f8f235e7b3b34220f")),
+            note = "Quantized medium: most of medium's accuracy at a third of its size.",
+        ),
+        ModelAsset(
+            id = "whisper-small-q8_0", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Small q8_0 — 264 MB",
+            files = listOf(ggml("small-q8_0", 264, "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f")),
+            note = "Near-lossless small; fits 4–6 GB phones better than the full small.",
+        ),
+        ModelAsset(
+            id = "whisper-base-q8_0", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Base q8_0 — 81 MB",
+            files = listOf(ggml("base-q8_0", 81, "c577b9a86e7e048a0b7eada054f4dd79a56bbfa911fbdacf900ac5b567cbb7d9")),
+            note = "Low-memory option with better accuracy than base f16 at half the size.",
+        ),
+        ModelAsset(
+            id = "whisper-tiny-q8_0", kind = "audio", engine = "whisper.cpp",
+            label = "Whisper Tiny q8_0 — 43 MB",
+            files = listOf(ggml("tiny-q8_0", 43, "c2085835d3f50733e2ff6e4b41ae8a2b8d8110461e18821b09a15c40c42d1cca")),
+            note = "Smallest usable option; low accuracy for Slovak.",
+        ),
     )
 
     /**
@@ -284,6 +320,12 @@ private val ocr: List<ModelAsset> = listOf(
         "whisper-small" to ("FP16" to "gguf"),
         "whisper-base" to ("FP16" to "gguf"),
         "whisper-tiny" to ("FP16" to "gguf"),
+        "whisper-large-v3-turbo-q8_0" to ("Q8_0" to "gguf"),
+        "whisper-large-v3-q5_0" to ("Q5_0" to "gguf"),
+        "whisper-medium-q5_0" to ("Q5_0" to "gguf"),
+        "whisper-small-q8_0" to ("Q8_0" to "gguf"),
+        "whisper-base-q8_0" to ("Q8_0" to "gguf"),
+        "whisper-tiny-q8_0" to ("Q8_0" to "gguf"),
         "liquid-fusion-vl-2b" to ("Q4_K_M" to "gguf"),
         "smolvlm2-500m-gguf" to ("Q8_0" to "gguf"),
         "gemma4-e2b-gguf" to ("Q4_0" to "gguf"),

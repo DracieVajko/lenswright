@@ -1,5 +1,10 @@
 package eu.dracievajko.lenswright
 
+/** Spinner row that shows a friendly label while carrying the real model id. */
+data class SpinnerItem(val id: String, val label: String) {
+    override fun toString(): String = label
+}
+
 /** Installed-only model choices for local, remote and auto connection modes. */
 object ModelPicker {
     data class ModelChoice(
@@ -30,7 +35,7 @@ object ModelPicker {
         }
         if (normalized != "remote") {
             local.filter { isReady(it.id) }.forEach {
-                choices.putIfAbsent(it.id, ModelChoice(it.id, it.label, true))
+                choices.putIfAbsent(it.id, ModelChoice(it.id, it.title, true))
             }
         }
         val list = choices.values.toList()

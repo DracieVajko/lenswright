@@ -872,7 +872,8 @@ class MainActivity : AppCompatActivity() {
         Thread {
             try {
                 LiveCapture.attach(this@MainActivity)
-                val model = spinnerLiveModel.selectedItem?.toString()?.takeIf { it.isNotBlank() }
+                val model = (spinnerLiveModel.selectedItem as? SpinnerItem)?.id
+                    ?.takeIf { it.isNotBlank() }
                     ?: (downloader.allAssets().filter { it.kind == "audio" }.firstOrNull()?.id ?: "whisper-tiny")
                 val lang = spinnerLiveLang.selectedItem?.toString()?.takeIf { it.isNotBlank() } ?: "auto"
                 val sources = mutableListOf<String>()
@@ -1090,7 +1091,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshAudioModels() {
         val local = downloader.allAssets().filter { it.kind == "audio" }
         val mode = AppConfig.connectionMode
-        val previous = spinnerModel.selectedItem?.toString()
+        val previous = (spinnerModel.selectedItem as? SpinnerItem)?.id
         if (mode == "local") {
             applyAudioPicker(ModelPicker.build(local, emptyList(), mode, { downloader.isReady(it) }, previous))
             return
@@ -1102,8 +1103,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyAudioPicker(result: ModelPicker.PickerResult) {
-        val items = if (result.empty) listOf(getString(R.string.label_no_installed_model))
-        else result.choices.map { it.id }
+        val items = if (result.empty) listOf(SpinnerItem("", getString(R.string.label_no_installed_model)))
+        else result.choices.map { SpinnerItem(it.id, it.label) }
         spinnerModel.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, items)
         spinnerLiveModel.adapter = android.widget.ArrayAdapter(
@@ -2693,7 +2694,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun runTranscribe() {
         val uri = audioUri ?: run { toast("Pick or record an audio file first"); return }
-        val model = spinnerModel.selectedItem?.toString() ?: ""
+        val model = (spinnerModel.selectedItem as? SpinnerItem)?.id ?: ""
         val lang = spinnerLang.selectedItem?.toString() ?: "sk"
         val output = OutputChoices.value(spinnerOutput.selectedItem?.toString() ?: "both")
         val responseFormat = if (output == "both") "json" else output

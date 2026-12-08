@@ -32,6 +32,20 @@ class ModelCatalogNewAssetsTest {
     }
 
     @Test
+    fun quantizedWhisperVariantsHavePinnedHashes() {
+        val ids = listOf(
+            "whisper-large-v3-turbo-q8_0", "whisper-large-v3-q5_0",
+            "whisper-medium-q5_0", "whisper-small-q8_0",
+            "whisper-base-q8_0", "whisper-tiny-q8_0")
+        for (id in ids) {
+            val asset = ModelCatalog.find(id)
+            assertEquals("$id missing", true, asset != null)
+            assertEquals("$id hash", 64, asset!!.sha256.length)
+            assertEquals("$id engine", "whisper.cpp", asset.engine)
+        }
+    }
+
+    @Test
     fun liquidFusionHasTwoFilesAndNoRuntimeClaim() {
         val asset = ModelCatalog.find("liquid-fusion-vl-2b")!!
         assertEquals(2, asset.files.size)
