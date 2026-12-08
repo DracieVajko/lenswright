@@ -103,5 +103,10 @@ scorecard.png
 # Personal model keep-list (user-specific)
 MODELS-KEEP.md
 
-# Optional FFmpeg CLI fetched by android/tools/fetch_ffmpeg.ps1 (48 MB, own licence)
+# Optional FFmpeg CLI fetched by android/tools/fetch_ffmpeg.ps1 (15 MB, LGPL)
 android/app/src/main/jniLibs/
+
+# Release signing (keystore lives outside the repo)
+android/keystore.properties
+*.jks
+*.keystore
