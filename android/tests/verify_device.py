@@ -307,6 +307,15 @@ def main() -> int:
     code, _, body = http_json("/v1/compatibility")
     check("compatibility endpoint", code == 200 and "summary" in json.loads(body), str(code))
 
+    if "xiaomi-ocr-0" in installed:
+        code, body = post_multipart(
+            "/v1/images/ocr", {"language": "en", "model": "xiaomi-ocr-0"},
+            "page.png", __import__("base64").b64decode(png_b64(text_page())), "image/png")
+        text = json.loads(body).get("text", "") if code == 200 else ""
+        check("OCR", code == 200 and len(text.strip()) > 3, text[:80])
+    else:
+        skip("OCR", "xiaomi-ocr-0 not installed")
+
     # Generations (only for installed models)
     code, _, body = http_json("/v1/models/catalog")
     installed = {m["id"] for m in json.loads(body)["models"] if m["installed"]} if code == 200 else set()
@@ -378,15 +387,6 @@ def main() -> int:
             "in.png", __import__("base64").b64decode(image_b64), "image/png",
             file_field="image")
         check_encoder_op("edits (img2img)", code, body)
-
-    if "xiaomi-ocr-0" in installed:
-        code, body = post_multipart(
-            "/v1/images/ocr", {"language": "en", "model": "xiaomi-ocr-0"},
-            "page.png", __import__("base64").b64decode(png_b64(text_page())), "image/png")
-        text = json.loads(body).get("text", "") if code == 200 else ""
-        check("OCR", code == 200 and len(text.strip()) > 3, text[:80])
-    else:
-        skip("OCR", "xiaomi-ocr-0 not installed")
 
     if "smolvlm2-500m-gguf" in installed and image_b64:
         code, _, body = http_json(

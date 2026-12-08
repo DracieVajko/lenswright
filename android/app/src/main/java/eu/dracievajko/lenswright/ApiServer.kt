@@ -3289,6 +3289,12 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
         if (prev == "image") EngineRelease.releaseLcm()
         EngineRelease.releaseColorize()
         manager.unload("ocr")
+        // The OCR runtime aborts natively when memory is tight (SIGABRT, not
+        // catchable). Release every remaining native session and collect
+        // before it starts, and let the caller's requireMemory() refuse
+        // honestly if the device is still short.
+        EngineRelease.releaseAll()
+        Runtime.getRuntime().gc()
     }
 
 
