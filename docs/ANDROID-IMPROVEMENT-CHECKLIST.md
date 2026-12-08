@@ -30,7 +30,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 - [x] Resource budget before loading a model (`ResourceBudget`, used by the memory gate)
 - [ ] Thermal throttling state surfaced in UI
 - [ ] Provider diagnostics (why NNAPI/QNN was not used)
-- [~] Optional FFmpeg binary: pinned fetch script + packaging path done; on-device execution pending a connected phone
+- [x] Optional FFmpeg binary: pinned fetch script; verified on device (ffmpeg 9.1, WAV → MP3)
 - [ ] More MediaCodec operations
 - [!] Real per-SoC benchmarks (needs device)
 
@@ -72,3 +72,4 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 | 2026-12-07 | `:app:testDebugUnitTest :app:assembleDebug` | BUILD SUCCESSFUL |
 | 2026-12-07 | `:app:lintDebug` | BUILD SUCCESSFUL, 0 errors, 322 warnings |
 | 2026-12-07 | `ServerModeTest`, `JobStoreTest`, `ModelPresentationTest` | PASS |
+| 2026-12-08 | `android/tests/verify_device.py` on vivo V2415 | 6/6 PASS: install, health, 12-item sidebar, ffmpeg -version, WAV→MP3, transcription |

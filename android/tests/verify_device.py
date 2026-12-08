@@ -145,11 +145,15 @@ def main() -> int:
     adb("forward", f"tcp:{PORT}", "tcp:8101")
     check("server answers /healthz", wait_health())
 
-    # Sidebar
+    # Sidebar (wake the screen first: uiautomator dumps whatever is visible)
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+    adb("shell", "wm", "dismiss-keyguard")
+    adb("shell", "am", "start", "-n", ACTIVITY)
+    time.sleep(3)
     root = dump_ui()
     menu = next((n for n in root.iter()
                  if n.get("resource-id", "").endswith("btnMenu")), None)
-    if menu:
+    if menu is not None:
         m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", menu.get("bounds", ""))
         a, b, c, d = map(int, m.groups())
         adb("shell", "input", "tap", str((a + c) // 2), str((b + d) // 2))
