@@ -2132,23 +2132,25 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     return@post
                 }
                 val t0 = System.currentTimeMillis()
-                val caption = withContext(heavyDispatcher) {
-                    if (!SmolVlmEngine.isReady()) {
-                        requireMemory(900, "the SmolVLM engine")
-                        manager.setLoading(modelId, true)
-                        try {
-                            if (!SmolVlmEngine.init(ctx, downloader.modelDir(modelId))) {
-                                throw ModelWillNotLoadError("SmolVLM llama.cpp init failed: " + SmolVlmEngine.lastError, -1, -1)
-                            }
-                        } finally {
-                            manager.setLoading(modelId, false)
-                        }
-                    }
-                    SmolVlmEngine.caption(src, req.prompt, req.max_tokens)
+                // The VLM runs in :native so its native aborts cannot kill this
+                // server process. Images travel as a file, not binder bytes.
+                val imageFile = File(ctx.cacheDir, "vlm_${System.nanoTime()}.png")
+                java.io.FileOutputStream(imageFile).use {
+                    src.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                 }
                 src.recycle()
-                if (caption == null) {
-                    throw ModelWillNotLoadError("VLM caption failed: " + SmolVlmEngine.lastError, -1, -1)
+                val caption = try {
+                    withContext(heavyDispatcher) {
+                        val reply = NativeWorkerClient.caption(
+                            ctx, imageFile, downloader.modelDir(modelId),
+                            req.prompt, req.max_tokens)
+                        if (!reply.ok) {
+                            throw ModelWillNotLoadError("VLM worker failed: ${reply.error}", -1, -1)
+                        }
+                        reply.text
+                    }
+                } finally {
+                    imageFile.delete()
                 }
                 val elapsed = (System.currentTimeMillis() - t0) / 1000.0
                 call.respond(jsonOf(
@@ -2251,17 +2253,26 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         // than NEEDED_MB free, still attempt with MIN_NEEDED_MB
                         // so low-RAM phones can run OCR (honest 503 only when
                         // critically starved).
-                        val avail = availableMb()
-                        val needed = XiaomiOcrEngine.effectiveNeededMb(avail)
-                        requireMemory(needed, "the Xiaomi-OCR-0 engine")
                         val png = XiaomiOcrEngine.prep(bytes)
                         if (png == null) null
-                        else XiaomiOcrEngine.run(
-                            File(downloader.modelDir(XiaomiOcrEngine.MODEL_ID), XiaomiOcrEngine.MODEL_FILE),
-                            png,
-                            XiaomiOcrEngine.prompt(language),
-                            cacheDir = File(ctx.cacheDir, "litertlm-ocr"),
-                        )
+                        else {
+                            // The engine lives in :native; its memory is not this
+                            // process's heap and a native abort only kills the worker.
+                            val pngFile = File(ctx.cacheDir, "ocr_${System.nanoTime()}.png")
+                            pngFile.writeBytes(png)
+                            try {
+                                val reply = NativeWorkerClient.ocr(
+                                    ctx, pngFile, downloader.modelDir(XiaomiOcrEngine.MODEL_ID),
+                                    XiaomiOcrEngine.prompt(language),
+                                    XiaomiOcrEngine.DEFAULT_MAX_OUTPUT_TOKENS,
+                                )
+                                if (!reply.ok) throw ModelWillNotLoadError(
+                                    "OCR worker failed: ${reply.error}", -1, -1)
+                                reply.text
+                            } finally {
+                                pngFile.delete()
+                            }
+                        }
                     }
                 } catch (t: Throwable) {
                     if (t is ModelWillNotLoadError) throw t
@@ -2517,24 +2528,23 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     return@post
                 }
                 val t0 = System.currentTimeMillis()
-                val answer = withContext(heavyDispatcher) {
-                    if (!SmolVlmEngine.isReady()) {
-                        requireMemory(900, "the SmolVLM engine")
-                        manager.setLoading("smolvlm2-500m-gguf", true)
-                        try {
-                            if (!SmolVlmEngine.init(ctx, downloader.modelDir("smolvlm2-500m-gguf"))) {
-                                throw ModelWillNotLoadError(
-                                    "SmolVLM llama.cpp init failed: " + SmolVlmEngine.lastError, -1, -1)
-                            }
-                        } finally {
-                            manager.setLoading("smolvlm2-500m-gguf", false)
-                        }
-                    }
-                    SmolVlmEngine.caption(src, prompt.ifEmpty { "Describe the image in detail." }, maxTokens)
+                val imageFile = File(ctx.cacheDir, "vlm_${System.nanoTime()}.png")
+                java.io.FileOutputStream(imageFile).use {
+                    src.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                 }
                 src.recycle()
-                if (answer == null) {
-                    throw ModelWillNotLoadError("vlm chat failed: " + SmolVlmEngine.lastError, -1, -1)
+                val answer = try {
+                    withContext(heavyDispatcher) {
+                        val reply = NativeWorkerClient.caption(
+                            ctx, imageFile, downloader.modelDir("smolvlm2-500m-gguf"),
+                            prompt.ifEmpty { "Describe the image in detail." }, maxTokens)
+                        if (!reply.ok) {
+                            throw ModelWillNotLoadError("VLM worker failed: ${reply.error}", -1, -1)
+                        }
+                        reply.text
+                    }
+                } finally {
+                    imageFile.delete()
                 }
                 val chatId = "chatcmpl-" + UUID.randomUUID().toString().replace("-", "").take(12)
                 val created = System.currentTimeMillis() / 1000
