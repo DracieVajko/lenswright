@@ -203,6 +203,18 @@ object ModelCatalog {
             runtimeAvailable = true,
         ),
         ModelAsset(
+            id = "smolvlm2-2.2b-gguf", kind = "vlm", engine = "llama.cpp",
+            label = "SmolVLM2 2.2B Instruct Q4_K_M + mmproj Q8_0 — 1.7 GB",
+            files = listOf(
+                ModelFile("SmolVLM2-2.2B-Instruct-Q4_K_M.gguf",
+                    "https://huggingface.co/ggml-org/SmolVLM2-2.2B-Instruct-GGUF/resolve/main/SmolVLM2-2.2B-Instruct-Q4_K_M.gguf", 1112, "0cf76814555b8665149075b74ab6b5c1d428ea1d3d01c1918c12012e8d7c9f58"),
+                ModelFile("mmproj-SmolVLM2-2.2B-Instruct-Q8_0.gguf",
+                    "https://huggingface.co/ggml-org/SmolVLM2-2.2B-Instruct-GGUF/resolve/main/mmproj-SmolVLM2-2.2B-Instruct-Q8_0.gguf", 592, "ae07ea1facd07dd3230c4483b63e8cda96c6944ad2481f33d531f79e892dd024"),
+            ),
+            note = "Larger SmolVLM2 for better captions/chat. Needs 8 GB+ free RAM; the same bundled llama.cpp runtime, not load-validated on the V2415.",
+            runtimeAvailable = true,
+        ),
+        ModelAsset(
             id = "liquid-fusion-vl-2b", kind = "vlm", engine = "llama.cpp",
             label = "Liquid Fusion VL 2B Q4_K_M + mmproj — 1.41 GB (runtime pending)",
             files = listOf(
@@ -292,6 +304,7 @@ private val ocr: List<ModelAsset> = listOf(
         "whisper-tiny-q8_0" to ("Q8_0" to "gguf"),
         "liquid-fusion-vl-2b" to ("Q4_K_M" to "gguf"),
         "smolvlm2-500m-gguf" to ("Q8_0" to "gguf"),
+        "smolvlm2-2.2b-gguf" to ("Q4_K_M" to "gguf"),
         "gemma4-e2b-gguf" to ("Q4_0" to "gguf"),
         "xiaomi-ocr-0" to ("INT8" to "litertlm"),
         "lcm-dreamshaper-int8-onnx" to ("INT8" to "onnx"),

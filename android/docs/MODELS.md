@@ -45,6 +45,7 @@ memory differ. The large variants are not load-validated on the V2415 yet.
 | Asset | Size | Status |
 |---|---:|---|
 | `smolvlm2-500m-gguf` + mmproj | 520 MB | Runtime bundled (`libsmolvlm_jni`); not installed on the test device, so caption/chat is unverified there |
+| `smolvlm2-2.2b-gguf` + mmproj | 1.7 GB | Larger VLM for 8 GB+ phones; same runtime, not load-validated |
 | `liquid-fusion-vl-2b` + mmproj | 1.41 GB | **Runtime pending** (upstream LFM3-VL support in review) |
 | `gemma4-e2b-gguf` | 3.2 GB | Text only; `GemmaLib` native handles are a stub, so post-processing uses HTTP `LlmClient` instead |
 
