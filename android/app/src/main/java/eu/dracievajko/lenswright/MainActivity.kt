@@ -2382,9 +2382,18 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val slots = lesSlots.text.toString().toIntOrNull() ?: MiniCpmArgs.DEFAULT_SLOTS
-            btnLesRun.isEnabled = false
-            lesOutput.text = "Running $modelId (slots=$slots, first load can take minutes)…"
-            Thread {
+            // This is an experiment with a 16.6 GB model behind it; on the
+            // test phone it has already caused a device restart.
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Run the LES experiment?")
+                .setMessage(
+                    "Loads $modelId (slots=$slots). First load can take minutes and " +
+                        "the engine has restarted a test phone before. Keep the phone " +
+                        "plugged in and don't run it unattended.")
+                .setPositiveButton("Run") { _, _ ->
+                    btnLesRun.isEnabled = false
+                    lesOutput.text = "Running $modelId (slots=$slots, first load can take minutes)…"
+                    Thread {
                 val result = MiniCpmEngine.generate(
                     ctx = this,
                     modelDir = downloader.modelDir(modelId),
@@ -2405,7 +2414,10 @@ class MainActivity : AppCompatActivity() {
                         "error: ${result.error}\n${result.text}"
                     }
                 }
-            }.start()
+                    }.start()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
         }
         findViewById<MaterialButton>(R.id.btnToolsAudio).setOnClickListener {
             toolsOp = "audio"
