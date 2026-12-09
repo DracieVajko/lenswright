@@ -158,9 +158,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var voiceStatus: TextView
     private lateinit var btnCloneVoice: MaterialButton
     private lateinit var cloneStatus: TextView
-    private lateinit var scultaScript: EditText
-    private lateinit var btnScultaRun: MaterialButton
-    private lateinit var scultaStatus: TextView
     private var voiceRefUri: android.net.Uri? = null
     private var ttsPlayer: android.media.MediaPlayer? = null
     private val voiceLangList = listOf("sk", "en", "cs", "de", "pl", "hu", "uk", "es", "fr", "it")
@@ -516,9 +513,6 @@ class MainActivity : AppCompatActivity() {
         voiceStatus = findViewById(R.id.voiceStatus)
         btnCloneVoice = findViewById(R.id.btnCloneVoice)
         cloneStatus = findViewById(R.id.cloneStatus)
-        scultaScript = findViewById(R.id.scultaScript)
-        btnScultaRun = findViewById(R.id.btnScultaRun)
-        scultaStatus = findViewById(R.id.scultaStatus)
         btnAddTask = findViewById(R.id.btnAddTask)
         tasksContainer = findViewById(R.id.tasksContainer)
         tasksEmpty = findViewById(R.id.tasksEmpty)
@@ -2203,41 +2197,6 @@ class MainActivity : AppCompatActivity() {
         btnCloneVoice.setOnClickListener {
             ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_clone_voice", "clicked")
             openDocument("audio/*", "Recordings", pickVoiceRef)
-        }
-        btnScultaRun.setOnClickListener {
-            val script = scultaScript.text.toString().trim()
-            if (script.isEmpty()) { toast("Enter a Sculta script"); return@setOnClickListener }
-            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_sculta_run", "clicked")
-            scultaStatus.text = "building…"
-            btnScultaRun.isEnabled = false
-            Thread {
-                val payload = org.json.JSONObject().put("script", script).toString()
-                val resp = httpPostJson("${activeBaseUrl()}/v1/3d/eval", payload)
-                handler.post {
-                    btnScultaRun.isEnabled = true
-                    if (resp == null) {
-                        scultaStatus.text = "error: no response"
-                        return@post
-                    }
-                    try {
-                        val j = org.json.JSONObject(resp)
-                        if (j.has("error")) {
-                            scultaStatus.text = "error: ${j.optString("error")} " +
-                                j.optString("reason")
-                        } else {
-                            val outs = j.optJSONArray("outputs")
-                            val paths = (0 until (outs?.length() ?: 0)).mapNotNull {
-                                outs?.optJSONObject(it)?.optString("path")
-                            }
-                            scultaStatus.text = (if (j.optBoolean("ok")) "OK" else "FAILED") +
-                                "\n" + j.optString("stdout") +
-                                (if (paths.isNotEmpty()) "\noutputs: " + paths.joinToString() else "")
-                        }
-                    } catch (e: Exception) {
-                        scultaStatus.text = resp.take(500)
-                    }
-                }
-            }.start()
         }
         btnLiveStart.setOnClickListener { beginLiveStart() }
         btnLiveStop.setOnClickListener {
