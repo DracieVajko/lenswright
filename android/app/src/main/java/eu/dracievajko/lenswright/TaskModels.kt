@@ -17,19 +17,23 @@ object TaskKind {
     const val COLORIZE = "colorize"
     const val OCR = "ocr"
     const val CAPTION = "caption"
+    const val EDIT = "edit"
+    const val SPEAK = "speak"
 
     /** Kinds that read a folder instead of generating from a prompt. */
-    val folderKinds = setOf(TRANSCRIBE, UPSCALE, COLORIZE, OCR, CAPTION)
+    val folderKinds = setOf(TRANSCRIBE, UPSCALE, COLORIZE, OCR, CAPTION, EDIT)
 
-    val all = listOf(TRANSCRIBE, IMAGE, UPSCALE, COLORIZE, OCR, CAPTION)
+    val all = listOf(TRANSCRIBE, IMAGE, EDIT, UPSCALE, COLORIZE, OCR, CAPTION, SPEAK)
 
     fun label(kind: String): String = when (kind) {
         TRANSCRIBE -> "Transcribe audio"
         IMAGE -> "Generate image"
+        EDIT -> "Edit images (img2img)"
         UPSCALE -> "Upscale images"
         COLORIZE -> "Colorize photos"
         OCR -> "Read text (OCR)"
         CAPTION -> "Describe images (VLM)"
+        SPEAK -> "Speak text (TTS)"
         else -> kind
     }
 
@@ -39,11 +43,14 @@ object TaskKind {
         CAPTION -> "vlm"
         COLORIZE -> "colorize"
         UPSCALE -> "upscale"
-        IMAGE -> "image"
+        IMAGE, EDIT -> "image"
         else -> "audio"
     }
 
     fun needsFolder(kind: String): Boolean = kind in folderKinds
+
+    /** System TTS runs without an installed model. */
+    fun needsModel(kind: String): Boolean = kind != SPEAK
 }
 
 /**

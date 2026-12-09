@@ -2822,46 +2822,15 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         } else java.util.Locale(localeCode)
 
         val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val initLatch = java.util.concurrent.CountDownLatch(1)
-            var initStatus = -1
-            val tts = android.speech.tts.TextToSpeech(ctx) { status -> initStatus = status; initLatch.countDown() }
-            initLatch.await(10, java.util.concurrent.TimeUnit.SECONDS)
-            if (initStatus != android.speech.tts.TextToSpeech.SUCCESS) {
-                tts.shutdown()
-                return@withContext null
-            }
-            val avail = tts.isLanguageAvailable(locale)
-            if (avail < android.speech.tts.TextToSpeech.LANG_AVAILABLE) {
-                tts.shutdown()
-                return@withContext null
-            }
-            tts.language = locale
-            tts.setSpeechRate(speed.coerceIn(0.5f, 2.0f))
-            val outFile = java.io.File(ctx.cacheDir, "lenswright_tts_${System.nanoTime()}.wav")
-            val synthLatch = java.util.concurrent.CountDownLatch(1)
-            var synthOk = false
-            tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) { synthOk = true; synthLatch.countDown() }
-                @Deprecated("deprecated")
-                override fun onError(utteranceId: String?) { synthLatch.countDown() }
-                override fun onError(utteranceId: String?, errorCode: Int) { synthLatch.countDown() }
-            })
-            val params = android.os.Bundle()
-            val res = tts.synthesizeToFile(input, params, outFile, "lenswright-tts")
-            if (res != android.speech.tts.TextToSpeech.SUCCESS) {
-                tts.shutdown()
-                return@withContext null
-            }
-            synthLatch.await(120, java.util.concurrent.TimeUnit.SECONDS)
-            tts.shutdown()
-            if (!synthOk || !outFile.isFile || outFile.length() <= 0) null
-            else outFile.readBytes().also { outFile.delete() }
+            SystemTts.synthesize(ctx, input, localeCode, speed)
         }
 
         if (bytes == null) {
             call.respond(io.ktor.http.HttpStatusCode.ServiceUnavailable,
-                jsonOf("error" to "TTS not available for language $localeCode on this device"))
+                jsonOf(
+                    "error" to "TTS not available for language $localeCode on this device",
+                    "detail" to SystemTts.lastError,
+                ))
             return
         }
         call.respond(io.ktor.http.content.ByteArrayContent(bytes, io.ktor.http.ContentType.parse("audio/wav")))

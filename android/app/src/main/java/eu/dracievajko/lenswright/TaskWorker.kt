@@ -99,9 +99,23 @@ class TaskWorker(
     private fun runTask(task: ScheduledTask): RunOutcome = when (task.kind) {
         TaskKind.IMAGE -> runImageTask(task)
         TaskKind.TRANSCRIBE -> runTranscribeTask(task)
-        TaskKind.UPSCALE, TaskKind.COLORIZE, TaskKind.OCR, TaskKind.CAPTION ->
-            runImageFolderTask(task)
+        TaskKind.SPEAK -> runSpeakTask(task)
+        TaskKind.UPSCALE, TaskKind.COLORIZE, TaskKind.OCR, TaskKind.CAPTION,
+        TaskKind.EDIT -> runImageFolderTask(task)
         else -> RunOutcome("error: unsupported task kind '${task.kind}'")
+    }
+
+    /** Read a text prompt aloud with the device's system TTS. */
+    private fun runSpeakTask(task: ScheduledTask): RunOutcome {
+        if (task.prompt.isBlank()) return RunOutcome("error: text is empty")
+        val bytes = SystemTts.synthesize(
+            applicationContext, task.prompt, task.language, 1.0f,
+        ) ?: return RunOutcome("error: TTS failed: ${SystemTts.lastError}")
+        OutputStore.store(
+            applicationContext, "audio", ".wav", bytes, task.id,
+            mapOf("task" to task.name, "kind" to TaskKind.SPEAK, "text" to task.prompt),
+        )
+        return RunOutcome("spoke ${task.prompt.length} characters")
     }
 
     /** Generate one image from a prompt; no input folder is required. */
@@ -249,6 +263,27 @@ class TaskWorker(
                             RealEsrganNcnnEngine.upscale(bitmap, 2)
                         }
                         ok?.let {
+                            saveBitmap(task, it, TaskSchedule.outputName(name, stamp, "png"))
+                        } ?: false
+                    }
+                    TaskKind.EDIT -> {
+                        val out = NativeLock.withLock {
+                            EngineRelease.releaseLcm()
+                            if (!LcmOnnxEngine.init(ctx, modelDir)) {
+                                throw IllegalStateException(
+                                    "LCM init failed: ${LcmOnnxEngine.lastError}")
+                            }
+                            LcmOnnxEngine.img2img(
+                                source = bitmap,
+                                prompt = task.effectivePrompt(),
+                                negativePrompt = task.negativePrompt,
+                                guidance = task.guidance,
+                                steps = task.steps,
+                                size = maxOf(task.width, task.height).coerceIn(256, 512),
+                                seed = task.seed,
+                            )
+                        }
+                        out?.let {
                             saveBitmap(task, it, TaskSchedule.outputName(name, stamp, "png"))
                         } ?: false
                     }
