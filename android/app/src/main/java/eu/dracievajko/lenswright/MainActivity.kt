@@ -46,7 +46,7 @@ import java.util.Locale
 * VLM / custom) with collapsible sections and real progress, activity log.
  *
 * Downloads are handled by ModelDownloader (own engine, resume, multi-file
-* models) — not DownloadManager, which cannot handle LCM DreamShaper (7 files).
+* models) â€” not DownloadManager, which cannot handle LCM DreamShaper (7 files).
  */
 class MainActivity : AppCompatActivity() {
     private companion object {
@@ -346,7 +346,7 @@ class MainActivity : AppCompatActivity() {
             val bytes = items.sumOf { it.size }
             handler.post {
                 outputsAll = items
-                outputsCount.text = "$count files · ${bytes / 1048576} MB"
+                outputsCount.text = "$count files Â· ${bytes / 1048576} MB"
                 applyOutputsFilter()
             }
         }.start()
@@ -439,7 +439,7 @@ class MainActivity : AppCompatActivity() {
         ConsoleLogger.log(
             ConsoleLogger.Level.INFO,
             "app",
-            "MainActivity created · mode=${AppConfig.connectionMode} host=${AppConfig.remoteHost.ifBlank { "local" }}",
+            "MainActivity created Â· mode=${AppConfig.connectionMode} host=${AppConfig.remoteHost.ifBlank { "local" }}",
         )
         btnClearTranscript = findViewById(R.id.btnClearTranscript)
         btnPickImage = findViewById(R.id.btnPickImage)
@@ -993,7 +993,7 @@ class MainActivity : AppCompatActivity() {
                 serverRunning = true
                 prefs.edit().putBoolean(ServerMode.LAST_RUNNING, true)
                     .putBoolean(ServerMode.STARTED_BY_TASK, false).apply()
-                log("server starting…")
+                log("server startingâ€¦")
             } catch (e: Throwable) {
                 // Background start restrictions: report it instead of crashing.
                 serverRunning = false
@@ -1013,7 +1013,7 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) { null }
             handler.post {
                 findViewById<TextView>(R.id.navHeaderStatus)?.text = if (parsed != null)
-                    "server running · :8101" else "server stopped"
+                    "server running Â· :8101" else "server stopped"
                 if (parsed != null) {
                     serverRunning = true
                     val loaded = parsed.optString("current_model", "")
@@ -1022,10 +1022,10 @@ class MainActivity : AppCompatActivity() {
                     val model = parsed.optString("model", "?")
                     statusTitle.text = getString(R.string.server_running)
                     statusDetail.text = buildString {
-                        append("http://127.0.0.1:8101  ·  device=$device\n")
+                        append("http://127.0.0.1:8101  Â·  device=$device\n")
                         append("default=$model")
                         if (loaded.isNotBlank()) append("  loaded=$loaded")
-                        if (loading) append("  loading…")
+                        if (loading) append("  loadingâ€¦")
                     }
                     btnToggle.text = getString(R.string.btn_stop)
                     btnToggle.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_red)); btnToggle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
@@ -1143,7 +1143,7 @@ class MainActivity : AppCompatActivity() {
             ConsoleLogger.log(
                 ConsoleLogger.Level.INFO,
                 "models",
-                "installed audio models: ${result.choices.joinToString { it.id }} · selected=${result.selectedId}",
+                "installed audio models: ${result.choices.joinToString { it.id }} Â· selected=${result.selectedId}",
             )
         } else {
             transcribeStatus.text = getString(R.string.hint_no_installed_model)
@@ -1250,11 +1250,11 @@ class MainActivity : AppCompatActivity() {
         val host = AppConfig.remoteHost.trim()
         val mode = AppConfig.connectionMode
         textRemoteStatus.text = when (mode) {
-            "remote" -> if (host.isBlank()) "Remote mode — no PC URL set, jobs cannot be forwarded"
-                       else "Remote mode — this PC is the server: $host"
-            "auto" -> if (host.isBlank()) "Auto mode — no PC URL set, phone server only"
-                      else "Auto mode — PC server at $host first, then phone fallback"
-            else -> "Local mode — this phone is the server (offline)"
+            "remote" -> if (host.isBlank()) "Remote mode â€” no PC URL set, jobs cannot be forwarded"
+                       else "Remote mode â€” this PC is the server: $host"
+            "auto" -> if (host.isBlank()) "Auto mode â€” no PC URL set, phone server only"
+                      else "Auto mode â€” PC server at $host first, then phone fallback"
+            else -> "Local mode â€” this phone is the server (offline)"
         }
     }
 
@@ -1299,9 +1299,9 @@ class MainActivity : AppCompatActivity() {
                 val progress = row.findViewById<ProgressBar>(R.id.modelProgress)
 
                 name.text = asset.title
-                val quant = if (asset.quant == "unknown") "" else " · ${asset.quant}"
-                val format = if (asset.format.isBlank()) "" else " · ${asset.format}"
-                meta.text = "${asset.sizeMb} MB$quant$format · ${asset.engine}"
+                val quant = if (asset.quant == "unknown") "" else " Â· ${asset.quant}"
+                val format = if (asset.format.isBlank()) "" else " Â· ${asset.format}"
+                meta.text = "${asset.sizeMb} MB$quant$format Â· ${asset.engine}"
                 action.setOnClickListener {
                     if (downloader.isReady(asset.id)) confirmUninstall(asset) else startDownload(asset)
                 }
@@ -1340,7 +1340,7 @@ class MainActivity : AppCompatActivity() {
             val row = layoutInflater.inflate(R.layout.item_model, body, false)
             row.findViewById<TextView>(R.id.modelName).text = id
             row.findViewById<TextView>(R.id.modelMeta).text =
-                "${downloader.installedSizeMb(id)} MB · removed from the catalogue"
+                "${downloader.installedSizeMb(id)} MB Â· removed from the catalogue"
             row.findViewById<ProgressBar>(R.id.modelProgress).visibility = View.GONE
             val action = row.findViewById<MaterialButton>(R.id.modelAction)
             action.text = "Delete"
@@ -1556,8 +1556,8 @@ class MainActivity : AppCompatActivity() {
                     log("cancelled ${asset.id}")
                     renderModelRow(asset)
                 }
-                meta.text = if (p.state == InstallState.VERIFYING) "verifying…"
-                else "${fmtBytes(p.bytesDone)} / ${fmtBytes(p.bytesTotal)} · ${asset.engine}"
+                meta.text = if (p.state == InstallState.VERIFYING) "verifyingâ€¦"
+                else "${fmtBytes(p.bytesDone)} / ${fmtBytes(p.bytesTotal)} Â· ${asset.engine}"
             }
             ready -> {
                 val mb = downloader.installedSizeMb(asset.id)
@@ -1567,7 +1567,7 @@ class MainActivity : AppCompatActivity() {
                 action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
                 action.setOnClickListener { confirmUninstall(asset) }
                 progress.visibility = ProgressBar.GONE
-                meta.text = "${asset.sizeMb} MB · ${asset.engine} · installed ($mb MB)"
+                meta.text = "${asset.sizeMb} MB Â· ${asset.engine} Â· installed ($mb MB)"
             }
             p?.state == InstallState.FAILED -> {
                 progress.visibility = ProgressBar.GONE
@@ -1576,13 +1576,13 @@ class MainActivity : AppCompatActivity() {
                 action.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent))
                 action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent_on))
                 action.setOnClickListener { startDownload(asset) }
-                meta.text = "${asset.sizeMb} MB · failed: ${p.error.take(70)}"
+                meta.text = "${asset.sizeMb} MB Â· failed: ${p.error.take(70)}"
             }
             !asset.hasSource -> {
                 action.text = "N/A"
                 action.isEnabled = false
                 progress.visibility = ProgressBar.GONE
-                meta.text = "${asset.sizeMb} MB · no source"
+                meta.text = "${asset.sizeMb} MB Â· no source"
             }
             else -> {
                 action.text = if (asset.custom) "Download" else "Install"
@@ -1592,7 +1592,7 @@ class MainActivity : AppCompatActivity() {
                 action.setOnClickListener { startDownload(asset) }
                 progress.visibility = ProgressBar.GONE
                 val badge = if (asset.runsOnDevice) asset.engine else asset.engine + " (experimental)"
-                meta.text = "${asset.sizeMb} MB · $badge"
+                meta.text = "${asset.sizeMb} MB Â· $badge"
             }
         }
     }
@@ -1628,7 +1628,7 @@ class MainActivity : AppCompatActivity() {
                 "enqueue ${asset.id} (${asset.sizeMb} MB, ${asset.files.size} files)",
             )
             downloader.enqueue(asset)
-            log("downloading ${asset.id} (${asset.sizeMb} MB, ${asset.files.size} files)…")
+            log("downloading ${asset.id} (${asset.sizeMb} MB, ${asset.files.size} files)â€¦")
             renderModelRow(asset)
         } catch (e: Exception) {
             ConsoleLogger.log(ConsoleLogger.Level.ERROR, "model_download", "${asset.id}: ${e.message}")
@@ -1677,7 +1677,7 @@ class MainActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_TEXT
         }
         val url = EditText(this).apply {
-            hint = "https://…/model.gguf"
+            hint = "https://â€¦/model.gguf"
             inputType = InputType.TYPE_TEXT_VARIATION_URI
         }
         val kind = EditText(this).apply {
@@ -1707,7 +1707,7 @@ class MainActivity : AppCompatActivity() {
                 val k = kind.text.toString().trim().ifBlank { "custom" }
                 try {
                     val asset = downloader.addCustom(n, k, u)
-                    log("added ${asset.id} (${asset.kind}) → models/${asset.id}")
+                    log("added ${asset.id} (${asset.kind}) â†’ models/${asset.id}")
                     renderModels()
                 } catch (e: Exception) {
                     log("add model failed: ${e.message}")
@@ -1827,7 +1827,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             pendingModelEngine
         }
-        log("importing $fileName as $kind/$engine…")
+        log("importing $fileName as $kind/$engine...")
         Thread {
             val result = try {
                 contentResolver.openInputStream(uri)?.use { input ->
@@ -1850,7 +1850,7 @@ class MainActivity : AppCompatActivity() {
                     renderModels()
                     refreshGenerateModels()
                 } else {
-                    toast("Import failed — see Console")
+                    toast("Import failed â€” see Console")
                 }
             }
         }.start()
@@ -1890,7 +1890,7 @@ class MainActivity : AppCompatActivity() {
         }
         val status = findViewById<TextView>(R.id.toolsStatus)
         val info = findViewById<TextView>(R.id.toolsInfo)
-        status.text = "Working on ${name.take(40)}…"
+        status.text = "Working on ${name.take(40)}â€¦"
         Thread {
             val message = try {
                 when (op) {
@@ -2159,7 +2159,7 @@ class MainActivity : AppCompatActivity() {
             if (index >= 0) spinnerEndpoint.setSelection(index)
             val active = EndpointProfiles.active(endpointProfiles, AppConfig.activeEndpointId)
             textEndpointHint.text = if (active == null) "Remote/Auto uses the URL above."
-                else "Remote/Auto uses ${active.normalizedUrl()} · auth=${active.authMode}"
+                else "Remote/Auto uses ${active.normalizedUrl()} Â· auth=${active.authMode}"
         }
         spinnerEndpoint.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -2377,19 +2377,19 @@ class MainActivity : AppCompatActivity() {
             val modelId = (MiniCpmEngine.installedModels(this).firstOrNull()
                 ?.get("id") as? String)
             if (modelId == null) {
-                lesOutput.text = "No MiniCPM model installed. Models → MiniCPM 35B (LES) " +
+                lesOutput.text = "No MiniCPM model installed. Models â†’ MiniCPM 35B (LES) " +
                     "or MiniCPM 1B, or import the LCO GGUF + mmproj."
                 return@setOnClickListener
             }
             val slots = lesSlots.text.toString().toIntOrNull() ?: MiniCpmArgs.DEFAULT_SLOTS
             btnLesRun.isEnabled = false
-            lesOutput.text = "Running $modelId (slots=$slots, first load can take minutes)…"
+            lesOutput.text = "Running $modelId (slots=$slots, first load can take minutes)â€¦"
             Thread {
                 val result = MiniCpmEngine.generate(
                     ctx = this,
                     modelDir = downloader.modelDir(modelId),
                     prompt = prompt,
-                    maxTokens = 128,
+                    maxTokens = 256,
                     slots = slots,
                 )
                 handler.post {
@@ -2399,7 +2399,7 @@ class MainActivity : AppCompatActivity() {
                             append(result.text)
                             append("\n\n")
                             append("%.1f s".format(Locale.US, result.elapsedMs / 1000.0))
-                            result.decodeTps?.let { append(" · %.2f tok/s".format(Locale.US, it)) }
+                            result.decodeTps?.let { append(" Â· %.2f tok/s".format(Locale.US, it)) }
                         }
                     } else {
                         "error: ${result.error}\n${result.text}"
@@ -2432,7 +2432,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun runColorize() {
         val uri = imageUri ?: run { toast("Pick an image first"); return }
-        visionOut.text = "colorizing…"
+        visionOut.text = "colorizingâ€¦"
         btnColorize.isEnabled = false
         Thread {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -2535,7 +2535,7 @@ class MainActivity : AppCompatActivity() {
             toast("Download an image model first")
             return
         }
-        genStatus.text = "generating…"
+        genStatus.text = "generatingâ€¦"
         btnGenerate.isEnabled = false
         // Adding the result image grows the scroll content; on several phones
         // that steals focus from the prompt and closes the keyboard. Remember
@@ -2579,10 +2579,10 @@ class MainActivity : AppCompatActivity() {
                     val actualSeed = if (j.has("seed")) j.optLong("seed") else p.seed
                     val seeds = j.optJSONArray("seeds")
                     val elapsed = j.optDouble("elapsed", 0.0)
-                    genMetaSize.text = actualSize.replace("x", "×")
+                    genMetaSize.text = actualSize.replace("x", "Ã—")
                     genMetaSeed.text = "# SEED $actualSeed"
                     genMetaTime.text = if (elapsed > 0.0)
-                        "⏱ ${"%.1f".format(Locale.US, elapsed)}s" else "⏱ —"
+                        "â± ${"%.1f".format(Locale.US, elapsed)}s" else "â± â€”"
                     genMetaRow.visibility = View.VISIBLE
                     genPromptCaption.text = prompt
                     genPromptCaption.visibility = View.VISIBLE
@@ -2714,7 +2714,7 @@ class MainActivity : AppCompatActivity() {
             aspects.map { GenerateMath.aspectLabel(it) })
         sizeSpinner.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item,
-            sizes.map { "${it}×${it}" } + "Custom")
+            sizes.map { "${it}Ã—${it}" } + "Custom")
 
         var syncing = true
         fun sizeIndex(w: Int, h: Int): Int {
@@ -2725,7 +2725,7 @@ class MainActivity : AppCompatActivity() {
             val (w, h) = GenerateMath.normalizeCustomSize(
                 widthField.text.toString().toIntOrNull(),
                 heightField.text.toString().toIntOrNull())
-            sizeHint.text = "Using ${w}×${h}; rounded to 32 px."
+            sizeHint.text = "Using ${w}Ã—${h}; rounded to 32 px."
         }
 
         widthField.setText(genParams.width.toString())
@@ -2969,7 +2969,7 @@ class MainActivity : AppCompatActivity() {
             "start model=$model lang=$lang output=$output deleteSource=$deleteRequested source=$uri",
         )
         transcribeOut.setText("")
-        transcribeStatus.text = "transcribing…"
+        transcribeStatus.text = "transcribingâ€¦"
         transcribeProgress.visibility = android.view.View.VISIBLE
         transcribeProgress.isIndeterminate = false
         transcribeProgress.progress = 10
@@ -2991,7 +2991,7 @@ class MainActivity : AppCompatActivity() {
             }
             val name = uri.lastPathSegment ?: "audio.wav"
             handler.post {
-                transcribeStatus.text = "uploading ${bytes.size / 1024} KB…"
+                transcribeStatus.text = "uploading ${bytes.size / 1024} KBâ€¦"
                 transcribeProgress.progress = 20
             }
             val resp = httpMultipart(
@@ -3153,7 +3153,7 @@ class MainActivity : AppCompatActivity() {
                         ConsoleLogger.log(
                             ConsoleLogger.Level.SUCCESS,
                             "transcribe",
-                            "done ${finalText.length} chars · ${j.optInt("chunks", 1)} chunk(s) · ${j.optString("model", model)}$ppNote",
+                            "done ${finalText.length} chars Â· ${j.optInt("chunks", 1)} chunk(s) Â· ${j.optString("model", model)}$ppNote",
                         )
                         transcribeProgress.progress = 100
                         transcribeProgress.postDelayed({ transcribeProgress.visibility = android.view.View.GONE }, 600)
@@ -3196,7 +3196,7 @@ class MainActivity : AppCompatActivity() {
             .getOrNull(spinnerEmotion.selectedItemPosition)?.id ?: "neutral"
         val lang = voiceLangList.getOrNull(spinnerVoiceLang.selectedItemPosition) ?: "sk"
         btnVoiceGenerate.isEnabled = false
-        voiceStatus.text = "generating…"
+        voiceStatus.text = "generatingâ€¦"
         Thread {
             val payload = org.json.JSONObject()
                 .put("input", text).put("emotion", emotion).put("language", lang).toString()
@@ -3211,7 +3211,7 @@ class MainActivity : AppCompatActivity() {
                 file.writeBytes(bytes)
                 val meta = OutputStore.store(this, "audio", ".wav", bytes, "voice")
                 val preset = VoiceProfiles.emotion(emotion)
-                voiceStatus.text = "generated ${bytes.size / 1024} KB · " +
+                voiceStatus.text = "generated ${bytes.size / 1024} KB Â· " +
                     "${meta?.get("path") ?: file.name}" +
                     (if (preset != null && preset.applies != "backend")
                         "\nEmotion '$emotion' is not applied by the system engine (${preset.applies})."
@@ -3283,7 +3283,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun uploadVoiceRef(uri: android.net.Uri) {
-        cloneStatus.text = "uploading reference…"
+        cloneStatus.text = "uploading referenceâ€¦"
         Thread {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes == null) {
@@ -3361,7 +3361,7 @@ class MainActivity : AppCompatActivity() {
             ConsoleLogger.log(
                 ConsoleLogger.Level.SUCCESS,
                 "recording",
-                "started → ${recordingFile?.name} · $requestedQuality ${bitRate / 1000} kbps / $sampleRate Hz",
+                "started â†’ ${recordingFile?.name} Â· $requestedQuality ${bitRate / 1000} kbps / $sampleRate Hz",
             )
             toast("Recording started")
         } catch (e: Exception) {
@@ -3406,7 +3406,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun runUpscale() {
         val uri = imageUri ?: run { toast("Pick an image first"); return }
-        visionOut.text = "upscaling…"
+        visionOut.text = "upscalingâ€¦"
         btnUpscale.isEnabled = false
         Thread {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -3440,7 +3440,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun runCaption() {
         val uri = imageUri ?: run { toast("Pick an image first"); return }
-        captionOut.text = "captioning…"
+        captionOut.text = "captioningâ€¦"
         btnCaption.isEnabled = false
         Thread {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -3472,7 +3472,7 @@ class MainActivity : AppCompatActivity() {
      * will-not-load); first run pays engine build (~15-20 s, then cached). */
     private fun runOcr() {
         val uri = imageUri ?: run { toast("Pick an image first"); return }
-        ocrOut.text = "ocr: reading page… first run can take 15-60 s"
+        ocrOut.text = "ocr: reading pageâ€¦ first run can take 15-60 s"
         btnOcr.isEnabled = false
         btnCaption.isEnabled = false
         Thread {
@@ -3515,13 +3515,13 @@ class MainActivity : AppCompatActivity() {
                     val text = j.optString("text", "")
                     ocrOut.text = when {
                         text.isNotEmpty() -> {
-                            if (text.length > 4000) text.take(4000) + "\n… (full result saved to Outputs → text)"
+                            if (text.length > 4000) text.take(4000) + "\nâ€¦ (full result saved to Outputs â†’ text)"
                             else text
                         }
                         else -> {
                             val reason = j.optString("reason", "")
                             val err = j.optString("error", j.optString("detail", resp))
-                            "error: " + (if (reason.isNotEmpty()) "$err — $reason" else err)
+                            "error: " + (if (reason.isNotEmpty()) "$err â€” $reason" else err)
                         }
                     }
                 } catch (e: Exception) {
@@ -3627,7 +3627,7 @@ class MainActivity : AppCompatActivity() {
         val mode = if (outpaint) "add" else rawMode
         val prompt = paintPrompt.text.toString().trim()
         if (mode != "color" && prompt.isEmpty()) { toast("Enter a prompt"); return }
-        paintStatus.text = "inpainting…"
+        paintStatus.text = "inpaintingâ€¦"
         btnInpaint.isEnabled = false
         Thread {
             val imgB64 = contentResolver.openInputStream(img)?.use { it.readBytes() }?.let {
@@ -3694,8 +3694,8 @@ class MainActivity : AppCompatActivity() {
         val ms = System.currentTimeMillis() - started
         val message = when {
             error != null -> "$method $path failed after ${ms}ms: $error"
-            code != null -> "$method $path → $code in ${ms}ms" + (bytes?.let { " (${it} B)" } ?: "")
-            else -> "$method $path …"
+            code != null -> "$method $path â†’ $code in ${ms}ms" + (bytes?.let { " (${it} B)" } ?: "")
+            else -> "$method $path â€¦"
         }
         val level = when {
             error != null -> ConsoleLogger.Level.ERROR
@@ -4005,25 +4005,25 @@ class MainActivity : AppCompatActivity() {
                 append(TaskSchedule.describe(task))
                 if (task.kind == TaskKind.IMAGE || task.kind == TaskKind.SPEAK) {
                     if (task.prompt.isNotBlank()) {
-                        append(" · \"")
+                        append(" Â· \"")
                         append(task.prompt.take(60))
                         append("\"")
                     }
                 } else {
-                    append(" · ")
+                    append(" Â· ")
                     append(task.folderLabel.ifBlank { "folder" })
                 }
-                append(" · ")
+                append(" Â· ")
                 append(task.modelId)
                 if (task.kind == TaskKind.TRANSCRIBE || task.kind == TaskKind.OCR) {
-                    append(" · ")
+                    append(" Â· ")
                     append(langName(task.language))
                 }
-                if (task.deleteSource) append(" · deletes source")
+                if (task.deleteSource) append(" Â· deletes source")
                 if (task.runCount > 0) {
                     append("\nlast run: ")
                     append(SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(task.lastRun)))
-                    if (task.lastResult.isNotBlank()) append(" — ${task.lastResult}")
+                    if (task.lastResult.isNotBlank()) append(" â€” ${task.lastResult}")
                 }
             }
             textSize = 12f

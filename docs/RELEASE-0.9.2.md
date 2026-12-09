@@ -4,7 +4,7 @@ Built 2026-12-09. versionCode 4, versionName 0.9.2. Release-signed with the
 Lenswright key (`CN=Lenswright`, certificate SHA-256 `4adbef81…`).
 
 APK: `C:\Users\DracieVajko\Downloads\Lenswright-0.9.2.apk`
-Size: 78.5 MB. SHA-256: `162C84D314AD265430112C21A0B098DE8E087521A86016E0650F4BB63BA6E839`.
+Size: 78.5 MB. SHA-256: `9A53D3529672B6EBB92A82C56DE6C61ECF3ABA474ECA637592FDC6AC46DC00C6`.
 
 ## What changed
 
@@ -40,7 +40,7 @@ Size: 78.5 MB. SHA-256: `162C84D314AD265430112C21A0B098DE8E087521A86016E0650F4BB
 
 ## Verification performed
 
-- `:app:testDebugUnitTest`: 142 tests, 0 failures.
+- `:app:testDebugUnitTest`: 143 tests, 0 failures.
 - `:app:lintDebug`: 0 errors, 362 warnings (pre-existing Kotlin metadata and
   ML Kit warnings, plus hardcoded strings in the new lab screen).
 - Rust `lw-moe` under WSL: 6/6 tests passed; `cargo check` for

@@ -35,7 +35,7 @@ def main():
     ap.add_argument("--model", default="")
     ap.add_argument("--prompt", default="Describe a red cube in one sentence.")
     ap.add_argument("--slots", default="8,16,32")
-    ap.add_argument("--tokens", type=int, default=64)
+    ap.add_argument("--tokens", type=int, default=256)
     args = ap.parse_args()
 
     status = request(args.base + "/v1/les/models")

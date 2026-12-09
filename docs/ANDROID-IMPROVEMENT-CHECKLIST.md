@@ -85,7 +85,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 | 2026-12-08 | QDQ-converted Dreamshaper | PASS: inpaint, outpaint and img2img 200 on device |
 | 2026-12-08 | Orphan whisper fallback | PASS: transcription with the removed q5_0 asset |
 | 2026-12-08 | Image/upscale/colorize/OCR/harmonize on vivo V2415 | PASS |
-| 2026-12-09 | `:app:testDebugUnitTest` | 142 tests, 0 failures |
+| 2026-12-09 | `:app:testDebugUnitTest` | 143 tests, 0 failures |
 | 2026-12-09 | `:app:lintDebug` | 0 errors, 362 warnings (pre-existing Kotlin metadata warnings + lab strings) |
 | 2026-12-09 | `llama.cpp-omni` static arm64 (LES) | 7.01 MB stripped, NEEDED `libm/libdl/libc`; `/v1/les/*` wired |
 | 2026-12-09 | Rust `lw-moe` (WSL) | 6/6 tests passed; `cargo check --target aarch64-linux-android` ok |

@@ -72,6 +72,15 @@ class MiniCpmArgsTest {
     }
 
     @Test
+    fun `cleanOutput hides the MiniCPM think block`() {
+        val raw = "<think>\nI need to read the image.\n</think>\n\nLENSWRIGHT 2026\nTEST IMAGE"
+        assertEquals(
+            "LENSWRIGHT 2026\nTEST IMAGE",
+            MiniCpmEngine.cleanOutput(raw, "Read the text."),
+        )
+    }
+
+    @Test
     fun `cleanOutput keeps only the assistant answer from conversation mode`() {
         val raw = "user\nSay hello in one sentence.\nassistant\n" +
             "Hello from a tiny model.\n\n> EOF by user\n"
