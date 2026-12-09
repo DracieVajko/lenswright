@@ -1362,6 +1362,10 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                                 ?: mapOf("available" to false)),
                             "les" to (appContext?.let { MiniCpmEngine.status(it) }
                                 ?: mapOf("available" to false)),
+                            "rust_bridge" to mapOf(
+                                "available" to LwNative.available(),
+                                "abi" to LwNative.abiVersion(),
+                            ),
                             "java_heap_free_mb" to (rt.freeMemory() / 1048576),
                             "java_heap_max_mb" to (rt.maxMemory() / 1048576),
                         ),
