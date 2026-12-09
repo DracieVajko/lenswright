@@ -202,7 +202,7 @@ object MiniCpmEngine {
         }
         // Drop the interactive-mode footer.
         text = text.replace(Regex("(?m)^> EOF.*$"), "")
-        // MiniCPM-V 4.7 1B reasons by default and wraps it in <think>â€¦</think>.
+        // MiniCPM-V 4.7 1B reasons by default and wraps it in <think>…</think>.
         // The 35B LCO template emits an empty block. Hide the scratchpad.
         text = text.replace(Regex("(?s)<think>.*?</think>"), "")
         if (prompt.isNotBlank()) {
