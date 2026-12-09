@@ -91,6 +91,14 @@ class MiniCpmArgsTest {
     }
 
     @Test
+    fun `cleanOutput does not eat an answer that starts with the prompt`() {
+        assertEquals(
+            "Hello from chat.",
+            MiniCpmEngine.cleanOutput("assistant\nHello from chat.\n", "Hello"),
+        )
+    }
+
+    @Test
     fun `cleanOutput keeps only the assistant answer from conversation mode`() {
         val raw = "user\nSay hello in one sentence.\nassistant\n" +
             "Hello from a tiny model.\n\n> EOF by user\n"

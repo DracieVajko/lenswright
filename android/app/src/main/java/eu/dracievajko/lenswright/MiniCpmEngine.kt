@@ -234,14 +234,19 @@ object MiniCpmEngine {
         if (assistant != null) {
             text = text.substring(assistant.range.last + 1)
         }
+        val hadAssistant = assistant != null
         // Drop the interactive-mode footer.
         text = text.replace(Regex("(?m)^> EOF.*$"), "")
         // MiniCPM-V 4.7 1B reasons by default and wraps it in <think>…</think>.
         // The 35B LCO template emits an empty block. Hide the scratchpad.
         text = text.replace(Regex("(?s)<think>.*?</think>"), "")
-        if (prompt.isNotBlank()) {
+        // Completion mode echoes the prompt; strip it only when the rest is a
+        // real answer. After an assistant marker the answer may legitimately
+        // start with the prompt words.
+        if (!hadAssistant && prompt.isNotBlank()) {
             text = text.trimStart()
-            if (text.startsWith(prompt)) text = text.removePrefix(prompt)
+            val rest = text.removePrefix(prompt)
+            if (rest != text && rest.trim().isNotEmpty()) text = rest
         }
         return text.trim()
     }
