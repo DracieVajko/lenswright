@@ -96,7 +96,292 @@ class TaskWorker(
         return Result.success()
     }
 
-    private fun runTask(task: ScheduledTask): RunOutcome {
+    private fun runTask(task: ScheduledTask): RunOutcome = when (task.kind) {
+        TaskKind.IMAGE -> runImageTask(task)
+        TaskKind.TRANSCRIBE -> runTranscribeTask(task)
+        TaskKind.UPSCALE, TaskKind.COLORIZE, TaskKind.OCR, TaskKind.CAPTION ->
+            runImageFolderTask(task)
+        else -> RunOutcome("error: unsupported task kind '${task.kind}'")
+    }
+
+    /** Generate one image from a prompt; no input folder is required. */
+    private fun runImageTask(task: ScheduledTask): RunOutcome {
+        val ctx = applicationContext
+        if (task.effectivePrompt().isBlank()) return RunOutcome("error: prompt is empty")
+        val downloader = ModelDownloader(ctx)
+        if (!downloader.isReady(task.modelId)) {
+            return RunOutcome("error: model '${task.modelId}' is not installed")
+        }
+        val asset = downloader.findAsset(task.modelId)
+        val dir = downloader.modelDir(task.modelId)
+        val weights = dir.walkTopDown().firstOrNull { f ->
+            f.isFile && SD_WEIGHT_EXTENSIONS.any { f.name.endsWith(it, ignoreCase = true) }
+        }
+        val useSd = (asset?.engine?.contains("stable-diffusion", ignoreCase = true) == true ||
+            asset?.engine?.equals("sd.cpp", ignoreCase = true) == true) &&
+            weights != null && SdEngine.binary(ctx) != null
+
+        val bmp: android.graphics.Bitmap? = if (useSd) {
+            generateWithSd(task, weights!!)
+        } else {
+            val ok = NativeLock.withLock {
+                // The engine may be resident with another image model from an
+                // interactive request; a scheduled task must use its own.
+                EngineRelease.releaseLcm()
+                if (!LcmOnnxEngine.init(ctx, dir)) {
+                    throw IllegalStateException(
+                        "LCM init failed: ${LcmOnnxEngine.lastError}")
+                }
+                LcmOnnxEngine.generate(
+                    prompt = task.effectivePrompt(),
+                    negativePrompt = task.negativePrompt,
+                    guidance = task.guidance,
+                    steps = task.steps,
+                    size = maxOf(task.width, task.height).coerceIn(256, 512),
+                    seed = task.seed,
+                )
+            }
+            ok ?: throw IllegalStateException(LcmOnnxEngine.lastError)
+        }
+
+        if (bmp == null) return RunOutcome("error: image generation returned nothing")
+        val baos = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, baos)
+        bmp.recycle()
+        val meta = linkedMapOf<String, Any?>(
+            "prompt" to task.effectivePrompt(),
+            "negative" to task.negativePrompt,
+            "steps" to task.steps,
+            "seed" to task.seed,
+            "task" to task.name,
+        )
+        OutputStore.store(ctx, "image", ".png", baos.toByteArray(), task.id, meta)
+        return RunOutcome("generated 1 image")
+    }
+
+    private fun generateWithSd(
+        task: ScheduledTask,
+        weights: File,
+    ): android.graphics.Bitmap? {
+        val ctx = applicationContext
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val out = File(ctx.cacheDir, TaskSchedule.generatedName(task.name, stamp))
+        val args = SdArgs.txt2img(
+            model = weights,
+            prompt = task.effectivePrompt(),
+            negative = task.negativePrompt,
+            out = out,
+            width = task.width.coerceIn(256, 1024),
+            height = task.height.coerceIn(256, 1024),
+            steps = task.steps.coerceIn(1, 50),
+            cfgScale = task.guidance.coerceIn(1.0f, 20.0f),
+            seed = task.seed,
+        )
+        val result = SdEngine.run(ctx, args) ?: return null
+        if (result.exitCode != 0 || !out.isFile) {
+            Log.w(TAG, "sd-cli failed (${result.exitCode}): ${result.output.takeLast(400)}")
+            return null
+        }
+        return android.graphics.BitmapFactory.decodeFile(out.absolutePath)
+            ?.also { out.delete() }
+    }
+
+    /** Apply one image operation to every image in the task folder. */
+    private fun runImageFolderTask(task: ScheduledTask): RunOutcome {
+        val ctx = applicationContext
+        val treeUri = Uri.parse(task.folderUri)
+        if (!hasPersistedRead(ctx, treeUri)) {
+            return RunOutcome("error: folder permission lost - re-select the folder")
+        }
+        val tree = DocumentFile.fromTreeUri(ctx, treeUri)
+            ?: return RunOutcome("error: folder is not accessible")
+        val images = tree.listFiles().filter { doc ->
+            doc.isFile && doc.name?.let { name ->
+                IMAGE_EXTENSIONS.any { name.endsWith(it, ignoreCase = true) }
+            } == true
+        }
+        val present = images.mapNotNull { fingerprint(it) }
+        if (images.isEmpty()) return RunOutcome("no image files", present = emptyList())
+
+        val downloader = ModelDownloader(ctx)
+        if (!downloader.isReady(task.modelId)) {
+            return RunOutcome("error: model '${task.modelId}' is not installed")
+        }
+        val modelDir = downloader.modelDir(task.modelId)
+        var done = 0
+        var skipped = 0
+        var failed = 0
+        var deleteFailed = 0
+        val processedNow = mutableListOf<String>()
+        for (doc in images) {
+            val name = doc.name ?: "image"
+            val fp = fingerprint(doc)
+            if (fp != null && fp in task.processed) {
+                skipped++
+                continue
+            }
+            val bitmap = try {
+                ctx.contentResolver.openInputStream(doc.uri)?.use {
+                    android.graphics.BitmapFactory.decodeStream(it)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "cannot read $name: ${e.message}")
+                null
+            }
+            if (bitmap == null) {
+                failed++
+                continue
+            }
+            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+            val saved = try {
+                when (task.kind) {
+                    TaskKind.UPSCALE -> {
+                        if (bitmap.width * 2 > 1536 || bitmap.height * 2 > 1536) {
+                            throw IllegalStateException(
+                                "upscaled side would exceed the mobile cap 1536")
+                        }
+                        val ok = NativeLock.withLock {
+                            EngineRelease.releaseUpscalers()
+                            if (!RealEsrganNcnnEngine.init(ctx, modelDir)) {
+                                throw IllegalStateException(
+                                    "NCNN init failed: ${RealEsrganNcnnEngine.lastError}")
+                            }
+                            RealEsrganNcnnEngine.upscale(bitmap, 2)
+                        }
+                        ok?.let {
+                            saveBitmap(task, it, TaskSchedule.outputName(name, stamp, "png"))
+                        } ?: false
+                    }
+                    TaskKind.COLORIZE -> {
+                        val out = ColorizeEngine.colorize(ctx, bitmap, task.modelId)
+                        out?.let { saveBitmap(task, it, TaskSchedule.outputName(name, stamp, "png")) }
+                            ?: false
+                    }
+                    TaskKind.OCR -> runOcr(task, bitmap, modelDir, TaskSchedule.outputName(name, stamp, "txt"))
+                    TaskKind.CAPTION -> runCaption(task, bitmap, modelDir, TaskSchedule.outputName(name, stamp, "txt"))
+                    else -> false
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "task '${task.name}' failed on $name: ${e.message}")
+                false
+            } finally {
+                bitmap.recycle()
+            }
+            if (!saved) {
+                failed++
+                continue
+            }
+            if (task.deleteSource) {
+                if (!doc.delete()) {
+                    if (fp != null) processedNow.add(fp)
+                    deleteFailed++
+                }
+            } else if (fp != null) {
+                processedNow.add(fp)
+            }
+            done++
+        }
+        val message = when {
+            done == 0 && failed > 0 -> "error: $failed file(s) failed"
+            done == 0 && skipped > 0 -> "no new images ($skipped already processed)"
+            done == 0 -> "no image files"
+            else -> buildString {
+                append("processed $done")
+                if (skipped > 0) append(", skipped $skipped")
+                if (failed > 0) append(", failed $failed")
+                if (deleteFailed > 0) append(", delete failed $deleteFailed")
+            }
+        }
+        return RunOutcome(message, processedNow, present)
+    }
+
+    private fun saveBitmap(task: ScheduledTask, bitmap: android.graphics.Bitmap, name: String): Boolean {
+        val baos = java.io.ByteArrayOutputStream()
+        if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, baos)) return false
+        val meta = linkedMapOf<String, Any?>(
+            "task" to task.name,
+            "kind" to task.kind,
+            "prompt" to task.prompt,
+        )
+        val rid = name.substringBeforeLast('.').take(24).ifBlank { task.id }
+        OutputStore.store(applicationContext, "image", ".png", baos.toByteArray(), rid, meta)
+        return true
+    }
+
+    private fun runOcr(
+        task: ScheduledTask,
+        bitmap: android.graphics.Bitmap,
+        modelDir: File,
+        name: String,
+    ): Boolean {
+        val png = cachePng(bitmap, "ocr") ?: return false
+        val reply = try {
+            NativeWorkerClient.ocr(
+                applicationContext, png, modelDir,
+                task.instruction.ifBlank { XiaomiOcrEngine.prompt(task.language) },
+                2048,
+            )
+        } finally {
+            png.delete()
+        }
+        if (!reply.ok || reply.text.isBlank()) {
+            Log.w(TAG, "OCR failed: ${reply.error}")
+            return false
+        }
+        return saveText(task, reply.text, name)
+    }
+
+    private fun runCaption(
+        task: ScheduledTask,
+        bitmap: android.graphics.Bitmap,
+        modelDir: File,
+        name: String,
+    ): Boolean {
+        val png = cachePng(bitmap, "caption") ?: return false
+        val reply = try {
+            NativeWorkerClient.caption(
+                applicationContext, png, modelDir,
+                task.instruction.ifBlank { "Describe the image in detail." },
+                512,
+            )
+        } finally {
+            png.delete()
+        }
+        if (!reply.ok || reply.text.isBlank()) {
+            Log.w(TAG, "caption failed: ${reply.error}")
+            return false
+        }
+        return saveText(task, reply.text, name)
+    }
+
+    private fun cachePng(bitmap: android.graphics.Bitmap, prefix: String): File? = try {
+        val file = File(applicationContext.cacheDir, "$prefix-${System.nanoTime()}.png")
+        file.outputStream().use {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        file
+    } catch (e: Exception) {
+        Log.w(TAG, "cannot encode $prefix image: ${e.message}")
+        null
+    }
+
+    private fun saveText(task: ScheduledTask, text: String, name: String): Boolean {
+        val out = File(OutputStore.kindDir(applicationContext, "text"), name)
+        return try {
+            out.writeText(text)
+            OutputStore.publish(applicationContext, out)
+            OutputStore.writeMeta(
+                applicationContext, "text", out.name,
+                mapOf("task" to task.name, "kind" to task.kind),
+            )
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "cannot save $name: ${e.message}")
+            false
+        }
+    }
+
+    private fun runTranscribeTask(task: ScheduledTask): RunOutcome {
         val ctx = applicationContext
         val treeUri = Uri.parse(task.folderUri)
         if (!hasPersistedRead(ctx, treeUri)) {
@@ -250,6 +535,12 @@ class TaskWorker(
         private const val CHANNEL_ID = "lenswright_tasks"
         private val AUDIO_EXTENSIONS = listOf(
             ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".opus", ".flac", ".mp4",
+        )
+        private val IMAGE_EXTENSIONS = listOf(
+            ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".heic", ".heif",
+        )
+        private val SD_WEIGHT_EXTENSIONS = listOf(
+            ".gguf", ".safetensors", ".ckpt", ".pt",
         )
     }
 }

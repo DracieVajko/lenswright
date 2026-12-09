@@ -7,18 +7,56 @@ import java.util.Calendar
 import java.util.UUID
 
 /**
- * A recurring on-device workflow: scan a folder, transcribe every audio file,
- * save the text, and optionally delete the source recording.
+ * The operations a scheduled task can run. Every operation is local; a task
+ * never silently forwards a file to a remote provider.
+ */
+object TaskKind {
+    const val TRANSCRIBE = "transcribe"
+    const val IMAGE = "image"
+    const val UPSCALE = "upscale"
+    const val COLORIZE = "colorize"
+    const val OCR = "ocr"
+    const val CAPTION = "caption"
+
+    /** Kinds that read a folder instead of generating from a prompt. */
+    val folderKinds = setOf(TRANSCRIBE, UPSCALE, COLORIZE, OCR, CAPTION)
+
+    val all = listOf(TRANSCRIBE, IMAGE, UPSCALE, COLORIZE, OCR, CAPTION)
+
+    fun label(kind: String): String = when (kind) {
+        TRANSCRIBE -> "Transcribe audio"
+        IMAGE -> "Generate image"
+        UPSCALE -> "Upscale images"
+        COLORIZE -> "Colorize photos"
+        OCR -> "Read text (OCR)"
+        CAPTION -> "Describe images (VLM)"
+        else -> kind
+    }
+
+    /** Model kind in [ModelCatalog] that the task needs. */
+    fun modelKind(kind: String): String = when (kind) {
+        OCR -> "ocr"
+        CAPTION -> "vlm"
+        COLORIZE -> "colorize"
+        UPSCALE -> "upscale"
+        IMAGE -> "image"
+        else -> "audio"
+    }
+
+    fun needsFolder(kind: String): Boolean = kind in folderKinds
+}
+
+/**
+ * A recurring on-device workflow. It can transcribe a folder, generate an
+ * image from a prompt, or apply an image operation to every file in a folder.
  *
- * The task is intentionally small and explicit. It does not run an LLM pass:
- * the on-device Gemma JNI is not available in this build, and silently
- * forwarding transcripts to a remote provider from a background job would be
- * a privacy surprise.
+ * Optional fields were added after the first transcription-only release; the
+ * defaults in [fromJson] keep those older tasks working unchanged.
  */
 data class ScheduledTask(
     val id: String,
     val name: String,
-    /** SAF tree URI with a persisted read grant. */
+    /** SAF tree URI with a persisted read grant; empty for prompt generation. */
     val folderUri: String,
     /** Human-readable folder name for the UI (the URI itself is unreadable). */
     val folderLabel: String,
@@ -31,12 +69,35 @@ data class ScheduledTask(
     val language: String,
     val deleteSource: Boolean,
     val enabled: Boolean,
+    /** See [TaskKind]. Older tasks had no field and are transcriptions. */
+    val kind: String = TaskKind.TRANSCRIBE,
+    val prompt: String = "",
+    val negativePrompt: String = "",
+    /** Comma-separated style tags appended to [prompt]. */
+    val styleTags: String = "",
+    val width: Int = 512,
+    val height: Int = 512,
+    val steps: Int = 6,
+    val guidance: Float = 1.0f,
+    val seed: Long = 42L,
+    /** VLM/OCR instruction, when the task kind supports one. */
+    val instruction: String = "",
     val lastRun: Long = 0L,
     val lastResult: String = "",
     val runCount: Int = 0,
-    /** Fingerprints (name|size|mtime) of files already transcribed. */
+    /** Fingerprints (name|size|mtime) of files already processed. */
     val processed: List<String> = emptyList(),
 ) {
+    /** Prompt plus style tags, as the image engines expect it. */
+    fun effectivePrompt(): String = buildString {
+        append(prompt.trim())
+        val styles = styleTags.trim()
+        if (styles.isNotEmpty()) {
+            if (isNotEmpty()) append(", ")
+            append(styles)
+        }
+    }
+
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
         .put("name", name)
@@ -50,6 +111,16 @@ data class ScheduledTask(
         .put("language", language)
         .put("deleteSource", deleteSource)
         .put("enabled", enabled)
+        .put("kind", kind)
+        .put("prompt", prompt)
+        .put("negativePrompt", negativePrompt)
+        .put("styleTags", styleTags)
+        .put("width", width)
+        .put("height", height)
+        .put("steps", steps)
+        .put("guidance", guidance)
+        .put("seed", seed)
+        .put("instruction", instruction)
         .put("lastRun", lastRun)
         .put("lastResult", lastResult)
         .put("runCount", runCount)
@@ -69,6 +140,17 @@ data class ScheduledTask(
             language = o.optString("language", "sk"),
             deleteSource = o.optBoolean("deleteSource", false),
             enabled = o.optBoolean("enabled", true),
+            kind = o.optString("kind", TaskKind.TRANSCRIBE)
+                .takeIf { it in TaskKind.all } ?: TaskKind.TRANSCRIBE,
+            prompt = o.optString("prompt"),
+            negativePrompt = o.optString("negativePrompt"),
+            styleTags = o.optString("styleTags"),
+            width = o.optInt("width", 512),
+            height = o.optInt("height", 512),
+            steps = o.optInt("steps", 6),
+            guidance = o.optDouble("guidance", 1.0).toFloat(),
+            seed = o.optLong("seed", 42L),
+            instruction = o.optString("instruction"),
             lastRun = o.optLong("lastRun", 0L),
             lastResult = o.optString("lastResult"),
             runCount = o.optInt("runCount", 0),
@@ -111,21 +193,33 @@ object TaskSchedule {
         return next.timeInMillis - now.timeInMillis
     }
 
-    fun describe(task: ScheduledTask): String = when (task.scheduleType) {
-        "daily" -> "Daily at %02d:%02d".format(task.dailyHour, task.dailyMinute)
-        else -> "Every ${task.intervalMinutes} min"
+    fun describe(task: ScheduledTask): String {
+        val whenText = when (task.scheduleType) {
+            "daily" -> "Daily at %02d:%02d".format(task.dailyHour, task.dailyMinute)
+            else -> "Every ${task.intervalMinutes} min"
+        }
+        val what = TaskKind.label(task.kind)
+        return "$whenText · $what"
     }
 
     /** `recording.mp3` + `20261202-143000` -> `recording-20261202-143000.txt`. */
-    fun outputName(sourceName: String, stamp: String): String {
+    fun outputName(sourceName: String, stamp: String): String =
+        outputName(sourceName, stamp, "txt")
+
+    fun outputName(sourceName: String, stamp: String, extension: String): String {
+        val ext = extension.trimStart('.').ifBlank { "bin" }
         val base = sourceName
             .substringBeforeLast('.', sourceName)
             .replace(Regex("[^A-Za-z0-9._-]+"), "_")
             .trim('_', '.', '-')
             .take(60)
-            .ifBlank { "transcript" }
-        return "$base-$stamp.txt"
+            .ifBlank { if (ext == "txt") "transcript" else "output" }
+        return "$base-$stamp.$ext"
     }
+
+    /** A generated image has no source file, so use the task name. */
+    fun generatedName(taskName: String, stamp: String, extension: String = "png"): String =
+        outputName(taskName.ifBlank { "task" }, stamp, extension)
 
     /**
      * Identity of a source file for "already transcribed" tracking.

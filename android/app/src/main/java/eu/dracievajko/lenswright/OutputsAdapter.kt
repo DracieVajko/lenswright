@@ -109,11 +109,7 @@ class OutputsAdapter(
         // Thumbnail for images. item.uri is a file:// URI built by OutputStore.list().
         when (item.kind) {
             "image" -> {
-                val bitmap = try {
-                    BitmapFactory.decodeFile(item.uri.path)
-                } catch (e: Exception) {
-                    null
-                }
+                val bitmap = decodeThumbnail(item.uri.path)
                 if (bitmap != null) {
                     ivThumb.setImageBitmap(bitmap)
                 } else {
@@ -174,6 +170,31 @@ class OutputsAdapter(
         }
         clearSelection()
         notifyDataSetChanged()
+    }
+
+    /**
+     * Decode a list thumbnail at roughly 320 px, not at the full size of a
+     * 1024 px PNG. The old code decoded every full image while scrolling,
+     * which is both slow and a needless allocation spike.
+     */
+    private fun decodeThumbnail(path: String?): android.graphics.Bitmap? {
+        if (path == null) return null
+        return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 320 &&
+            bounds.outHeight / (sample * 2) >= 320
+        ) {
+            sample *= 2
+        }
+        BitmapFactory.decodeFile(path, BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+        })
+        } catch (e: Exception) {
+            null
+        }
     }
 
     fun removeItem(item: OutputFile) {

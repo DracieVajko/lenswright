@@ -179,3 +179,108 @@ pc/                         Python server calls the Rust sidecar
 - https://github.com/pykeio/ort
 - https://faun.dev/toolbox/executorch-vs-litert
 - https://github.com/IbrahimGhadre/realesrgan-mobile
+
+## 8. Addendum 2026-12-09: Rust-first engines and the 8 GB target
+
+The first pass compared model runtimes. This addendum compares the *whole
+engine* and asks a narrower question: can Android and PC share a Rust core, and
+can a 35B MoE model run on an 8 GB phone without loading 47 GB into RAM?
+
+### 8.1 Engine shortlist
+
+| Project | Language | Where it runs | What it proves | Fit for Lenswright |
+|---|---|---|---|---|
+| **TensorFold** | Zig | Metal, CUDA, Vulkan | 35B-A3B MoE streamed from flash into a 1.5 GB expert cache at ~4.3 GiB peak on an 8 GB iPhone | **Reference design** for the Rust `lw-moe` crate |
+| **mistral.rs** | Rust | CPU, CUDA, Metal | Rust LLM engine with GGUF, ISQ, paged attention, MoE, OpenAI API | **PC baseline**; no Android Vulkan backend yet |
+| **Crane** | Rust (Candle) | CPU, CUDA, Metal, ROCm, SYCL | Qwen3.5/3.8, Qwen4-exp 177B MoE, GGUF, TTS/ASR, OpenAI server | **Code reference** for Rust model families and GGUF loading |
+| **cellm** | Rust | CPU, Metal | Paged KV, multi-session scheduler, Android JNI bindings | Architecture reference; Android Vulkan is CPU-only today |
+| **mLLM** | C++ | ARM CPU, OpenCL, QNN, Ascend | Qwen3.5 0.8B/4B w4a8 on phones, in-app Go server | Small-model Android path; no 35B expert streaming |
+| **LiteRT-LM** | Kotlin/C++ | CPU, GPU, NPU | `.litertlm`, MTP, multimodal, tools, NPU | Best Gemma path on Android |
+| **Open Generative AI** | Electron/Next.js | Desktop | Bundles `sd.cpp` and drives Wan2GP; proves portable local image engines | PC UX/reference for local model management |
+| **nobodywho** | Rust | Desktop/Godot | Local LLM integration for games/apps | Useful pattern for an embeddable Rust sidecar |
+| **ElevenLabs** | Cloud | Web/API | High-quality hosted TTS/voice clone | Optional cloud voice, never the default local engine |
+
+Sources:
+
+- TensorFold iPhone: https://github.com/ThinkOffApp/tensorfold-iphone
+- TensorFold: https://github.com/ashhart/TensorFold
+- mistral.rs: https://github.com/EricLBuehler/mistral.rs
+- Crane: https://github.com/lucasjinreal/Crane
+- cellm: https://github.com/jeffasante/cellm
+- mLLM: https://github.com/UbiquitousLearning/mLLM
+- LiteRT-LM: https://developers.google.com/edge/litert-lm/android
+- Open Generative AI: https://github.com/Anil-matcha/Open-Generative-AI
+- nobodywho: https://www.everydev.ai/tools/nobodywho
+- awesome-mobile-llm: https://github.com/stevelaskaridis/awesome-mobile-llm
+
+### 8.2 The measured 35B phone result
+
+TensorFold reports, on an iPhone 16 Pro Max (8 GB RAM, 2026-12-08):
+
+| Metric | Value |
+|---|---|
+| Model | `RadixArk/Qwen4-35B-A3B-NVFP4`, 46.9 GB on disk |
+| Architecture | 40 layers, 256 routed experts/layer, 8 routed + 1 shared per token |
+| Expert cache | 1536 MB |
+| Peak app memory | ~4.3 GiB |
+| Short answers | 5.9–6.0 tok/s |
+| Long spoken chat | 4.2–5.8 tok/s |
+| Prompt read (163 tokens) | 11.9 tok/s, 8.3 GB flash read |
+| Model load | 13 s |
+
+This is the first public evidence that the 4–8 GB budget the user asked for is
+not fantasy. The trick is not a smaller model; it is streaming only the routed
+experts and keeping the dense/shared weights quantized.
+
+### 8.3 The two model experiments
+
+- **Qwen4-35B-A3B** — MoE, 35B total, ~3B active, 1M context, NVFP4 build
+  46.9 GB. Android experiment: expert LRU cache 1.5–2.0 GB, mmap from flash,
+  8-bit shared weights, 32k context. Success metric: coherent replies and
+  2+ tok/s sustained on the V2415 without LMK kills.
+- **Qwythos-9B-Claude-Mythos-5-1M** — dense Qwen3.5-9B fine-tune, 1M context.
+  Q4_K_M is ~5.5 GB; the weights fit, the 1M KV cache does not. Android
+  experiment: 32k–64k context with int8/int4 KV, measure the quality loss.
+- **Gemma** — use LiteRT-LM (Gemma 3n/4 `.litertlm`) rather than a custom
+  runtime; it already covers GPU/NPU and MTP.
+
+### 8.4 Rust verdict, revised
+
+The first pass said "a Rust core is realistic". After reading TensorFold,
+mistral.rs and Crane the sharper statement is:
+
+1. **Write the scheduler/loader/cache in Rust, not the whole app.**
+   `lw-core` + `lw-moe` + `lw-kv` + `lw-server`; keep `sd.cpp`, whisper.cpp,
+   LiteRT-LM and FFmpeg as native sidecars.
+2. **Android needs a custom Vulkan/CPU backend for the MoE path.** candle has
+   no Android Vulkan backend; `ort` covers ONNX but not GGUF MoE. A small
+   Vulkan compute layer (or CPU NEON first) is the honest path.
+3. **PC can use candle/mistral.rs behind the same Rust API.** No need to write
+   CUDA/Metal kernels from scratch.
+4. **Do not wait for the perfect engine.** Ship the PC sidecar first; use it to
+   validate the model loader and sampler, then reuse the crates in the Android
+   `cdylib`.
+
+See `docs/RUST-ENGINE-PLAN.md` for the crate layout, MoE streaming design and
+migration order.
+
+### 8.5 Android build note
+
+The `aarch64-linux-android` Rust target is installed and the NDK provides the
+linker, so Android Rust does not need MSVC. A probe `cdylib` was built here
+with NDK 27 and API 28: **0.44 MB, NEEDED only `libdl.so` and `libc.so`**. The
+PC host still needs Visual C++ Build Tools (or the GNU toolchain) before
+`cargo build` can link a Windows binary. This is a toolchain gap, not a
+language or engine limitation.
+
+### 8.6 Additional sources
+
+- Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Qwen4-35B-A3B NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Qwythos-9B: https://huggingface.co/empero-ai/Qwythos-9B-Claude-Mythos-5-1M
+- Mistral.rs Rust SDK: https://docs.mistralrs.dev/guides/rust/getting-started/
+- Crane Qwen4-exp notes: https://github.com/lucasjinreal/Crane#qwen38-flash-next-qwen4_exp
+- On-device LLM guide:
+  https://medium.com/@baharudinmaulana78/running-llms-on-device-a-practical-guide-to-on-device-ai-inference-on-android-d26840501484
+- Rust LLM engine article:
+  https://medium.com/@rothyyorn9/someone-built-an-llm-inference-engine-in-rust-meet-mistral-rs-3f20e4935ca0

@@ -69,10 +69,15 @@ class TaskScheduleTest {
             deleteSource = false,
             enabled = true,
         )
-        assertEquals("Daily at 07:05", TaskSchedule.describe(base))
+        assertEquals("Daily at 07:05 · Transcribe audio", TaskSchedule.describe(base))
         assertEquals(
-            "Every 90 min",
+            "Every 90 min · Transcribe audio",
             TaskSchedule.describe(base.copy(scheduleType = "interval", intervalMinutes = 90)),
+        )
+        assertEquals(
+            "Every 90 min · Generate image",
+            TaskSchedule.describe(base.copy(
+                scheduleType = "interval", intervalMinutes = 90, kind = TaskKind.IMAGE)),
         )
     }
 }
