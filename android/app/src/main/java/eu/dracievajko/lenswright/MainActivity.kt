@@ -2570,7 +2570,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             handler.post {
-                if (promptHadFocus && genPrompt.visibility == View.VISIBLE) {
+                if (promptHadFocus && genPrompt.visibility == View.VISIBLE &&
+                    screenGenerate.visibility == View.VISIBLE
+                ) {
                     genPrompt.requestFocus()
                     genPrompt.post {
                         (getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
