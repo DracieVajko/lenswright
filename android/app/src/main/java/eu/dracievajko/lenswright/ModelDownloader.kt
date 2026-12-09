@@ -17,6 +17,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -266,6 +267,24 @@ class ModelDownloader(private val ctx: Context) {
         bytes: ByteArray,
     ): ModelAsset {
         require(bytes.isNotEmpty()) { "empty file" }
+        return importLocalStream(
+            name, kind, engine, fileName,
+            java.io.ByteArrayInputStream(bytes), bytes.size.toLong(),
+        )
+    }
+
+    /**
+     * Streaming import for multi-GB checkpoints. Reads the SAF stream straight
+     * into `models/<id>/` so a 2–7 GB GGUF never becomes a ByteArray.
+     */
+    fun importLocalStream(
+        name: String,
+        kind: String,
+        engine: String,
+        fileName: String,
+        input: InputStream,
+        declaredBytes: Long = 0L,
+    ): ModelAsset {
         val clean = LocalImportPlan.modelId(name, allAssets().map { it.id }.toSet())
         val dir = modelDir(clean)
         if (dir.exists()) throw IOException("model '$clean' already exists")
@@ -273,14 +292,26 @@ class ModelDownloader(private val ctx: Context) {
         try {
             dir.mkdirs()
             val target = File(dir, safeName)
-            target.writeBytes(bytes)
+            var written = 0L
+            input.use { source ->
+                FileOutputStream(target).use { sink ->
+                    val buffer = ByteArray(1 shl 20)
+                    while (true) {
+                        val read = source.read(buffer)
+                        if (read < 0) break
+                        sink.write(buffer, 0, read)
+                        written += read
+                    }
+                }
+            }
+            if (written <= 0L) throw IOException("empty file")
             val sha = sha256(target)
             manifest(clean).writeText(
                 LocalImportPlan.manifest(
                     id = clean,
                     kind = kind,
                     engine = engine,
-                    files = listOf(LocalImportPlan.LocalFile(safeName, bytes.size.toLong())),
+                    files = listOf(LocalImportPlan.LocalFile(safeName, written)),
                     shas = mapOf(safeName to sha),
                 ))
             val asset = ModelAsset(
@@ -288,12 +319,16 @@ class ModelDownloader(private val ctx: Context) {
                 kind = kind.ifBlank { "custom" },
                 label = name.ifBlank { clean },
                 engine = engine.ifBlank { "custom" },
-                note = "Imported from this phone",
+                note = if (declaredBytes > 0L) {
+                    "Imported from this phone (${written / 1048576} MB)"
+                } else {
+                    "Imported from this phone"
+                },
                 custom = true,
                 files = listOf(ModelFile(
                     path = safeName,
                     url = "local://$safeName",
-                    sizeMb = bytes.size / 1e6.toLong(),
+                    sizeMb = written / 1_000_000L,
                     sha256 = sha,
                 )),
             )
@@ -307,7 +342,7 @@ class ModelDownloader(private val ctx: Context) {
                 .put("url", "local://$safeName").put("file", safeName)
                 .put("sizeMb", asset.sizeMb).put("engine", asset.engine))
             prefs.edit().putString(KEY_CUSTOM, arr.toString()).apply()
-            Log.i(TAG, "imported ${asset.id} (${bytes.size} bytes) from local storage")
+            Log.i(TAG, "imported ${asset.id} ($written bytes) from local storage")
             return asset
         } catch (e: Exception) {
             dir.deleteRecursively()
