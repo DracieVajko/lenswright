@@ -3888,7 +3888,7 @@ class MainActivity : AppCompatActivity() {
         val detail = TextView(this).apply {
             text = buildString {
                 append(TaskSchedule.describe(task))
-                if (task.kind == TaskKind.IMAGE) {
+                if (task.kind == TaskKind.IMAGE || task.kind == TaskKind.SPEAK) {
                     if (task.prompt.isNotBlank()) {
                         append(" · \"")
                         append(task.prompt.take(60))
@@ -4159,6 +4159,7 @@ class MainActivity : AppCompatActivity() {
             setText("42")
         }
         val model = android.widget.Spinner(this)
+        val modelLabel = label("Model")
         var modelIds = emptyList<String>()
         val modelHint = TextView(this).apply {
             setTextColor(getColor(R.color.lenswright_red))
@@ -4185,6 +4186,7 @@ class MainActivity : AppCompatActivity() {
         fun refreshForKind() {
             val selectedKind = TaskKind.all[kind.selectedItemPosition]
             val modelKind = TaskKind.modelKind(selectedKind)
+            val needsModel = TaskKind.needsModel(selectedKind)
             val assets = downloader.allAssets()
                 .filter { it.kind == modelKind && downloader.isReady(it.id) }
             modelIds = assets.map { it.id }
@@ -4193,24 +4195,34 @@ class MainActivity : AppCompatActivity() {
                 android.R.layout.simple_spinner_dropdown_item,
                 assets.map { "${it.label} (${it.sizeMb} MB)" },
             )
-            modelHint.visibility = if (assets.isEmpty()) View.VISIBLE else View.GONE
+            model.visibility = if (needsModel) View.VISIBLE else View.GONE
+            modelLabel.visibility = if (needsModel) View.VISIBLE else View.GONE
+            modelHint.visibility =
+                if (needsModel && assets.isEmpty()) View.VISIBLE else View.GONE
             modelHint.text = "No ${ModelCatalog.kindLabel(modelKind).lowercase()} model installed. " +
                 "Install one in Models first."
             val needsFolder = TaskKind.needsFolder(selectedKind)
             pickFolder.visibility = if (needsFolder) View.VISIBLE else View.GONE
             folderLabel.visibility = if (needsFolder) View.VISIBLE else View.GONE
-            val isImage = selectedKind == TaskKind.IMAGE
-            listOf(prompt, negative, styleButton, size, steps, guidance, seed).forEach {
-                it.visibility = if (isImage) View.VISIBLE else View.GONE
+            val usesPrompt = selectedKind in setOf(
+                TaskKind.IMAGE, TaskKind.EDIT, TaskKind.SPEAK)
+            val usesDiffusion = selectedKind in setOf(TaskKind.IMAGE, TaskKind.EDIT)
+            prompt.visibility = if (usesPrompt) View.VISIBLE else View.GONE
+            labels["prompt"]?.visibility = prompt.visibility
+            labels["prompt"]?.text =
+                if (selectedKind == TaskKind.SPEAK) "Text to speak" else "Prompt"
+            listOf(negative, styleButton, size, steps, guidance, seed).forEach {
+                it.visibility = if (usesDiffusion) View.VISIBLE else View.GONE
             }
-            labels["prompt"]?.visibility = if (isImage) View.VISIBLE else View.GONE
-            labels["negative"]?.visibility = if (isImage) View.VISIBLE else View.GONE
+            labels["negative"]?.visibility =
+                if (usesDiffusion) View.VISIBLE else View.GONE
             instruction.visibility =
                 if (selectedKind == TaskKind.OCR || selectedKind == TaskKind.CAPTION) View.VISIBLE
                 else View.GONE
             language.visibility =
-                if (selectedKind == TaskKind.TRANSCRIBE || selectedKind == TaskKind.OCR) View.VISIBLE
-                else View.GONE
+                if (selectedKind == TaskKind.TRANSCRIBE || selectedKind == TaskKind.OCR ||
+                    selectedKind == TaskKind.SPEAK
+                ) View.VISIBLE else View.GONE
             deleteSource.visibility = if (needsFolder) View.VISIBLE else View.GONE
         }
         kind.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
@@ -4247,7 +4259,7 @@ class MainActivity : AppCompatActivity() {
         box.addView(steps)
         box.addView(guidance)
         box.addView(seed)
-        box.addView(label("Model"))
+        box.addView(modelLabel)
         box.addView(model)
         box.addView(modelHint)
         box.addView(instruction)
@@ -4272,18 +4284,28 @@ class MainActivity : AppCompatActivity() {
                     toast("Choose an input folder first")
                     return@setOnClickListener
                 }
-                val modelId = modelIds.getOrNull(model.selectedItemPosition)
-                if (modelId == null) {
+                val needsModel = TaskKind.needsModel(selectedKind)
+                val modelId = if (needsModel) {
+                    modelIds.getOrNull(model.selectedItemPosition)
+                } else {
+                    "system-tts"
+                }
+                if (needsModel && modelId == null) {
                     toast("Install a model for ${TaskKind.label(selectedKind)} first")
                     return@setOnClickListener
                 }
-                if (selectedKind == TaskKind.IMAGE && prompt.text.toString().trim().isEmpty()) {
-                    toast("Enter an image prompt")
+                if (selectedKind in setOf(TaskKind.IMAGE, TaskKind.EDIT, TaskKind.SPEAK) &&
+                    prompt.text.toString().trim().isEmpty()
+                ) {
+                    toast(
+                        if (selectedKind == TaskKind.SPEAK) "Enter the text to speak"
+                        else "Enter an image prompt")
                     return@setOnClickListener
                 }
                 val daily = schedule.selectedItemPosition == 1
                 val (width, height) = sizes.getOrElse(size.selectedItemPosition) { sizes[0] }.second
-                val isOnnxImage = downloader.findAsset(modelId)
+                val resolvedModelId = modelId ?: "system-tts"
+                val isOnnxImage = downloader.findAsset(resolvedModelId)
                     ?.engine?.contains("onnxruntime", ignoreCase = true) == true
                 val task = ScheduledTask(
                     id = TaskStore.newId(),
@@ -4296,7 +4318,7 @@ class MainActivity : AppCompatActivity() {
                     ),
                     dailyHour = hour,
                     dailyMinute = minute,
-                    modelId = modelId,
+                    modelId = resolvedModelId,
                     language = languages.getOrElse(language.selectedItemPosition) { "sk" },
                     deleteSource = deleteSource.isChecked,
                     enabled = true,

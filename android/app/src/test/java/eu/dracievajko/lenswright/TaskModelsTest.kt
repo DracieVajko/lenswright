@@ -69,6 +69,9 @@ class TaskModelsTest {
         assertTrue(TaskKind.needsFolder(TaskKind.COLORIZE))
         assertTrue(TaskKind.needsFolder(TaskKind.OCR))
         assertTrue(TaskKind.needsFolder(TaskKind.CAPTION))
+        assertTrue(TaskKind.needsFolder(TaskKind.EDIT))
         assertTrue(!TaskKind.needsFolder(TaskKind.IMAGE))
+        assertTrue(!TaskKind.needsModel(TaskKind.SPEAK))
+        assertTrue(TaskKind.needsModel(TaskKind.IMAGE))
     }
 }
