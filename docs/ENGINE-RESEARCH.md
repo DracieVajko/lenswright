@@ -92,6 +92,13 @@ PC: RTX 3060 Laptop, Ryzen 7 8845HS class.
 | `ort` | ONNX Runtime bindings | Whatever ORT supports | Reuse of our ONNX models |
 | `tch-rs` | libtorch bindings | CUDA/CPU | Heavy, defeats the purpose |
 
+**Probe result (measured 2026-12-09):** rustc/cargo 1.99.1 are installed and the
+`aarch64-linux-android` target is already present, but a `cargo build` of a
+minimal `ort` project failed on the host: no MSVC linker / Visual C++ build
+tools (`link.exe`) on this PC. `ort` is also still at `2.0.0-rc.15`, not a final
+release. Rust for Android is therefore feasible (the NDK supplies the target
+linker) but the PC needs VS Build Tools or the GNU toolchain first.
+
 Sources: [candle SD example](https://github.com/huggingface/candle/tree/main/candle-examples/examples/stable-diffusion),
 [candle docs](https://docs.rs/candle-transformers/latest/candle_transformers/models/stable_diffusion/),
 [burn](https://github.com/tracel-ai/burn), [ort](https://github.com/pykeio/ort).
@@ -147,7 +154,8 @@ pc/                         Python server calls the Rust sidecar
       Q4_0 (1.75 GB, SHA-256 pinned) and record time/quality vs ONNX LCM.
 - [ ] Build the NCNN Stable Diffusion example for Android, same test.
 - [ ] Try the MNN diffusion demo on Adreno, same test.
-- [ ] Port the ONNX LCM pipeline to Rust `ort`, compare golden hashes.
+- [ ] Install VS Build Tools (or the Rust GNU toolchain), then port the ONNX
+      LCM pipeline to Rust `ort` and compare golden hashes.
 - [ ] Add `sd.cpp` as a second PC backend and compare on the RTX 3060.
 - [ ] Keep a per-engine artifact gallery as regression data.
 
