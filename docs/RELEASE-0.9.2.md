@@ -4,7 +4,7 @@ Built 2026-12-09. versionCode 4, versionName 0.9.2. Release-signed with the
 Lenswright key (`CN=Lenswright`, certificate SHA-256 `4adbef81…`).
 
 APK: `C:\Users\DracieVajko\Downloads\Lenswright-0.9.2.apk`
-Size: 78.5 MB. SHA-256: `80D903FC510AF1051C2CC23190518727CAB872C78759B0DFDFF8D9D6CADABB11`.
+Size: 78.5 MB. SHA-256: `162C84D314AD265430112C21A0B098DE8E087521A86016E0650F4BB63BA6E839`.
 
 ## What changed
 
@@ -32,16 +32,17 @@ Size: 78.5 MB. SHA-256: `80D903FC510AF1051C2CC23190518727CAB872C78759B0DFDFF8D9D
   lands.
 - The TTS synthesis code is shared between `/v1/audio/speech` and scheduled
   speech tasks.
-- **LES / MiniCPM-V 4.7 35B-A3B**: `llama.cpp-omni` is built as a 7.01 MB
-  `libllamomni.so`. The optional LCO Q3_gud model (16.6 GB) is in the catalogue,
-  and `/v1/les/models` + `/v1/les/generate` expose a test surface. See
+- **LES / MiniCPM-V 4.7**: `llama.cpp-omni` is built as a 7.01 MB
+  `libllamomni.so`. Both the 35B-A3B LCO Q3_gud model (16.6 GB) and the 1B
+  Q4_K_M fallback (1.8 GB) are in the catalogue. Tools has a **Run LES** box,
+  and `/v1/les/models` + `/v1/les/generate` expose the same test surface. See
   `docs/LES-ENGINE.md`.
 
 ## Verification performed
 
-- `:app:testDebugUnitTest`: 137 tests, 0 failures.
-- `:app:lintDebug`: 0 errors, 349 warnings (pre-existing Kotlin metadata and
-  ML Kit warnings).
+- `:app:testDebugUnitTest`: 142 tests, 0 failures.
+- `:app:lintDebug`: 0 errors, 362 warnings (pre-existing Kotlin metadata and
+  ML Kit warnings, plus hardcoded strings in the new lab screen).
 - Rust `lw-moe` under WSL: 6/6 tests passed; `cargo check` for
   `aarch64-linux-android` succeeds.
 - `llama.cpp-omni` static arm64: 7.01 MB stripped, NEEDED `libm/libdl/libc`;

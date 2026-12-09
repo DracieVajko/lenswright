@@ -186,6 +186,29 @@ object ModelCatalog {
  */
 private val les: List<ModelAsset> = listOf(
     ModelAsset(
+        id = "minicpm-v47-1b",
+        kind = "les",
+        engine = "llama.cpp-omni",
+        label = "MiniCPM-V 4.7 1B Q4_K_M + mmproj — 1.8 GB (LES engine, ≥4 GB RAM)",
+        files = listOf(
+            ModelFile(
+                "MiniCPM-V-4_7-1B-Q4_K_M.gguf",
+                "https://huggingface.co/openbmb/MiniCPM-V-4.7-1B-gguf/resolve/main/MiniCPM-V-4_7-1B-Q4_K_M.gguf",
+                672,
+                "f18f594747e5317ab490cff9c06339c9cfb89acbe2f02ebc48a4e167bc23576d",
+            ),
+            ModelFile(
+                "mmproj-model-f16.gguf",
+                "https://huggingface.co/openbmb/MiniCPM-V-4.7-1B-gguf/resolve/main/mmproj-model-f16.gguf",
+                1_110,
+                "fb9cc047a3cdad5317fd8433a4aeda2d22f00f02ca4bd93b34ad84165b25a900",
+            ),
+        ),
+        note = "Dense 1B MiniCPM-V 4.7 for phones with 4–8 GB RAM. Same " +
+            "llama.cpp-omni engine; a practical fallback when the 35B model is too large.",
+        runtimeAvailable = true,
+    ),
+    ModelAsset(
         id = "minicpm-v47-35b-les",
         kind = "les",
         engine = "llama.cpp-omni",
