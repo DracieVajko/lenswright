@@ -1690,9 +1690,17 @@ class MainActivity : AppCompatActivity() {
         box.addView(kind)
 
         androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Add model by URL")
-            .setMessage("Direct file URL (GGUF/ONNX/bin/safetensors). Saves to models/<name>/ with resume.")
+            .setTitle("Add a model")
+            .setMessage(
+                "Download from a direct URL, or import a GGUF/ONNX/bin/safetensors " +
+                    "file already on this phone. Both land in models/<name>/.")
             .setView(box)
+            .setNeutralButton("Import file") { _, _ ->
+                pendingModelName = name.text.toString().trim()
+                pendingModelKind = kind.text.toString().trim().ifBlank { "custom" }
+                pendingModelEngine = "auto"
+                pickModelFile.launch(arrayOf("*/*"))
+            }
             .setPositiveButton("Download") { _, _ ->
                 val n = name.text.toString().trim()
                 val u = url.text.toString().trim()
@@ -1802,6 +1810,61 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var toolsOp: String = ""
+    private var pendingModelName: String = ""
+    private var pendingModelKind: String = "custom"
+    private var pendingModelEngine: String = "custom"
+
+    private val pickModelFile = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val fileName = displayName(uri) ?: "model.bin"
+        val declared = openableSize(uri)
+        val name = pendingModelName.ifBlank { fileName.substringBeforeLast('.') }
+        val kind = pendingModelKind
+        val engine = if (pendingModelEngine == "auto") {
+            LocalImportPlan.engineFor(kind, fileName)
+        } else {
+            pendingModelEngine
+        }
+        log("importing $fileName as $kind/$engine…")
+        Thread {
+            val result = try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    downloader.importLocalStream(
+                        name = name,
+                        kind = kind,
+                        engine = engine,
+                        fileName = fileName,
+                        input = input,
+                        declaredBytes = declared,
+                    )
+                } ?: throw IllegalStateException("cannot open the selected file")
+            } catch (e: Exception) {
+                null.also { log("import failed: ${e.message}") }
+            }
+            handler.post {
+                if (result != null) {
+                    toast("Imported ${result.id}")
+                    log("imported ${result.id} (${result.sizeMb} MB)")
+                    renderModels()
+                    refreshGenerateModels()
+                } else {
+                    toast("Import failed — see Console")
+                }
+            }
+        }.start()
+    }
+
+    private fun openableSize(uri: android.net.Uri): Long = try {
+        contentResolver.query(
+            uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+        } ?: 0L
+    } catch (_: Exception) {
+        0L
+    }
 
     private val pickToolsMedia = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
@@ -2290,7 +2353,7 @@ class MainActivity : AppCompatActivity() {
 
         val ffmpeg = FfmpegEngine.status(this)
         findViewById<TextView>(R.id.toolsStatus).text = if (ffmpeg["available"] == true) {
-            "FFmpeg ${ffmpeg["path"]} is bundled. MediaCodec tools work with or without it."
+            "FFmpeg 8.1.1 is bundled. MediaCodec powers the buttons below; FFmpeg handles the rest."
         } else {
             "FFmpeg binary not found; the built-in MediaCodec tools below still work."
         }

@@ -32,6 +32,24 @@ object LocalImportPlan {
         return clean.ifBlank { "model.bin" }
     }
 
+    /** Pick the runtime from the declared kind and the file extension. */
+    fun engineFor(kind: String, fileName: String): String {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        return when (kind.trim().lowercase()) {
+            "image", "image_generation", "diffusion" -> when (ext) {
+                "gguf", "safetensors", "ckpt", "pt" -> "stable-diffusion.cpp"
+                "onnx" -> "onnxruntime"
+                else -> "stable-diffusion.cpp"
+            }
+            "upscale", "upscaling_restoration" -> "vulkan-ncnn"
+            "audio", "transcription" -> "whisper.cpp"
+            "ocr" -> "litertlm"
+            "vlm", "vision_language" -> "llama.cpp"
+            "colorize", "colorization" -> "onnxruntime"
+            else -> "custom"
+        }
+    }
+
     fun manifest(
         id: String,
         kind: String,
