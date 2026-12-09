@@ -18,7 +18,7 @@ object MiniCpmArgs {
         model: File,
         mmproj: File,
         prompt: String,
-        maxTokens: Int = 128,
+        maxTokens: Int = 256,
         slots: Int = DEFAULT_SLOTS,
         context: Int = DEFAULT_CONTEXT,
         threads: Int = DEFAULT_THREADS,

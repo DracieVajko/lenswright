@@ -93,7 +93,7 @@ object MiniCpmEngine {
         ctx: Context,
         modelDir: File,
         prompt: String,
-        maxTokens: Int = 128,
+        maxTokens: Int = 256,
         slots: Int = MiniCpmArgs.DEFAULT_SLOTS,
         context: Int = MiniCpmArgs.DEFAULT_CONTEXT,
         threads: Int = MiniCpmArgs.DEFAULT_THREADS,
@@ -202,6 +202,9 @@ object MiniCpmEngine {
         }
         // Drop the interactive-mode footer.
         text = text.replace(Regex("(?m)^> EOF.*$"), "")
+        // MiniCPM-V 4.7 1B reasons by default and wraps it in <think>â€¦</think>.
+        // The 35B LCO template emits an empty block. Hide the scratchpad.
+        text = text.replace(Regex("(?s)<think>.*?</think>"), "")
         if (prompt.isNotBlank()) {
             text = text.trimStart()
             if (text.startsWith(prompt)) text = text.removePrefix(prompt)
