@@ -30,6 +30,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 - [x] Resource budget before loading a model (`ResourceBudget`, used by the memory gate)
 - [ ] Thermal throttling state surfaced in UI
 - [ ] Provider diagnostics (why NNAPI/QNN was not used)
+- [~] stable-diffusion.cpp image backend: arm64 `sd-cli` built (49.1 MB stripped) and packaged as `libsd.so`; on-device generation pending
 - [x] Optional FFmpeg binary: pinned fetch script; verified on device (ffmpeg 9.1, WAV → MP3)
 - [ ] More MediaCodec operations
 - [!] Real per-SoC benchmarks (needs device)

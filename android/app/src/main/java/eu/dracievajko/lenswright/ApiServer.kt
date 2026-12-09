@@ -1275,6 +1275,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                             "whisper_native" to WhisperLib.isAvailable(),
                             "ffmpeg" to (appContext?.let { FfmpegEngine.status(it) }
                                 ?: mapOf("available" to false)),
+                            "sd" to (appContext?.let { SdEngine.status(it) }
+                                ?: mapOf("available" to false)),
                             "java_heap_free_mb" to (rt.freeMemory() / 1048576),
                             "java_heap_max_mb" to (rt.maxMemory() / 1048576),
                         ),
