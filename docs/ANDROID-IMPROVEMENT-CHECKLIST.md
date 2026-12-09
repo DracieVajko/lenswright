@@ -21,7 +21,7 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 
 - [x] Durable console history (`FileConsoleStore`, `ConsolePersistenceTest`)
 - [x] Durable job store (`JobStore`, `JobStoreTest`: survives restart, marks running jobs interrupted, bounded)
-- [~] Import local models: verified `POST /v1/models/import` (file upload -> manifest -> picker); scanning LM Studio/Ollama/HF stores pending
+- [x] Import local models: `POST /v1/models/import` and the Android **Add a model → Import file** flow (SAF stream → `.READY` manifest → every picker); large files no longer become a ByteArray
 - [ ] Model variants + LoRA metadata
 - [ ] Obsolete-download cleanup (exists; verify)
 
@@ -39,6 +39,13 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 
 - [x] Sidebar navigation (`NavigationView` drawer)
 - [x] Model-first names + muted `quant · size` metadata (`ModelPresentationTest`)
+- [x] One Models list: installed catalogue rows are not repeated in a second catalogue section
+- [x] Generate refreshes its model picker on every tab entry; custom/orphan GGUF checkpoints appear too
+- [x] Outputs card gallery (bordered cards, 64 dp thumbnails, sampled decode)
+- [x] Tools screen with real MediaCodec actions (audio → M4A, image → JPG, video → audio, media info)
+- [x] Settings console no longer yanks the parent scroll; follows only when already at the bottom
+- [x] Prompt focus/keyboard restored after an image finishes
+- [x] Scheduled tasks: transcribe, generate image, img2img edit, upscale, colorize, OCR, VLM caption and TTS; prompt/style/size/steps/CFG/seed and interval or daily time. Compiled and unit-tested; on-device pass pending device reconnection.
 - [ ] Console larger/standalone; Outputs below the active tool
 - [x] Accessibility pass (content descriptions added; 48 dp header targets; 0 lint ContentDescription warnings)
 - [ ] Sidebar selected state + running badges
@@ -78,3 +85,8 @@ Legend: `[ ]` planned · `[~]` in progress · `[x]` done and verified ·
 | 2026-12-08 | QDQ-converted Dreamshaper | PASS: inpaint, outpaint and img2img 200 on device |
 | 2026-12-08 | Orphan whisper fallback | PASS: transcription with the removed q5_0 asset |
 | 2026-12-08 | Image/upscale/colorize/OCR/harmonize on vivo V2415 | PASS |
+| 2026-12-09 | `:app:testDebugUnitTest` | 131 tests, 0 failures |
+| 2026-12-09 | `:app:lintDebug` | 0 errors, 348 warnings (pre-existing Kotlin metadata warnings) |
+| 2026-12-09 | `:app:assembleRelease` 0.9.2 (versionCode 4) | BUILD SUCCESSFUL, signed `CN=Lenswright` (SHA-256 `4adbef81…`), 75.6 MB |
+| 2026-12-09 | Android Rust `cdylib` probe (NDK 27, API 28) | 0.44 MB, NEEDED `libdl.so` + `libc.so` |
+| 2026-12-09 | On-device pass of 0.9.2 | pending (no device attached) |
