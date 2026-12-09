@@ -1613,10 +1613,53 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val startedAt = System.currentTimeMillis()
                 val baseSeed = ((req.seed ?: (System.nanoTime() and GenerateMath.MAX_SEED)) and GenerateMath.MAX_SEED)
                 val seeds = GenerateMath.seeds(baseSeed, req.n)
+                // A GGUF/safetensors checkpoint is a stable-diffusion.cpp model,
+                // not an ONNX LCM bundle. It used to be listed but unusable.
+                val asset = downloader.findAsset(modelId)
+                val sdWeights = modelDir.walkTopDown().firstOrNull { file ->
+                    file.isFile && listOf(".gguf", ".safetensors", ".ckpt", ".pt")
+                        .any { file.name.endsWith(it, ignoreCase = true) }
+                }
+                val sdEngineAsset = asset?.engine?.let { engine ->
+                    engine.contains("stable-diffusion", ignoreCase = true) ||
+                        engine.equals("sd.cpp", ignoreCase = true)
+                } == true
+                val useSd = sdWeights != null && sdEngineAsset && SdEngine.binary(ctx) != null
                 // Serialize the heavy path: init + UNet steps.
                 progressStart(rid, req.n)
                 val generated = try {
                     withContext(heavyDispatcher) {
+                    if (useSd) {
+                        val out = java.io.File(ctx.cacheDir, "sd-$rid.png")
+                        val images = ArrayList<String>(req.n)
+                        val sdSteps = (req.steps ?: 20).coerceIn(1, 50)
+                        val cfg = req.guidance.coerceIn(1.0f, 20.0f)
+                        for (i in 0 until req.n) {
+                            val result = SdEngine.run(
+                                ctx,
+                                SdArgs.txt2img(
+                                    model = sdWeights!!,
+                                    prompt = req.prompt,
+                                    negative = req.negative_prompt,
+                                    out = out,
+                                    width = w.coerceIn(256, 1024),
+                                    height = h.coerceIn(256, 1024),
+                                    steps = sdSteps,
+                                    cfgScale = cfg,
+                                    seed = seeds[i],
+                                ),
+                            )
+                            if (result == null || result.exitCode != 0 || !out.isFile) {
+                                throw ModelWillNotLoadError(
+                                    "sd.cpp failed: " + (result?.output?.takeLast(300) ?: "no binary"),
+                                    -1, -1)
+                            }
+                            images.add(android.util.Base64.encodeToString(
+                                out.readBytes(), android.util.Base64.NO_WRAP))
+                            out.delete()
+                        }
+                        Triple("${w}x${h}", images, "sd.cpp")
+                    } else {
                     switchTo("image", modelId)
                     if (!LcmOnnxEngine.isReady()) {
                         requireMemory(1400, "the LCM image engine")
@@ -1649,28 +1692,30 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         bmp.recycle()
                     }
                     // Keep the engine resident; the idle unloader releases it.
-                    side to images
+                    Triple("${side}x${side}", images, "onnx-lcm")
+                    }
                     }
                 } catch (e: Exception) {
                     progressError(rid)
                     throw e
                 }
                 progressDone(rid)
-                val (side, images) = generated
+                val (actualSize, images, engineName) = generated
                 val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
                 val perImage = elapsed / req.n
+                val actualSteps = if (useSd) (req.steps ?: 20).coerceIn(1, 50) else steps
                 call.respond(
                     jsonOf(
                         "created" to System.currentTimeMillis() / 1000,
                         "data" to images.map { jsonOf("b64_json" to it) },
                         "request_id" to rid,
-                        "steps" to steps,
+                        "steps" to actualSteps,
                         "seed" to seeds.first(),
                         "seeds" to seeds,
                         "elapsed" to elapsed,
-                        "size" to "${side}x${side}",
+                        "size" to actualSize,
                         "requested_size" to "${w}x${h}",
-                        "engine" to "onnx-lcm",
+                        "engine" to engineName,
                         "outputs" to images.mapIndexedNotNull { i, b64 ->
                             storeB64(
                                 "image", ".png", b64, rid,
@@ -1678,11 +1723,11 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                                     "prompt" to req.prompt,
                                     "negative_prompt" to req.negative_prompt,
                                     "seed" to seeds[i],
-                                    "steps" to steps,
-                                    "size" to "${side}x${side}",
+                                    "steps" to actualSteps,
+                                    "size" to actualSize,
                                     "elapsed" to perImage,
                                     "model" to modelId,
-                                    "engine" to "onnx-lcm",
+                                    "engine" to engineName,
                                     "created" to (System.currentTimeMillis() / 1000),
                                 ),
                             )

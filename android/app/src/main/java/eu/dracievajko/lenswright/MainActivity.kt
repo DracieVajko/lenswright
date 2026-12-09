@@ -1361,13 +1361,26 @@ class MainActivity : AppCompatActivity() {
         if ("orphans" in expandedKinds) body.visibility = View.VISIBLE
     }
 
-    /** Curated metadata; never offers an install until a verified package exists. */
+    /**
+     * Catalogue entries that have no local install package. Entries whose
+     * package is already listed in the sections above are intentionally not
+     * repeated: the Models tab is one list, not a list inside a list.
+     */
     private fun renderCatalogueSection() {
         val models = runCatching { Catalogue.loadWithOverlay(this) }.getOrElse { return }
         if (models.isEmpty()) return
+        val aliases = runCatching { Catalogue.loadAliases(this) }.getOrElse { emptyList() }
+            .filter { it.platform == "android" }
+            .groupBy { it.catalogueId }
+        fun localAsset(model: CatalogueModel): ModelAsset? =
+            downloader.findAsset(model.id)
+                ?: aliases[model.id]?.firstNotNullOfOrNull { a -> downloader.findAsset(a.localId) }
+        val visible = models.filter { localAsset(it) == null }
+        if (visible.isEmpty()) return
+
         val header = layoutInflater.inflate(R.layout.item_model_section, modelsContainer, false)
-        header.findViewById<TextView>(R.id.sectionTitle).text = "Catalogue (Android)"
-        header.findViewById<TextView>(R.id.sectionCount).text = models.size.toString()
+        header.findViewById<TextView>(R.id.sectionTitle).text = "Catalogue sources (not installed)"
+        header.findViewById<TextView>(R.id.sectionCount).text = visible.size.toString()
         val chevron = header.findViewById<ImageView>(R.id.sectionChevron)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1377,11 +1390,7 @@ class MainActivity : AppCompatActivity() {
         modelsContainer.addView(header)
         modelsContainer.addView(body)
         val profile = runCatching { DeviceProfiler.profile(this) }.getOrNull()
-        // Catalogue id -> local install asset, through the Android alias table.
-        val aliases = runCatching { Catalogue.loadAliases(this) }.getOrElse { emptyList() }
-            .filter { it.platform == "android" }
-            .groupBy { it.catalogueId }
-        for ((category, group) in models.groupBy { it.category }.toSortedMap()) {
+        for ((category, group) in visible.groupBy { it.category }.toSortedMap()) {
             val categoryLabel = category.replace('_', ' ')
                 .replaceFirstChar { it.uppercase() }
             val subKey = "catalogue:$category"
@@ -1399,9 +1408,9 @@ class MainActivity : AppCompatActivity() {
 
             for (model in group) {
                 val row = layoutInflater.inflate(R.layout.item_model, subBody, false)
-                row.findViewById<TextView>(R.id.modelName).text = "${model.tier} · ${model.name}"
+                row.findViewById<TextView>(R.id.modelName).text = "${model.tier} ? ${model.name}"
                 val size = model.downloadGb?.let { "$it GB" } ?: "size unknown"
-                val ram = model.freeRamTargetGb?.let { " · $it GB target" } ?: ""
+                val ram = model.freeRamTargetGb?.let { " ? $it GB target" } ?: ""
                 val fit = profile?.let { Compatibility.evaluate(model, it) }
                 val status = fit?.get("status") as? String ?: "UNKNOWN_REQUIREMENTS"
                 val licence = model.license.lowercase()
@@ -1410,27 +1419,19 @@ class MainActivity : AppCompatActivity() {
                         "gemma terms", "check", "verify").any { it in licence }
                 val meta = row.findViewById<TextView>(R.id.modelMeta)
                 meta.text =
-                    "${if (licenceWarning) "⚠ " else ""}$status · " +
-                    "${model.category.replace('_', ' ')} · $size$ram · " +
-                    "${model.license} · ${model.runtime}"
+                    "${if (licenceWarning) "? " else ""}$status ? " +
+                    "${model.category.replace('_', ' ')} ? $size$ram ? " +
+                    "${model.license} ? ${model.runtime}"
                 val action = row.findViewById<MaterialButton>(R.id.modelAction)
                 val progress = row.findViewById<ProgressBar>(R.id.modelProgress)
-                val asset = downloader.findAsset(model.id)
-                    ?: aliases[model.id]?.firstNotNullOfOrNull { a -> downloader.findAsset(a.localId) }
-                if (asset != null) {
-                    val views = Triple(progress, action, meta)
-                    catalogueViews[asset.id] = views
-                    renderModelRowFor(asset, views)
-                } else {
-                    action.text = "Source"
-                    action.setOnClickListener {
-                        if (model.downloadUrl.isNotBlank()) {
-                            startActivity(Intent(Intent.ACTION_VIEW,
-                                android.net.Uri.parse(model.downloadUrl)))
-                        }
+                action.text = "Source"
+                action.setOnClickListener {
+                    if (model.downloadUrl.isNotBlank()) {
+                        startActivity(Intent(Intent.ACTION_VIEW,
+                            android.net.Uri.parse(model.downloadUrl)))
                     }
-                    progress.visibility = View.GONE
                 }
+                progress.visibility = View.GONE
                 row.setOnClickListener {
                     val reasons = (fit?.get("warnings") as? List<*>)?.filterNotNull()
                         ?.joinToString("\n").orEmpty()
@@ -1438,8 +1439,8 @@ class MainActivity : AppCompatActivity() {
                         ?.joinToString("\n").orEmpty()
                     android.widget.Toast.makeText(
                         this,
-                        listOf(status, reasons, evidence).filter { it.isNotBlank() }
-                            .joinToString("\n"),
+                        listOf(model.role, status, reasons, evidence)
+                            .filter { it.isNotBlank() }.joinToString("\n"),
                         android.widget.Toast.LENGTH_LONG,
                     ).show()
                 }
@@ -1798,6 +1799,78 @@ class MainActivity : AppCompatActivity() {
             }
         }
         onFolderPicked?.invoke(uri)
+    }
+
+    private var toolsOp: String = ""
+
+    private val pickToolsMedia = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val op = toolsOp
+        val name = displayName(uri) ?: "input.bin"
+        val ext = name.substringAfterLast('.', "bin")
+        val file = File(cacheDir, "tools-${System.nanoTime()}.$ext")
+        val copied = try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            }
+            file.isFile && file.length() > 0
+        } catch (e: Exception) {
+            log("tools: cannot read $name: ${e.message}")
+            false
+        }
+        if (!copied) {
+            toast("Cannot read that file")
+            file.delete()
+            return@registerForActivityResult
+        }
+        val status = findViewById<TextView>(R.id.toolsStatus)
+        val info = findViewById<TextView>(R.id.toolsInfo)
+        status.text = "Working on ${name.take(40)}…"
+        Thread {
+            val message = try {
+                when (op) {
+                    "audio" -> saveToolOutput(MediaTools.convertAudio(file, "aac-192"))
+                    "image" -> saveToolOutput(MediaTools.convertImage(file, "jpg-95"))
+                    "extract" -> saveToolOutput(MediaTools.extractAudio(file))
+                    else -> org.json.JSONObject(MediaTools.info(file)).toString(2)
+                }
+            } catch (e: Exception) {
+                "error: ${e.message}"
+            } finally {
+                file.delete()
+            }
+            handler.post {
+                status.text = if (op == "info") "Media info" else "Last result"
+                info.text = message
+            }
+        }.start()
+    }
+
+    private fun displayName(uri: android.net.Uri): String? = try {
+        contentResolver.query(
+            uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun saveToolOutput(out: MediaTools.Output): String {
+        val kind = when {
+            out.mime.startsWith("audio/") -> "audio"
+            out.mime.startsWith("video/") -> "video"
+            out.mime.startsWith("image/") -> "image"
+            else -> "text"
+        }
+        val ext = out.name.substringAfterLast('.', "bin")
+        OutputStore.store(
+            this, kind, ".$ext", out.bytes, "tools",
+            mapOf("engine" to "mediacodec", "file" to out.name),
+        )
+        return "Saved ${out.name} (${out.bytes.size / 1024} KB) to Outputs and Download/Lenswright."
     }
 
     private fun openDocument(mime: String, initialPath: String, launcher: androidx.activity.result.ActivityResultLauncher<android.content.Intent>) {
@@ -2214,6 +2287,29 @@ class MainActivity : AppCompatActivity() {
         btnColorize.setOnClickListener { runColorize() }
         btnCaption.setOnClickListener { runCaption() }
         btnOcr.setOnClickListener { runOcr() }
+
+        val ffmpeg = FfmpegEngine.status(this)
+        findViewById<TextView>(R.id.toolsStatus).text = if (ffmpeg["available"] == true) {
+            "FFmpeg ${ffmpeg["path"]} is bundled. MediaCodec tools work with or without it."
+        } else {
+            "FFmpeg binary not found; the built-in MediaCodec tools below still work."
+        }
+        findViewById<MaterialButton>(R.id.btnToolsAudio).setOnClickListener {
+            toolsOp = "audio"
+            pickToolsMedia.launch(arrayOf("audio/*"))
+        }
+        findViewById<MaterialButton>(R.id.btnToolsImage).setOnClickListener {
+            toolsOp = "image"
+            pickToolsMedia.launch(arrayOf("image/*"))
+        }
+        findViewById<MaterialButton>(R.id.btnToolsExtract).setOnClickListener {
+            toolsOp = "extract"
+            pickToolsMedia.launch(arrayOf("video/*"))
+        }
+        findViewById<MaterialButton>(R.id.btnToolsInfo).setOnClickListener {
+            toolsOp = "info"
+            pickToolsMedia.launch(arrayOf("*/*"))
+        }
     }
 
     /**
@@ -2289,15 +2385,29 @@ class MainActivity : AppCompatActivity() {
                     }
                 } catch (_: Exception) {}
             }
-            if (ids.isEmpty()) {
-                ids.addAll(downloader.allAssets()
-                    .filter { it.kind == "image" && downloader.isReady(it.id) }
+            // The phone's own models are always considered when the local
+            // server is the active one. Custom/orphan GGUF checkpoints are
+            // image-capable too; filtering on kind == "image" alone hid them
+            // from the Generate screen even after a successful download.
+            val local = base == "http://127.0.0.1:8101"
+            if (local) {
+                val capable = downloader.allAssets().filter {
+                    downloader.isReady(it.id) && ImageModels.isImageCapable(it)
+                }.map { it.id }
+                ids.addAll(capable)
+                ids.addAll(downloader.orphanAssets()
+                    .filter { ImageModels.isImageCapable(it) }
                     .map { it.id })
             }
-            val finalIds = if (ids.isEmpty()) listOf(NO_IMAGE_MODEL) else ids
+            val distinct = ids.distinct()
+            val previous = genModel.selectedItem?.toString()
+            val finalIds = if (distinct.isEmpty()) listOf(NO_IMAGE_MODEL) else distinct
             handler.post {
                 genModel.adapter = android.widget.ArrayAdapter(
                     this, android.R.layout.simple_spinner_dropdown_item, finalIds)
+                if (previous != null && previous in finalIds) {
+                    genModel.setSelection(finalIds.indexOf(previous))
+                }
             }
         }.start()
     }
@@ -2314,6 +2424,10 @@ class MainActivity : AppCompatActivity() {
         }
         genStatus.text = "generating…"
         btnGenerate.isEnabled = false
+        // Adding the result image grows the scroll content; on several phones
+        // that steals focus from the prompt and closes the keyboard. Remember
+        // whether the user was typing and restore it when the render ends.
+        val promptHadFocus = genPrompt.hasFocus()
         Thread {
             val body = org.json.JSONObject()
                 .put("prompt", prompt).put("negative_prompt", p.negative)
@@ -2390,6 +2504,16 @@ class MainActivity : AppCompatActivity() {
                     genStatus.text = "done ($actualSize, $actualSteps steps, ${bitmaps.size} image(s))"
                 } catch (e: Exception) {
                     genStatus.text = "error: ${e.message}"
+                }
+            }
+            handler.post {
+                if (promptHadFocus && genPrompt.visibility == View.VISIBLE) {
+                    genPrompt.requestFocus()
+                    genPrompt.post {
+                        (getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+                            as? android.view.inputmethod.InputMethodManager)
+                            ?.showSoftInput(genPrompt, 0)
+                    }
                 }
             }
         }.start()
@@ -3582,6 +3706,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         currentTab = safe
+        // Models can be installed from another tab while this screen exists;
+        // refresh the picker every time Generate becomes visible.
+        if (next === screenGenerate) refreshGenerateModels()
         if (::navView.isInitialized) navView.setCheckedItem(navIds.getOrElse(safe) { navIds.first() })
         findViewById<TextView>(R.id.headerTitle)?.text = tabLabels.getOrElse(safe) { "" }
         findViewById<TextView>(R.id.headerSub)?.text = when (safe) {
@@ -3705,7 +3832,22 @@ class MainActivity : AppCompatActivity() {
         if (consoleOut.text.length > 60000) {
             consoleOut.text = consoleOut.text.takeLast(60000)
         }
-        consoleScroll.post { consoleScroll.fullScroll(View.FOCUS_DOWN) }
+        // Scroll only the console itself, and only when the user is already at
+        // its bottom. `fullScroll` also asked the parent NestedScrollView to
+        // reveal the child, which yanked Settings down to the console every
+        // time a log line arrived.
+        if (::screenSettings.isInitialized && screenSettings.visibility == View.VISIBLE) {
+            consoleScroll.post {
+                val nearBottom = consoleScroll.scrollY + consoleScroll.height >=
+                    consoleOut.height - dp(24)
+                if (nearBottom) {
+                    consoleScroll.scrollTo(
+                        0,
+                        (consoleOut.height - consoleScroll.height).coerceAtLeast(0),
+                    )
+                }
+            }
+        }
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
@@ -3746,12 +3888,22 @@ class MainActivity : AppCompatActivity() {
         val detail = TextView(this).apply {
             text = buildString {
                 append(TaskSchedule.describe(task))
-                append(" · ")
-                append(task.folderLabel.ifBlank { "folder" })
+                if (task.kind == TaskKind.IMAGE) {
+                    if (task.prompt.isNotBlank()) {
+                        append(" · \"")
+                        append(task.prompt.take(60))
+                        append("\"")
+                    }
+                } else {
+                    append(" · ")
+                    append(task.folderLabel.ifBlank { "folder" })
+                }
                 append(" · ")
                 append(task.modelId)
-                append(" · ")
-                append(langName(task.language))
+                if (task.kind == TaskKind.TRANSCRIBE || task.kind == TaskKind.OCR) {
+                    append(" · ")
+                    append(langName(task.language))
+                }
                 if (task.deleteSource) append(" · deletes source")
                 if (task.runCount > 0) {
                     append("\nlast run: ")
@@ -3852,30 +4004,37 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAddTaskDialog() {
-        // Only installed models can run: offering an uninstalled one would
-        // create a task that fails on every run with "model not installed".
-        val audioAssets = downloader.allAssets()
-            .filter { it.kind == "audio" && downloader.isReady(it.id) }
-        if (audioAssets.isEmpty()) {
-            toast("Install a Whisper model first (Models tab)")
-            return
-        }
         val pad = dp(16)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, dp(8), pad, dp(8))
         }
+        fun label(text: String) = TextView(this).apply {
+            this.text = text
+            textSize = 11f
+            setTextColor(getColor(R.color.lenswright_muted))
+            setPadding(0, dp(8), 0, dp(2))
+        }
+
         val name = EditText(this).apply {
             hint = "Task name"
-            setText("Daily transcription")
+            setText("Scheduled task")
+        }
+        val kind = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                TaskKind.all.map { TaskKind.label(it) },
+            )
         }
         var folderUri: String? = null
         val folderLabel = TextView(this).apply {
             text = "No folder selected"
             setTextColor(getColor(R.color.lenswright_muted))
+            textSize = 12f
         }
         val pickFolder = MaterialButton(this).apply {
-            text = "Choose folder"
+            text = "Choose input folder"
             isAllCaps = false
             setOnClickListener {
                 onFolderPicked = { uri ->
@@ -3933,14 +4092,81 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         }
         showScheduleFields(daily = false)
-        val modelIds = audioAssets.map { it.id }
-        val modelLabels = audioAssets.map { "${it.label} (${it.sizeMb} MB)" }
-        val model = android.widget.Spinner(this).apply {
+
+        val prompt = EditText(this).apply {
+            hint = "Prompt: what should the image show?"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        }
+        val negative = EditText(this).apply {
+            hint = "Negative prompt"
+            setText("blurry, low quality, distorted, watermark")
+        }
+        var styleTags = ""
+        val styleButton = MaterialButton(this).apply {
+            text = "Style tags: none"
+            isAllCaps = false
+            setOnClickListener {
+                val items = resources.getStringArray(R.array.style_colors) +
+                    resources.getStringArray(R.array.style_styles) +
+                    resources.getStringArray(R.array.style_adjectives)
+                val checked = BooleanArray(items.size) { index ->
+                    styleTags.split(',').map { it.trim() }.contains(items[index])
+                }
+                androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Style tags")
+                    .setMultiChoiceItems(items, checked) { _, which, isChecked ->
+                        checked[which] = isChecked
+                    }
+                    .setPositiveButton("Apply") { _, _ ->
+                        styleTags = items.filterIndexed { index, _ -> checked[index] }
+                            .joinToString(", ")
+                        text = if (styleTags.isBlank()) "Style tags: none"
+                        else "Style tags: ${styleTags.take(48)}"
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        }
+        val sizes = listOf(
+            "Square 512 x 512" to (512 to 512),
+            "Portrait 512 x 768" to (512 to 768),
+            "Landscape 768 x 512" to (768 to 512),
+            "Landscape 640 x 480" to (640 to 480),
+            "Portrait 480 x 640" to (480 to 640),
+        )
+        val size = android.widget.Spinner(this).apply {
             adapter = android.widget.ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
-                modelLabels,
+                sizes.map { it.first },
             )
+        }
+        val steps = EditText(this).apply {
+            hint = "Steps"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText("6")
+        }
+        val guidance = EditText(this).apply {
+            hint = "CFG: 1.0 for LCM, 7 for SD 1.5"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText("1.0")
+        }
+        val seed = EditText(this).apply {
+            hint = "Seed"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText("42")
+        }
+        val model = android.widget.Spinner(this)
+        var modelIds = emptyList<String>()
+        val modelHint = TextView(this).apply {
+            setTextColor(getColor(R.color.lenswright_red))
+            textSize = 11f
+            visibility = View.GONE
+        }
+        val instruction = EditText(this).apply {
+            hint = "Instruction (OCR/caption prompt)"
         }
         val languages = arrayOf("sk", "cs", "en", "auto", "de", "pl", "uk", "hu")
         val language = android.widget.Spinner(this).apply {
@@ -3951,22 +4177,84 @@ class MainActivity : AppCompatActivity() {
             )
         }
         val deleteSource = android.widget.CheckBox(this).apply {
-            text = "Delete source after a successful transcript"
+            text = "Delete source after a successful run"
             isChecked = false
+        }
+        val labels = mutableMapOf<String, TextView>()
+
+        fun refreshForKind() {
+            val selectedKind = TaskKind.all[kind.selectedItemPosition]
+            val modelKind = TaskKind.modelKind(selectedKind)
+            val assets = downloader.allAssets()
+                .filter { it.kind == modelKind && downloader.isReady(it.id) }
+            modelIds = assets.map { it.id }
+            model.adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                assets.map { "${it.label} (${it.sizeMb} MB)" },
+            )
+            modelHint.visibility = if (assets.isEmpty()) View.VISIBLE else View.GONE
+            modelHint.text = "No ${ModelCatalog.kindLabel(modelKind).lowercase()} model installed. " +
+                "Install one in Models first."
+            val needsFolder = TaskKind.needsFolder(selectedKind)
+            pickFolder.visibility = if (needsFolder) View.VISIBLE else View.GONE
+            folderLabel.visibility = if (needsFolder) View.VISIBLE else View.GONE
+            val isImage = selectedKind == TaskKind.IMAGE
+            listOf(prompt, negative, styleButton, size, steps, guidance, seed).forEach {
+                it.visibility = if (isImage) View.VISIBLE else View.GONE
+            }
+            labels["prompt"]?.visibility = if (isImage) View.VISIBLE else View.GONE
+            labels["negative"]?.visibility = if (isImage) View.VISIBLE else View.GONE
+            instruction.visibility =
+                if (selectedKind == TaskKind.OCR || selectedKind == TaskKind.CAPTION) View.VISIBLE
+                else View.GONE
+            language.visibility =
+                if (selectedKind == TaskKind.TRANSCRIBE || selectedKind == TaskKind.OCR) View.VISIBLE
+                else View.GONE
+            deleteSource.visibility = if (needsFolder) View.VISIBLE else View.GONE
+        }
+        kind.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: android.widget.AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long,
+            ) = refreshForKind()
+
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         }
 
         box.addView(name)
+        box.addView(label("Task type"))
+        box.addView(kind)
         box.addView(pickFolder)
         box.addView(folderLabel)
+        box.addView(label("Schedule"))
         box.addView(schedule)
         box.addView(interval)
         box.addView(pickTime)
         box.addView(timeLabel)
-        box.addView(TextView(this).apply { text = "Model" })
+        labels["prompt"] = label("Prompt")
+        box.addView(labels["prompt"])
+        box.addView(prompt)
+        labels["negative"] = label("Negative prompt")
+        box.addView(labels["negative"])
+        box.addView(negative)
+        box.addView(styleButton)
+        box.addView(label("Size"))
+        box.addView(size)
+        box.addView(label("Steps / CFG / seed"))
+        box.addView(steps)
+        box.addView(guidance)
+        box.addView(seed)
+        box.addView(label("Model"))
         box.addView(model)
-        box.addView(TextView(this).apply { text = "Language" })
+        box.addView(modelHint)
+        box.addView(instruction)
+        box.addView(label("Language"))
         box.addView(language)
         box.addView(deleteSource)
+        refreshForKind()
 
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("Add scheduled task")
@@ -3978,17 +4266,29 @@ class MainActivity : AppCompatActivity() {
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val taskName = name.text.toString().trim().ifBlank { "Task" }
+                val selectedKind = TaskKind.all[kind.selectedItemPosition]
                 val uri = folderUri
-                if (uri.isNullOrBlank()) {
-                    toast("Choose a folder first")
+                if (TaskKind.needsFolder(selectedKind) && uri.isNullOrBlank()) {
+                    toast("Choose an input folder first")
                     return@setOnClickListener
                 }
-                val modelId = modelIds.getOrNull(model.selectedItemPosition) ?: modelIds.first()
+                val modelId = modelIds.getOrNull(model.selectedItemPosition)
+                if (modelId == null) {
+                    toast("Install a model for ${TaskKind.label(selectedKind)} first")
+                    return@setOnClickListener
+                }
+                if (selectedKind == TaskKind.IMAGE && prompt.text.toString().trim().isEmpty()) {
+                    toast("Enter an image prompt")
+                    return@setOnClickListener
+                }
                 val daily = schedule.selectedItemPosition == 1
+                val (width, height) = sizes.getOrElse(size.selectedItemPosition) { sizes[0] }.second
+                val isOnnxImage = downloader.findAsset(modelId)
+                    ?.engine?.contains("onnxruntime", ignoreCase = true) == true
                 val task = ScheduledTask(
                     id = TaskStore.newId(),
                     name = taskName,
-                    folderUri = uri,
+                    folderUri = uri.orEmpty(),
                     folderLabel = folderLabel.text.toString(),
                     scheduleType = if (daily) "daily" else "interval",
                     intervalMinutes = TaskSchedule.clampInterval(
@@ -4000,6 +4300,18 @@ class MainActivity : AppCompatActivity() {
                     language = languages.getOrElse(language.selectedItemPosition) { "sk" },
                     deleteSource = deleteSource.isChecked,
                     enabled = true,
+                    kind = selectedKind,
+                    prompt = prompt.text.toString().trim(),
+                    negativePrompt = negative.text.toString().trim(),
+                    styleTags = styleTags,
+                    width = width,
+                    height = height,
+                    steps = (steps.text.toString().toIntOrNull() ?: 6)
+                        .coerceIn(1, 50),
+                    guidance = if (isOnnxImage) 1.0f else
+                        (guidance.text.toString().toFloatOrNull() ?: 1.0f).coerceIn(1.0f, 20.0f),
+                    seed = (seed.text.toString().toLongOrNull() ?: 42L).coerceAtLeast(0L),
+                    instruction = instruction.text.toString().trim(),
                 )
                 TaskStore.save(this, task)
                 TaskScheduler.schedule(this, task)

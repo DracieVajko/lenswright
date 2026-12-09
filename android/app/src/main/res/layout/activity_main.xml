@@ -734,8 +734,12 @@
                     android:id="@+id/outputsList"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:divider="@color/lenswright_border"
-                    android:dividerHeight="1dp" />
+                    android:clipToPadding="false"
+                    android:divider="@null"
+                    android:dividerHeight="0dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="12dp"
+                    android:scrollbars="none" />
 
                 <TextView
                     android:id="@+id/outputsEmpty"
@@ -1977,11 +1981,61 @@
                         android:padding="16dp">
 
                         <TextView
+                            android:id="@+id/toolsStatus"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="FFmpeg tools on Android are experimental (no bundled ffmpeg binary; see docs/ONDEVICE-PLAN.md)."
-                            android:textColor="@color/lenswright_muted"
+                            android:text="Checking the media engines…"
+                            android:textColor="@color/lenswright_text"
                             android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnToolsAudio"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="10dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Convert audio to M4A (AAC 192)"
+                            android:textSize="11sp"
+                            app:cornerRadius="8dp"
+                            app:strokeColor="@color/lenswright_border" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnToolsImage"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Convert image to JPG 95"
+                            android:textSize="11sp"
+                            app:cornerRadius="8dp"
+                            app:strokeColor="@color/lenswright_border" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnToolsExtract"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Extract audio from a video"
+                            android:textSize="11sp"
+                            app:cornerRadius="8dp"
+                            app:strokeColor="@color/lenswright_border" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnToolsInfo"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Show media info"
+                            android:textSize="11sp"
+                            app:cornerRadius="8dp"
+                            app:strokeColor="@color/lenswright_border" />
 
                         <TextView
                             android:id="@+id/toolsInfo"
