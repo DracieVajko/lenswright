@@ -1,0 +1,12 @@
+[package]
+name = "lw-jni"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "lw_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+lw-moe = { path = "../lw-moe" }
