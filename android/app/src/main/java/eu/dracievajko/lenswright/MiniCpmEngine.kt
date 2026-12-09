@@ -25,6 +25,9 @@ object MiniCpmEngine {
     const val BINARY = "libllamomni.so"
     const val TIMEOUT_SECONDS = 30L * 60
 
+    private val SLOT_BANK_ERROR = Regex(
+        "MoE experts path and slot bank size must be set together")
+
     fun binary(ctx: Context): File? =
         File(ctx.applicationInfo.nativeLibraryDir, BINARY).takeIf { it.isFile }
 
@@ -110,6 +113,37 @@ object MiniCpmEngine {
                 "missing LCO GGUF or mmproj in ${modelDir.absolutePath}",
                 System.currentTimeMillis() - started,
             )
+        val first = runOnce(
+            ctx, bin, pair, prompt, maxTokens, slots, context, threads,
+            temperature, depth, image, started,
+        )
+        // Dense models refuse a slot bank. Retry once without it; the failed
+        // load costs a second, not a generation.
+        if (!first.ok && slots > 0 &&
+            SLOT_BANK_ERROR.containsMatchIn(first.error)
+        ) {
+            return runOnce(
+                ctx, bin, pair, prompt, maxTokens, 0, context, threads,
+                temperature, depth, image, started,
+            )
+        }
+        return first
+    }
+
+    private fun runOnce(
+        ctx: Context,
+        bin: File,
+        pair: Pair<File, File>,
+        prompt: String,
+        maxTokens: Int,
+        slots: Int,
+        context: Int,
+        threads: Int,
+        temperature: Float,
+        depth: Int,
+        image: File?,
+        started: Long,
+    ): MiniCpmResult {
         val log = File(ctx.cacheDir, "les-${System.nanoTime()}.log")
         val args = MiniCpmArgs.chat(
             model = pair.first,
