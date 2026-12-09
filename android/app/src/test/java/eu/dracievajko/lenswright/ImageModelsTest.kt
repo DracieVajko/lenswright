@@ -43,6 +43,8 @@ class ImageModelsTest {
             asset("whisper", "audio", "whisper.cpp", "ggml-base.bin")))
         assertFalse(ImageModels.isImageCapable(
             asset("esrgan", "upscale", "vulkan-ncnn", "weights.bin")))
+        assertFalse(ImageModels.isImageCapable(
+            asset("minicpm", "les", "llama.cpp-omni", "LCO-model.gguf")))
     }
 
     @Test

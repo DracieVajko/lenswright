@@ -4,7 +4,7 @@ Built 2026-12-09. versionCode 4, versionName 0.9.2. Release-signed with the
 Lenswright key (`CN=Lenswright`, certificate SHA-256 `4adbef81…`).
 
 APK: `C:\Users\DracieVajko\Downloads\Lenswright-0.9.2.apk`
-Size: 75.6 MB. SHA-256: `D3B8B4C5A56D1CA8BF894DF54C8EFCCC114A0F0A9CBADE7F3A943EBB8AED0CB1`.
+Size: 78.5 MB. SHA-256: `A823BED0184BCEFFB927B136E459872F0DAA9F39B7E07F456F1B58D036407976`.
 
 ## What changed
 
@@ -32,12 +32,20 @@ Size: 75.6 MB. SHA-256: `D3B8B4C5A56D1CA8BF894DF54C8EFCCC114A0F0A9CBADE7F3A943EB
   lands.
 - The TTS synthesis code is shared between `/v1/audio/speech` and scheduled
   speech tasks.
+- **LES / MiniCPM-V 4.7 35B-A3B**: `llama.cpp-omni` is built as a 7.01 MB
+  `libllamomni.so`. The optional LCO Q3_gud model (16.6 GB) is in the catalogue,
+  and `/v1/les/models` + `/v1/les/generate` expose a test surface. See
+  `docs/LES-ENGINE.md`.
 
 ## Verification performed
 
-- `:app:testDebugUnitTest`: 131 tests, 0 failures.
-- `:app:lintDebug`: 0 errors, 348 warnings (pre-existing Kotlin metadata and
+- `:app:testDebugUnitTest`: 137 tests, 0 failures.
+- `:app:lintDebug`: 0 errors, 349 warnings (pre-existing Kotlin metadata and
   ML Kit warnings).
+- Rust `lw-moe` under WSL: 6/6 tests passed; `cargo check` for
+  `aarch64-linux-android` succeeds.
+- `llama.cpp-omni` static arm64: 7.01 MB stripped, NEEDED `libm/libdl/libc`;
+  Linux build exposes `--moe-slot-bank`.
 - `:app:assembleRelease`: BUILD SUCCESSFUL, APK signature verified.
 - Android Rust `cdylib` probe built with NDK 27 for `aarch64-linux-android`:
   0.44 MB, NEEDED only `libdl.so`/`libc.so`.
@@ -49,6 +57,8 @@ Size: 75.6 MB. SHA-256: `D3B8B4C5A56D1CA8BF894DF54C8EFCCC114A0F0A9CBADE7F3A943EB
 - `sd-cli` generation with a real GGUF checkpoint on the phone.
 - Importing a multi-GB GGUF through the new SAF flow (streaming code is
   unit-adjacent only; the copy path itself needs a real file).
+- `libllamomni.so` on-device: the 16.6 GB LCO model, `/v1/les/generate`, and the
+  best `--moe-slot-bank` value for the V2415.
 
 ## Where to start in the morning
 

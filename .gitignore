@@ -71,6 +71,9 @@ android/lint-results*
 *.orig
 *.rej
 
+# Rust build outputs
+rust/target/
+
 # Model weights and inference artefacts (downloaded, never committed)
 *.safetensors
 *.ckpt
