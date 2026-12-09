@@ -1996,73 +1996,7 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    app:cardBackgroundColor="@color/lenswright_panel"
-                    app:cardCornerRadius="8dp"
-                    app:cardElevation="0dp"
-                    app:strokeColor="@color/lenswright_border"
-                    app:strokeWidth="1dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="3D modeling (Sculta)"
-                            android:textColor="@color/lenswright_text"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Sculta-Pipe script. Outputs GLB, PNG and SVG are saved to Outputs."
-                            android:textColor="@color/lenswright_muted"
-                            android:textSize="11sp" />
-
-                        <EditText
-                            android:id="@+id/scultaScript"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:fontFamily="monospace"
-                            android:gravity="top|start"
-                            android:hint="flange = box(4, 2, 0.4) | cut(cyl(0.5, 1))"
-                            android:inputType="textMultiLine"
-                            android:minLines="4"
-                            android:textSize="12sp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnScultaRun"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:layout_marginTop="8dp"
-                            android:text="Build 3D model"
-                            app:backgroundTint="@color/lenswright_accent"
-                            app:cornerRadius="8dp"
-                            app:iconTint="@color/lenswright_accent_on" />
-
-                        <TextView
-                            android:id="@+id/scultaStatus"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:fontFamily="monospace"
-                            android:text=""
-                            android:textColor="@color/lenswright_muted"
-                            android:textIsSelectable="true"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-            </LinearLayout>
+                            </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
         <!-- ============ VOICE ============ -->

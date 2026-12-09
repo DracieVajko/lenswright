@@ -2600,46 +2600,6 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             post("/v1/audio/speech") {
                 handleSpeech(call)
             }
-            post("/v1/3d/eval") {
-                val body = try { JSONObject(call.receiveText()) } catch (_: Exception) { JSONObject() }
-                val script = body.optString("script")
-                if (!ScultaArgs.validScript(script)) {
-                    call.respond(HttpStatusCode.BadRequest, jsonOf(
-                        "error" to "script required",
-                        "max_chars" to ScultaArgs.MAX_SCRIPT_CHARS))
-                    return@post
-                }
-                val ctx = appContext ?: run {
-                    call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
-                    return@post
-                }
-                val rid = body.optString("request_id").ifEmpty { UUID.randomUUID().toString() }
-                val result = withContext(heavyDispatcher) { ScultaEngine.eval(ctx, script) }
-                if (result == null) {
-                    call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
-                        "error" to "sculta_not_bundled",
-                        "reason" to "Fetch the engine with android/tools/fetch_sculta.ps1 and rebuild.",
-                        "engine" to "sculta"))
-                    return@post
-                }
-                val outputs = mutableListOf<Map<String, Any>>()
-                result.glb?.let { bytes ->
-                    OutputStore.store(ctx, "file", ".glb", bytes, rid)?.let { outputs.add(it) }
-                }
-                result.svg?.let { bytes ->
-                    OutputStore.store(ctx, "file", ".svg", bytes, rid)?.let { outputs.add(it) }
-                }
-                result.png?.let { bytes ->
-                    OutputStore.store(ctx, "image", ".png", bytes, rid)?.let { outputs.add(it) }
-                }
-                call.respond(jsonOf(
-                    "ok" to result.ok,
-                    "stdout" to result.stdout,
-                    "outputs" to outputs,
-                    "engine" to "sculta",
-                    "request_id" to rid,
-                ))
-            }
             get("/v1/mcp/servers") {
                 call.respond(jsonOf(
                     "servers" to loadMcpServers().map {

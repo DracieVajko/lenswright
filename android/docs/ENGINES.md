@@ -33,7 +33,6 @@ Branding never decides alone: a Samsung phone with a Snapdragon SoC is
 classified as Qualcomm. Detection is a hint, not a support claim. `/v1/device/profile`
 reports the family and the preferred provider list.
 | **LAME (JNI)** | MP3 encoding | `libmp3_jni.so` | Optional | `Mp3Encoder.kt`/`mp3_jni.cpp`. If the library is not bundled the tool reports `Unsupported`, never fake output. |
-| **Sculta** | Headless 3D polyhedral modeling, render and CAD export | Optional child process (`libsculta.so`) | **Optional** | Pure-Rust static aarch64 binary, fetched by `tools/fetch_sculta.ps1` (SHA-256 pinned, GPL-3.0-or-later). `POST /v1/3d/eval` returns GLB/PNG/SVG into Outputs. Verified on the V2415 in `/data/local/tmp` (eval 6.3 ms). |
 | **Gemini Nano / ML Kit GenAI** | Text summarize | System-provided | Optional | `ApiServer` summarize routes; availability and download state are checked, and unsupported devices get an honest error. |
 | **Sherpa-ONNX** | Alternative ASR | Not bundled | **Stub** | `SherpaOnnxLib.kt` returns "not implemented in this build" with TODO notes. Do not list it as working. |
 | **GemmaLib text handles** | In-app LLM post-processing | `libsmolvlm_jni.so` | **Stub** | `GemmaLib.kt` reports the native handle API is not implemented; `LlmClient` (HTTP provider) is the working path. |
