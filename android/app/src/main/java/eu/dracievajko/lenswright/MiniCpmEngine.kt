@@ -82,6 +82,7 @@ object MiniCpmEngine {
         return if (model != null && mmproj != null) model to mmproj else null
     }
 
+    @Synchronized
     fun generate(
         ctx: Context,
         modelDir: File,
