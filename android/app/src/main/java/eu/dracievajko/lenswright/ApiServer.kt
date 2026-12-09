@@ -2816,11 +2816,6 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         // An explicit voice code wins; otherwise honour language, then Slovak.
         val localeCode = if (voice.matches(Regex("[a-zA-Z]{2}(-[A-Za-z]{2})?"))) voice
         else (lang?.takeIf { it.isNotBlank() } ?: voice.ifBlank { "sk" })
-        val locale = if (localeCode.contains("-")) {
-            val p = localeCode.split("-")
-            java.util.Locale(p[0], p[1])
-        } else java.util.Locale(localeCode)
-
         val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             SystemTts.synthesize(ctx, input, localeCode, speed)
         }
