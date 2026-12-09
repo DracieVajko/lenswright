@@ -39,10 +39,20 @@ class MiniCpmArgsTest {
     }
 
     @Test
-    fun `mmap can be enabled explicitly`() {
+    fun `dense models keep mmap and repack`() {
         val args = MiniCpmArgs.chat(
-            File("m.gguf"), File("mmproj.gguf"), "x", useMmap = true)
+            File("m.gguf"), File("mmproj.gguf"), "x", slots = 0)
         assertFalse(args.contains("--no-mmap"))
+        assertFalse(args.contains("--no-repack"))
+        assertFalse(args.contains("--moe-slot-bank"))
+    }
+
+    @Test
+    fun `MoE streaming disables mmap and repack by default`() {
+        val args = MiniCpmArgs.chat(
+            File("m.gguf"), File("mmproj.gguf"), "x", slots = 16)
+        assertTrue(args.contains("--no-mmap"))
+        assertTrue(args.contains("--no-repack"))
     }
 
     @Test

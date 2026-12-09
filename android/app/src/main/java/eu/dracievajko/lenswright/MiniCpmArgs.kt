@@ -37,11 +37,18 @@ object MiniCpmArgs {
         add("-c"); add(context.coerceIn(512, 32768).toString())
         add("-t"); add(threads.coerceIn(1, 8).toString())
         add("--temp"); add(temperature.coerceIn(0.0f, 2.0f).toString())
-        add("--moe-slot-bank"); add(slots.coerceIn(8, 128).toString())
-        // LES uses pread into host-visible slots; mmap of the 14 GB expert file
-        // defeats the memory budget, so the safe default is off.
-        if (!useMmap) add("--no-mmap")
-        add("--no-repack")
+        // Dense models reject this flag ("MoE experts path and slot bank size
+        // must be set together"); 0 means "not a MoE model, omit it".
+        if (slots > 0) {
+            add("--moe-slot-bank"); add(slots.coerceIn(8, 128).toString())
+        }
+        // MoE expert streaming reads into host-visible slots, so mmap of a
+        // 14 GB expert file would defeat the memory budget. Dense models are
+        // small and safer with the default mmap; repacking also helps them.
+        if (slots > 0) {
+            if (!useMmap) add("--no-mmap")
+            add("--no-repack")
+        }
         add("--no-warmup")
         if (logFile != null) {
             add("--log-file"); add(logFile.absolutePath)

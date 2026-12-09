@@ -4,7 +4,7 @@ Built 2026-12-09. versionCode 4, versionName 0.9.2. Release-signed with the
 Lenswright key (`CN=Lenswright`, certificate SHA-256 `4adbef81…`).
 
 APK: `C:\Users\DracieVajko\Downloads\Lenswright-0.9.2.apk`
-Size: 78.5 MB. SHA-256: `C7A2C69E7094FEE1554DD840254898FC7CF13F61164EABA911B271753F6D73FD`.
+Size: 78.5 MB. SHA-256: `3FF8FEF497D7F23A14765FA0EC6A1531C4979B06967BED5CD75827EE3D1C712D`.
 
 ## What changed
 
@@ -40,7 +40,10 @@ Size: 78.5 MB. SHA-256: `C7A2C69E7094FEE1554DD840254898FC7CF13F61164EABA911B2717
 
 ## Verification performed
 
-- `:app:testDebugUnitTest`: 143 tests, 0 failures.
+- `:app:testDebugUnitTest`: 144 tests, 0 failures.
+- On vivo V2415: `android/tests/verify_device.py` on this APK: **24 checks,
+  0 failed** (server, sidebar, FFmpeg, voices, MCP, jobs, compatibility, OCR,
+  image generation, harmonize, upscale, colorize, inpaint, outpaint, edits).
 - `:app:lintDebug`: 0 errors, 362 warnings (pre-existing Kotlin metadata and
   ML Kit warnings, plus hardcoded strings in the new lab screen).
 - Rust `lw-moe` under WSL: 6/6 tests passed; `cargo check` for
@@ -59,7 +62,9 @@ Size: 78.5 MB. SHA-256: `C7A2C69E7094FEE1554DD840254898FC7CF13F61164EABA911B2717
 - Importing a multi-GB GGUF through the new SAF flow (streaming code is
   unit-adjacent only; the copy path itself needs a real file).
 - `libllamomni.so` on-device: the 16.6 GB LCO model, `/v1/les/generate`, and the
-  best `--moe-slot-bank` value for the V2415.
+  best `--moe-slot-bank` value for the V2415. **The 1B LES attempt rebooted the
+  V2415**, so this is deliberately not retried unattended; see
+  `docs/LES-ENGINE.md`.
 
 ## Where to start in the morning
 
