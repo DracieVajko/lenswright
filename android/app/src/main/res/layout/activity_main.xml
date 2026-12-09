@@ -2038,6 +2038,15 @@
                             app:strokeColor="@color/lenswright_border" />
 
                         <TextView
+                            android:id="@+id/lesStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="LES (MiniCPM 35B): checking…"
+                            android:textColor="@color/lenswright_text"
+                            android:textSize="11sp" />
+
+                        <TextView
                             android:id="@+id/toolsInfo"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"

@@ -890,6 +890,89 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     ),
                 )
             }
+            get("/v1/les/models") {
+                val ctx = appContext
+                if (ctx == null) {
+                    call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
+                    return@get
+                }
+                call.respond(
+                    jsonOf(
+                        "engine" to MiniCpmEngine.status(ctx),
+                        "data" to MiniCpmEngine.installedModels(ctx),
+                    )
+                )
+            }
+            post("/v1/les/generate") {
+                val ctx = appContext
+                if (ctx == null) {
+                    call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
+                    return@post
+                }
+                val body = try {
+                    org.json.JSONObject(call.receiveText())
+                } catch (e: Exception) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "bad json: ${e.message}"))
+                    return@post
+                }
+                val prompt = body.optString("prompt").trim()
+                if (prompt.isEmpty()) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "prompt is required"))
+                    return@post
+                }
+                val installed = MiniCpmEngine.installedModels(ctx)
+                val requested = body.optString("model").trim()
+                val modelDir = if (requested.isNotBlank()) {
+                    downloader.modelDir(requested)
+                } else {
+                    (installed.firstOrNull()?.get("model") as? String)
+                        ?.let { File(it).parentFile }
+                }
+                if (modelDir == null || !modelDir.isDirectory) {
+                    call.respond(
+                        HttpStatusCode.ServiceUnavailable,
+                        jsonOf(
+                            "error" to "no LCO model installed",
+                            "detail" to "Put the LCO GGUF + mmproj in models/<id>/ or import it, then retry.",
+                        )
+                    )
+                    return@post
+                }
+                val result = withContext(heavyDispatcher) {
+                    MiniCpmEngine.generate(
+                        ctx = ctx,
+                        modelDir = modelDir,
+                        prompt = prompt,
+                        maxTokens = body.optInt("max_tokens", 128),
+                        slots = body.optInt("slots", MiniCpmArgs.DEFAULT_SLOTS),
+                        context = body.optInt("context", MiniCpmArgs.DEFAULT_CONTEXT),
+                        threads = body.optInt("threads", MiniCpmArgs.DEFAULT_THREADS),
+                        temperature = body.optDouble("temperature", 0.2).toFloat(),
+                        depth = body.optInt("depth", 1),
+                    )
+                }
+                if (!result.ok) {
+                    call.respond(
+                        HttpStatusCode.ServiceUnavailable,
+                        jsonOf(
+                            "error" to "LES generation failed",
+                            "detail" to result.error,
+                            "text" to result.text,
+                        )
+                    )
+                    return@post
+                }
+                call.respond(
+                    jsonOf(
+                        "text" to result.text,
+                        "elapsed" to result.elapsedMs / 1000.0,
+                        "max_tokens" to result.maxTokens,
+                        "decode_tps" to result.decodeTps,
+                        "model" to modelDir.name,
+                        "engine" to "llama.cpp-omni-les",
+                    )
+                )
+            }
             get("/v1/images/progress/{id}") {
                 val id = call.parameters["id"] ?: ""
                 val j = progress[id]
@@ -1276,6 +1359,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                             "ffmpeg" to (appContext?.let { FfmpegEngine.status(it) }
                                 ?: mapOf("available" to false)),
                             "sd" to (appContext?.let { SdEngine.status(it) }
+                                ?: mapOf("available" to false)),
+                            "les" to (appContext?.let { MiniCpmEngine.status(it) }
                                 ?: mapOf("available" to false)),
                             "java_heap_free_mb" to (rt.freeMemory() / 1048576),
                             "java_heap_max_mb" to (rt.maxMemory() / 1048576),

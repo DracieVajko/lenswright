@@ -2357,6 +2357,13 @@ class MainActivity : AppCompatActivity() {
         } else {
             "FFmpeg binary not found; the built-in MediaCodec tools below still work."
         }
+        val les = MiniCpmEngine.status(this)
+        val lesModels = (les["models"] as? List<*>)?.size ?: 0
+        findViewById<TextView>(R.id.lesStatus).text = if (les["available"] == true) {
+            "LES engine ready (llama.cpp-omni). Installed 35B models: $lesModels."
+        } else {
+            "LES engine not bundled. Build it with tools/build_llama_omni.ps1."
+        }
         findViewById<MaterialButton>(R.id.btnToolsAudio).setOnClickListener {
             toolsOp = "audio"
             pickToolsMedia.launch(arrayOf("audio/*"))

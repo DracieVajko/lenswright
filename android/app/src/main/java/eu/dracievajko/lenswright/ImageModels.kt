@@ -11,7 +11,7 @@ package eu.dracievajko.lenswright
  */
 object ImageModels {
     private val excludedKinds = setOf(
-        "audio", "upscale", "vlm", "ocr", "colorize",
+        "audio", "upscale", "vlm", "les", "ocr", "colorize",
     )
 
     private val weightExtensions = setOf(

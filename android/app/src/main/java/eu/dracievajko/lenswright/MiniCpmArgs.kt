@@ -1,0 +1,52 @@
+package eu.dracievajko.lenswright
+
+import java.io.File
+
+/**
+ * Arguments for OpenBMB's `llama-mtmd-cli` (llama.cpp-omni), the only runtime
+ * that understands the `LCO-` GGUF layout used by MiniCPM-V 4.7 35B-A3B.
+ *
+ * The CLI is packaged as `libllamomni.so`; see `tools/build_llama_omni.ps1`.
+ * Pure and unit-testable, like [SdArgs].
+ */
+object MiniCpmArgs {
+    const val DEFAULT_SLOTS = 16
+    const val DEFAULT_CONTEXT = 4096
+    const val DEFAULT_THREADS = 4
+
+    fun chat(
+        model: File,
+        mmproj: File,
+        prompt: String,
+        maxTokens: Int = 128,
+        slots: Int = DEFAULT_SLOTS,
+        context: Int = DEFAULT_CONTEXT,
+        threads: Int = DEFAULT_THREADS,
+        temperature: Float = 0.2f,
+        logFile: File? = null,
+        useMmap: Boolean = false,
+    ): List<String> = buildList {
+        add("-m"); add(model.absolutePath)
+        add("--mmproj"); add(mmproj.absolutePath)
+        add("-p"); add(prompt)
+        add("-n"); add(maxTokens.coerceIn(1, 4096).toString())
+        add("-c"); add(context.coerceIn(512, 32768).toString())
+        add("-t"); add(threads.coerceIn(1, 8).toString())
+        add("--temp"); add(temperature.coerceIn(0.0f, 2.0f).toString())
+        add("--moe-slot-bank"); add(slots.coerceIn(8, 128).toString())
+        // LES uses pread into host-visible slots; mmap of the 14 GB expert file
+        // defeats the memory budget, so the safe default is off.
+        if (!useMmap) add("--no-mmap")
+        add("--no-repack")
+        add("--no-warmup")
+        if (logFile != null) {
+            add("--log-file"); add(logFile.absolutePath)
+        }
+    }
+
+    /** Environment that arms Lookahead Expert Scheduling. */
+    fun environment(depth: Int = 1): Map<String, String> = mapOf(
+        "LLAMA_MOE_LOOKAHEAD_PREFETCH" to "1",
+        "LLAMA_MOE_LOOKAHEAD_PREFETCH_DEPTH" to depth.coerceIn(1, 8).toString(),
+    )
+}

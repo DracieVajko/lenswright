@@ -177,6 +177,40 @@ object ModelCatalog {
         // realesrgan-x4plus-anime-6b removed: keep single best upscale model (x4plus general).
     )
 
+/**
+ * MiniCPM-V 4.7 35B-A3B through OpenBMB's `llama.cpp-omni` (LES).
+ *
+ * This is an optional 16.6 GB download and needs a fast phone with ~12 GB RAM.
+ * The LCO repack is expert-major and cannot be read by standard llama.cpp; the
+ * bundled `libllamomni.so` is the only runtime that understands it.
+ */
+private val les: List<ModelAsset> = listOf(
+    ModelAsset(
+        id = "minicpm-v47-35b-les",
+        kind = "les",
+        engine = "llama.cpp-omni",
+        label = "MiniCPM-V 4.7 35B-A3B LCO Q3_gud — 16.6 GB (LES, ≥12 GB RAM)",
+        files = listOf(
+            ModelFile(
+                "LCO-MiniCPM-V-4_7-35B-A3B-mix_q3gud_im.gguf",
+                "https://huggingface.co/LComni/LCO-MiniCPM-V-4.7-35B-A3B-gguf/resolve/main/LCO-MiniCPM-V-4_7-35B-A3B-mix_q3gud_im.gguf",
+                15_504, // MB; 15,504,371,712 bytes
+                "9ad86afa0e2191127ae527548c125b01960b1f10ef10b4de14352da3872a58ba",
+            ),
+            ModelFile(
+                "mmproj-model-f16.gguf",
+                "https://huggingface.co/LComni/LCO-MiniCPM-V-4.7-35B-A3B-gguf/resolve/main/mmproj-model-f16.gguf",
+                1_120, // MB; 1,119,575,840 bytes
+                "bff3b688e14c300eca273092c37c50a0ddfcc2054e079af1a0480edeed5d20f1",
+            ),
+        ),
+        note = "First 35B-class MoE designed for phones: 40 layers, 256 experts, " +
+            "8 active. Streams experts from flash with LES; needs fast storage and " +
+            "about 12 GB RAM. Optional experiment, not needed for normal use.",
+        runtimeAvailable = true,
+    ),
+)
+
 /** VLM: runtime is llama.cpp (libmtmd) — not bundled yet; experimental. */
     private val vlm: List<ModelAsset> = listOf(
         ModelAsset(
@@ -317,19 +351,22 @@ private val ocr: List<ModelAsset> = listOf(
     )
 
     val assets: List<ModelAsset> =
-        (audio + image + upscale + vlm + ocr + colorize).map { asset ->
+        (audio + image + upscale + vlm + les + ocr + colorize).map { asset ->
             presentation[asset.id]?.let { (quant, format) ->
                 asset.copy(quant = quant, format = format)
             } ?: asset
         }
 
-    val kinds: List<String> = listOf("audio", "image", "upscale", "vlm", "ocr", "colorize", "custom")
+    val kinds: List<String> = listOf(
+        "audio", "image", "upscale", "vlm", "les", "ocr", "colorize", "custom",
+    )
 
     fun kindLabel(kind: String): String = when (kind) {
         "audio" -> "Transcription (Whisper)"
         "image" -> "Image generation"
         "upscale" -> "Upscale"
         "vlm" -> "Vision-language (VLM)"
+        "les" -> "MiniCPM 35B (LES)"
         "ocr" -> "OCR (Xiaomi-OCR-0)"
         "colorize" -> "Colorization"
         "custom" -> "Custom (own URL)"
