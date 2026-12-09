@@ -31,6 +31,14 @@ class MiniCpmArgsTest {
     }
 
     @Test
+    fun `image is forwarded for single-turn multimodal prompts`() {
+        val args = MiniCpmArgs.chat(
+            File("m.gguf"), File("mmproj.gguf"), "read this",
+            image = File("page.png"))
+        assertEquals(File("page.png").absolutePath, args[args.indexOf("--image") + 1])
+    }
+
+    @Test
     fun `mmap can be enabled explicitly`() {
         val args = MiniCpmArgs.chat(
             File("m.gguf"), File("mmproj.gguf"), "x", useMmap = true)
@@ -51,5 +59,25 @@ class MiniCpmArgsTest {
             MiniCpmEngine.cleanOutput("\u001B[32mhello\u001B[0m a red cube", "hello"),
         )
         assertEquals("answer", MiniCpmEngine.cleanOutput("answer", ""))
+    }
+
+    @Test
+    fun `decode tps comes from the last llama cpp rate line`() {
+        val log = """
+            prompt eval time = 22.55 ms / 15 tokens ( 1.50 ms per token, 665.13 tokens per second)
+            eval time = 82.19 ms / 14 runs ( 5.87 ms per token, 170.33 tokens per second)
+        """.trimIndent()
+        assertEquals(170.33, MiniCpmEngine.parseDecodeTps(log) ?: -1.0, 0.001)
+        assertEquals(null, MiniCpmEngine.parseDecodeTps("no timings"))
+    }
+
+    @Test
+    fun `cleanOutput keeps only the assistant answer from conversation mode`() {
+        val raw = "user\nSay hello in one sentence.\nassistant\n" +
+            "Hello from a tiny model.\n\n> EOF by user\n"
+        assertEquals(
+            "Hello from a tiny model.",
+            MiniCpmEngine.cleanOutput(raw, "Say hello in one sentence."),
+        )
     }
 }

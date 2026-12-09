@@ -75,10 +75,16 @@ object MiniCpmEngine {
             it.name.endsWith(".gguf", ignoreCase = true) &&
                 !it.name.contains("mmproj", ignoreCase = true)
         }.maxByOrNull { it.length() }
-        val mmproj = files.firstOrNull {
+        // The OCR 1.0 bundle has `mmproj-model-f16-4x.gguf`; it is not
+        // interchangeable with the chat projector. Prefer the exact chat file.
+        val mmprojs = files.filter {
             it.name.contains("mmproj", ignoreCase = true) &&
                 it.name.endsWith(".gguf", ignoreCase = true)
         }
+        val mmproj = mmprojs.firstOrNull {
+            it.name.equals("mmproj-model-f16.gguf", ignoreCase = true)
+        } ?: mmprojs.firstOrNull { !it.name.contains("4x", ignoreCase = true) }
+            ?: mmprojs.firstOrNull()
         return if (model != null && mmproj != null) model to mmproj else null
     }
 
@@ -93,6 +99,7 @@ object MiniCpmEngine {
         threads: Int = MiniCpmArgs.DEFAULT_THREADS,
         temperature: Float = 0.2f,
         depth: Int = 1,
+        image: File? = null,
     ): MiniCpmResult {
         val started = System.currentTimeMillis()
         val bin = binary(ctx)
@@ -114,10 +121,14 @@ object MiniCpmEngine {
             threads = threads,
             temperature = temperature,
             logFile = log,
+            image = image,
         )
+        val stderrFile = File(ctx.cacheDir, "les-${System.nanoTime()}.err")
         val process = try {
             ProcessBuilder(listOf(bin.absolutePath) + args)
-                .redirectErrorStream(true)
+                // stdout carries the answer; stderr carries llama.cpp logs
+                // (and the same lines go to --log-file). Do not mix them.
+                .redirectError(stderrFile)
                 .apply { environment().putAll(MiniCpmArgs.environment(depth)) }
                 .start()
         } catch (e: Exception) {
@@ -125,6 +136,13 @@ object MiniCpmEngine {
                 false, "", "could not start llama.cpp-omni: ${e.message}",
                 System.currentTimeMillis() - started,
             )
+        }
+        // mtmd-cli falls back to its chat loop when no image is supplied; EOF
+        // makes it answer the -p prompt once and exit instead of waiting.
+        try {
+            process.outputStream.close()
+        } catch (_: Exception) {
+            // already closed
         }
         val output = StringBuilder()
         val reader = Thread {
@@ -139,34 +157,54 @@ object MiniCpmEngine {
         if (!finished) {
             process.destroyForcibly()
             reader.join(2000)
+            stderrFile.delete()
             return MiniCpmResult(false, "", "timed out after ${TIMEOUT_SECONDS}s", elapsed)
         }
         reader.join(3000)
         val cleaned = cleanOutput(output.toString(), prompt)
         val logText = if (log.isFile) log.readText() else ""
         val logTail = logText.takeLast(1200)
-        val decodeTps = Regex("([0-9]+(?:\\.[0-9]+)?) tokens per second")
-            .findAll(logText)
-            .lastOrNull()
-            ?.groupValues?.getOrNull(1)
-            ?.toDoubleOrNull()
+        val stderrTail = if (stderrFile.isFile) stderrFile.readText().takeLast(600) else ""
+        stderrFile.delete()
+        val decodeTps = parseDecodeTps(logText)
         log.delete()
         return if (process.exitValue() == 0 && cleaned.isNotBlank()) {
             MiniCpmResult(true, cleaned, "", elapsed, maxTokens, decodeTps)
         } else {
             MiniCpmResult(
                 false, cleaned,
-                "llama.cpp-omni exit ${process.exitValue()}: ${logTail.takeLast(500)}",
+                "llama.cpp-omni exit ${process.exitValue()}: " +
+                    listOf(logTail, stderrTail).filter { it.isNotBlank() }.joinToString(" | "),
                 elapsed,
             )
         }
     }
 
+    /**
+     * llama.cpp prints prompt eval and decode ("eval time") rates. The last
+     * "tokens per second" in the log is the decode rate, which is the number
+     * worth reporting; the earlier one is prompt processing.
+     */
+    internal fun parseDecodeTps(log: String): Double? =
+        Regex("([0-9]+(?:\\.[0-9]+)?) tokens per second")
+            .findAll(log)
+            .lastOrNull()
+            ?.groupValues?.getOrNull(1)
+            ?.toDoubleOrNull()
+
     /** llama.cpp writes logs to the log file; keep stdout clean anyway. */
     internal fun cleanOutput(raw: String, prompt: String): String {
         var text = raw.replace(Regex("\u001B\\[[;\\d]*m"), "")
-        if (prompt.isNotBlank() && text.startsWith(prompt)) {
-            text = text.removePrefix(prompt)
+        // Conversation mode echoes `user\n<prompt>\nassistant\n<answer>`.
+        val assistant = Regex("(?m)^assistant\\s*$").findAll(text).lastOrNull()
+        if (assistant != null) {
+            text = text.substring(assistant.range.last + 1)
+        }
+        // Drop the interactive-mode footer.
+        text = text.replace(Regex("(?m)^> EOF.*$"), "")
+        if (prompt.isNotBlank()) {
+            text = text.trimStart()
+            if (text.startsWith(prompt)) text = text.removePrefix(prompt)
         }
         return text.trim()
     }

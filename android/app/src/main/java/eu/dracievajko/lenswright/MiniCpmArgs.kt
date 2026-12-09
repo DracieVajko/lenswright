@@ -25,9 +25,13 @@ object MiniCpmArgs {
         temperature: Float = 0.2f,
         logFile: File? = null,
         useMmap: Boolean = false,
+        image: File? = null,
     ): List<String> = buildList {
         add("-m"); add(model.absolutePath)
         add("--mmproj"); add(mmproj.absolutePath)
+        if (image != null) {
+            add("--image"); add(image.absolutePath)
+        }
         add("-p"); add(prompt)
         add("-n"); add(maxTokens.coerceIn(1, 4096).toString())
         add("-c"); add(context.coerceIn(512, 32768).toString())

@@ -2360,9 +2360,52 @@ class MainActivity : AppCompatActivity() {
         val les = MiniCpmEngine.status(this)
         val lesModels = (les["models"] as? List<*>)?.size ?: 0
         findViewById<TextView>(R.id.lesStatus).text = if (les["available"] == true) {
-            "LES engine ready (llama.cpp-omni). Installed 35B models: $lesModels."
+            "LES engine ready (llama.cpp-omni). Installed MiniCPM models: $lesModels."
         } else {
             "LES engine not bundled. Build it with tools/build_llama_omni.ps1."
+        }
+        val lesPrompt = findViewById<EditText>(R.id.lesPrompt)
+        val lesSlots = findViewById<EditText>(R.id.lesSlots)
+        val lesOutput = findViewById<TextView>(R.id.lesOutput)
+        val btnLesRun = findViewById<MaterialButton>(R.id.btnLesRun)
+        btnLesRun.setOnClickListener {
+            val prompt = lesPrompt.text.toString().trim()
+            if (prompt.isEmpty()) {
+                toast("Enter a prompt for MiniCPM")
+                return@setOnClickListener
+            }
+            val modelId = (MiniCpmEngine.installedModels(this).firstOrNull()
+                ?.get("id") as? String)
+            if (modelId == null) {
+                lesOutput.text = "No MiniCPM model installed. Models → MiniCPM 35B (LES) " +
+                    "or MiniCPM 1B, or import the LCO GGUF + mmproj."
+                return@setOnClickListener
+            }
+            val slots = lesSlots.text.toString().toIntOrNull() ?: MiniCpmArgs.DEFAULT_SLOTS
+            btnLesRun.isEnabled = false
+            lesOutput.text = "Running $modelId (slots=$slots, first load can take minutes)…"
+            Thread {
+                val result = MiniCpmEngine.generate(
+                    ctx = this,
+                    modelDir = downloader.modelDir(modelId),
+                    prompt = prompt,
+                    maxTokens = 128,
+                    slots = slots,
+                )
+                handler.post {
+                    btnLesRun.isEnabled = true
+                    lesOutput.text = if (result.ok) {
+                        buildString {
+                            append(result.text)
+                            append("\n\n")
+                            append("%.1f s".format(Locale.US, result.elapsedMs / 1000.0))
+                            result.decodeTps?.let { append(" · %.2f tok/s".format(Locale.US, it)) }
+                        }
+                    } else {
+                        "error: ${result.error}\n${result.text}"
+                    }
+                }
+            }.start()
         }
         findViewById<MaterialButton>(R.id.btnToolsAudio).setOnClickListener {
             toolsOp = "audio"
