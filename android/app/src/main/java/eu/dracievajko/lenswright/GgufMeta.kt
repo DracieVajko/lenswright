@@ -107,6 +107,35 @@ data class GgufMeta(
 
     fun chatTemplate(): String? = metadata["tokenizer.chat_template"] as? String
 
+    /**
+     * File spans for each transformer layer, as flat (offset, length) pairs in
+     * layer order. Offsets are absolute in the GGUF file, so a native reader
+     * can prefetch or release one layer's pages.
+     */
+    fun layerSpans(): LongArray {
+        val byLayer = sortedMapOf<Int, LongArray>()
+        val pattern = Regex("^blk\\.(\\d+)\\.")
+        for (tensor in tensors) {
+            val layer = pattern.find(tensor.name)?.groupValues?.get(1)?.toIntOrNull() ?: continue
+            val start = dataOffset + tensor.offset
+            val end = start + tensor.byteSize
+            val span = byLayer[layer]
+            if (span == null) {
+                byLayer[layer] = longArrayOf(start, end)
+            } else {
+                span[0] = minOf(span[0], start)
+                span[1] = maxOf(span[1], end)
+            }
+        }
+        val out = LongArray(byLayer.size * 2)
+        var i = 0
+        for (span in byLayer.values) {
+            out[i++] = span[0]
+            out[i++] = span[1] - span[0]
+        }
+        return out
+    }
+
     private fun quantLabel(): String {
         val fileType = long("general.file_type")
         FILE_TYPES[fileType.toInt()]?.let { return it }

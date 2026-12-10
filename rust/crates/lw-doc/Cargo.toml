@@ -1,0 +1,10 @@
+[package]
+name = "lw-doc"
+version = "0.1.0"
+edition = "2021"
+description = "Shared text/PDF/DOCX extraction for Lenswright (PC and Android)"
+license = "MIT"
+
+[dependencies]
+zip = { version = "9", default-features = false, features = ["deflate"] }
+pdf-extract = "0.12"

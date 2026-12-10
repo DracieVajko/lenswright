@@ -582,10 +582,18 @@ class LocalLlmActivity : AppCompatActivity() {
     }
 
     private fun startEngine(candidate: LocalModel, parsed: GgufMeta?, cfg: LlmResolved) {
+        val spans = parsed?.layerSpans() ?: LongArray(0)
+        val residency = when {
+            !settings.planner.layerHints -> 0
+            cfg.mode == LlmLoadMode.LOW_MEMORY -> 2
+            else -> 1
+        }
         progress.visibility = View.VISIBLE
         statusDetail.text = "Starting engine…"
         Thread {
-            val error = LocalLlmEngine.start(this, candidate, cfg) { stage ->
+            val error = LocalLlmEngine.start(
+                this, candidate, cfg, spans, residency,
+            ) { stage ->
                 runOnUiThread { statusDetail.text = stage }
             }
             runOnUiThread {
@@ -956,9 +964,14 @@ class LocalLlmActivity : AppCompatActivity() {
             text = "Show reasoning when the model supports it"
             isChecked = settings.sampling.thinking
         }
+        val layerHints = Switch(this).apply {
+            text = "Layer residency hints (experimental: prefetch the next layer, release old ones)"
+            isChecked = settings.planner.layerHints
+        }
         box.addView(lowMem)
         box.addView(modeLabel)
         box.addView(modeSpinner)
+        box.addView(layerHints)
         box.addView(thinking)
         val temp = field(box, "Temperature", settings.sampling.temperature.toString(), decimal = true)
         val topP = field(box, "Top P", settings.sampling.topP.toString(), decimal = true)
@@ -985,6 +998,7 @@ class LocalLlmActivity : AppCompatActivity() {
                         batch = batch.text.toString().trim().toIntOrNull() ?: 0,
                         lowMemory = lowMem.isChecked,
                         loadMode = LlmLoadMode.entries[modeSpinner.selectedItemPosition],
+                        layerHints = layerHints.isChecked,
                     ),
                     sampling = settings.sampling.copy(
                         maxTokens = (maxTokens.text.toString().trim().toIntOrNull() ?: 1024).coerceIn(16, 8192),

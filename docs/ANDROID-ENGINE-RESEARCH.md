@@ -92,6 +92,26 @@ API and `common_chat_templates`:
 - `POST /v1/models/import` streams the multipart part to a cache file and then
   calls `ModelDownloader.importLocalStream`, so a large checkpoint no longer
   becomes one JVM `ByteArray`.
+
+### Layer residency hints
+
+`GgufMeta.layerSpans()` groups each `blk.<n>` tensor into one absolute file
+span. `nativeLoad` receives those spans and installs llama.cpp's `cb_eval`
+callback: when layer `n` finishes, layer `n+1` gets `POSIX_MADV_WILLNEED`, and
+in mode 2 layers older than two behind get `POSIX_MADV_DONTNEED`. The mmap
+window is located by matching the model path in `/proc/self/maps`. The feature
+is off by default ("Layer residency hints" in engine settings, experimental)
+because its benefit has to be measured on the device; mode 2 is used for the
+low-memory mode and mode 1 for the other streaming modes.
+
+### Rust document core
+
+`rust/crates/lw-doc` extracts text, DOCX and PDF text layers in pure Rust, and
+`lw-jni` exposes it as `LwNative.extractDocument`. `ApiServer` tries it first
+and falls back to `DocumentText` (which still covers PPTX/XLSX/ODF and PDF via
+PDFBox). On Windows the native build needs the GNU host toolchain because the
+`jni`/`pdf-extract` procedural macros build for the host and this machine has
+no MSVC linker; see `rust/README.md`.
 - Built as `liblwllama.so` (7.25 MB stripped) by
   `android/tools/build_llama_server.ps1`, which clones OpenBMB's llama.cpp-omni
   at `a64932e`, applies two Android `F_NOCACHE` guards, and links only the

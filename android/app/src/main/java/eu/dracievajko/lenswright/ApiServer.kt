@@ -3069,8 +3069,11 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         }
 
         // Text and office formats that need no Android runtime (txt, md,
-        // csv, json, xml, docx, pptx, xlsx, odt, ...).
-        val simple = DocumentText.extract(bytes, ext)
+        // csv, json, xml, docx, pptx, xlsx, odt, ...). The Rust core handles
+        // text, DOCX and PDF when its library is loaded; Kotlin is the
+        // fallback and covers the remaining office formats.
+        val simple = LwNative.extractDocument(bytes, filename)
+            ?: DocumentText.extract(bytes, ext)
         if (simple != null) {
             call.respond(jsonOf(
                 "text" to simple.text,

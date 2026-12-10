@@ -25,8 +25,20 @@ object LwNative {
     /** True when the Rust library is loaded in this process. */
     fun available(): Boolean = ensure()
 
-    /** 1 from the Rust bridge, -1 when the library is not loaded. */
+    /** 2 from the current Rust bridge, -1 when the library is not loaded. */
     fun abiVersion(): Int = if (ensure()) nativeAbiVersion() else -1
+
+    /** Text extracted by the Rust document core, or null to use the Kotlin path. */
+    fun extractDocument(bytes: ByteArray, filename: String): ExtractedDocument? {
+        if (!ensure()) return null
+        val raw = nativeExtractDocument(bytes, filename) ?: return null
+        val parts = raw.split('\n', limit = 3)
+        if (parts[0] != "OK") return null
+        return ExtractedDocument(
+            text = parts.getOrElse(2) { "" },
+            method = "rust-" + parts.getOrElse(1) { "doc" },
+        )
+    }
 
     /** Resident bytes for a per-layer expert slot bank. */
     fun expertCacheBytes(layers: Int, slots: Int, expertBytes: Long): Long {
@@ -39,6 +51,7 @@ object LwNative {
     }
 
     private external fun nativeAbiVersion(): Int
+    private external fun nativeExtractDocument(bytes: ByteArray, filename: String): String?
     private external fun nativeExpertCacheBytes(
         layers: Int, slots: Int, expertBytes: Long): Long
 }
