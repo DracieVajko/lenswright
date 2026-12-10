@@ -311,10 +311,16 @@ object LocalLlmEngine {
      * of the answer but make it available to the caller.
      */
     internal fun splitThinking(raw: String): Pair<String, String> {
-        val regex = Regex("(?s)<think>(.*?)</think>")
-        val match = regex.find(raw) ?: return "" to raw.trim()
-        val thinking = match.groupValues[1].trim()
-        val answer = raw.removeRange(match.range).trim()
-        return thinking to answer
+        val closed = Regex("(?s)<think>(.*?)</think>").find(raw)
+        if (closed != null) {
+            return closed.groupValues[1].trim() to raw.removeRange(closed.range).trim()
+        }
+        // Many templates put the opening tag in the generation prompt, so the
+        // stream starts with reasoning and only contains the closing tag.
+        val end = raw.indexOf("</think>")
+        if (end >= 0) {
+            return raw.substring(0, end).trim() to raw.substring(end + "</think>".length).trim()
+        }
+        return "" to raw.trim()
     }
 }
