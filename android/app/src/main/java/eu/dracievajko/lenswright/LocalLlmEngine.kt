@@ -214,6 +214,8 @@ object LocalLlmEngine {
     ): String? {
         lastError = ""
         starting = true
+        ready = false
+        runCatching { LocalLlmJni.nativeCancel() }
         onStage("Loading weights…")
         return try {
             val result = org.json.JSONObject(
@@ -250,6 +252,7 @@ object LocalLlmEngine {
 
     @Synchronized
     fun stop() {
+        runCatching { LocalLlmJni.nativeCancel() }
         runCatching { LocalLlmJni.nativeUnload() }
         ready = false
         loaded = null
