@@ -253,6 +253,7 @@ Java_eu_dracievajko_lenswright_LocalLlmJni_nativeGenerate(
         const int32_t keep = std::max(64, ctx_limit - std::max(16, (int32_t) max_tokens) - 8);
         tokens.erase(tokens.begin(), tokens.end() - keep);
     }
+    n_tokens = (int32_t) tokens.size();
     if (tokens.empty()) return make_jstring(env, error_json("prompt does not fit the context"));
 
     llama_memory_clear(llama_get_memory(g_ctx), true);
