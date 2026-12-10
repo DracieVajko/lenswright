@@ -4104,7 +4104,7 @@ class MainActivity : AppCompatActivity() {
         }
         val name = EditText(this).apply { hint = "Profile name"; textSize = 12f }
         val url = EditText(this).apply {
-            hint = "http://192.168.1.100:8101"
+            hint = "http://your-pc:8101"
             inputType = InputType.TYPE_TEXT_VARIATION_URI
             textSize = 12f
         }

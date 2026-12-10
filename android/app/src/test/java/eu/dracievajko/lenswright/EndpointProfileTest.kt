@@ -10,7 +10,7 @@ class EndpointProfileTest {
 
     private fun profile(
         name: String = "Home",
-        url: String = "http://192.168.1.10:8101",
+        url: String = "http://home:8101",
         auth: String = "none",
         tokenRef: String = "",
         headers: Map<String, String> = emptyMap(),
@@ -48,7 +48,7 @@ class EndpointProfileTest {
 
     @Test
     fun encodeDecodeRoundTrip() {
-        val list = listOf(profile(), profile(name = "Work", url = "http://10.0.0.5:8101"))
+        val list = listOf(profile(), profile(name = "Work", url = "http://work:8101"))
         val decoded = EndpointProfiles.decode(EndpointProfiles.encode(list))
         assertEquals(list.map { it.name to it.baseUrl }, decoded.map { it.name to it.baseUrl })
     }

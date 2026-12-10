@@ -3,7 +3,7 @@
 Unlike verify_device.py this installs and starts nothing: it talks to a server
 that is already running, over the LAN or an adb forward.
 
-    python tests/test_pc_client.py --base http://10.10.96.194:8101
+    python tests/test_pc_client.py --base http://pc.example:8101
     python tests/test_pc_client.py --base http://127.0.0.1:8101 --speech jfk.wav
 
 Prints PASS/FAIL per check and exits non-zero on a failure.
