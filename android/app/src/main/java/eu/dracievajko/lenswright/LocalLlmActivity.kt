@@ -638,8 +638,9 @@ class LocalLlmActivity : AppCompatActivity() {
             try {
                 val name = queryName(uri) ?: uri.lastPathSegment ?: "attachment"
                 val ext = name.substringAfterLast('.', "").lowercase()
-                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IllegalArgumentException("provider returned no data")
+                val bytes = contentResolver.openInputStream(uri)?.use {
+                    readLimited(it, 32L * 1024 * 1024)
+                } ?: throw IllegalArgumentException("provider returned no data")
                 val loaded = when {
                     ext in setOf("jpg", "jpeg", "png", "webp", "bmp") ->
                         decodeAndOcr(name, bytes)
@@ -688,6 +689,20 @@ class LocalLlmActivity : AppCompatActivity() {
             if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
         }
     }.getOrNull()
+
+    private fun readLimited(input: java.io.InputStream, max: Long): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(1 shl 20)
+        var total = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n <= 0) break
+            total += n
+            if (total > max) throw IllegalArgumentException("attachment is larger than ${max / (1024 * 1024)} MB")
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
 
     private fun decodeAndOcr(name: String, bytes: ByteArray): Attachment {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
