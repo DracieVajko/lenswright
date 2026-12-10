@@ -147,7 +147,7 @@ fun findNdkDir(): File? {
 dependencies {
     val ktor = "2.3.12"
     implementation("io.ktor:ktor-server-core:$ktor")
-    implementation("io.ktor:ktor-server-netty:$ktor")
+    implementation("io.ktor:ktor-server-cio:$ktor")
     implementation("io.ktor:ktor-server-content-negotiation:$ktor")
     implementation("io.ktor:ktor-server-status-pages:$ktor")
 implementation("io.ktor:ktor-server-websockets:$ktor")

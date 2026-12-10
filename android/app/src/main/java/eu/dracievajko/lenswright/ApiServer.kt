@@ -12,8 +12,8 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
-import io.ktor.server.netty.Netty
-import io.ktor.server.netty.NettyApplicationEngine
+import io.ktor.server.cio.CIO
+import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.websocket.WebSockets
@@ -308,7 +308,7 @@ class ApiServer(
 ) {
     private val progress = ConcurrentHashMap<String, JobProgress>()
 private val batchState = ConcurrentHashMap<String, BatchState>()
-    private var engine: NettyApplicationEngine? = null
+    private var engine: CIOApplicationEngine? = null
     private val jobStore: JobStore? by lazy {
         appContext?.let { JobStore(File(it.filesDir, "jobs.jsonl")) }
     }
@@ -455,7 +455,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         jobStore?.finish(id, "error")
     }
 
-    fun start(wait: Boolean = false): NettyApplicationEngine {
+    fun start(wait: Boolean = false): CIOApplicationEngine {
 // Explicit 0.0.0.0: the default bind may be IPv6-only ([::]), which adb forward
 // (IPv4 127.0.0.1) cannot reach — requests then hang/500.
         val interrupted = jobStore?.markInterrupted() ?: 0
@@ -464,7 +464,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 ConsoleLogger.Level.WARN, "jobs",
                 "$interrupted running job(s) marked interrupted after restart")
         }
-        val eng = embeddedServer(Netty, host = "0.0.0.0", port = SERVER_PORT) { module() }
+        val eng = embeddedServer(CIO, host = "0.0.0.0", port = SERVER_PORT) { module() }
         engine = eng
         eng.start(wait = wait)
         return eng
