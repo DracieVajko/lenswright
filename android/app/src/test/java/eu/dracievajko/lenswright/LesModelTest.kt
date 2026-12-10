@@ -66,8 +66,13 @@ class LesModelTest {
             assertTrue("$id needs a model file", asset.files.any { !it.path.contains("mmproj") })
             assertTrue(asset.files.all { it.url.startsWith("https://huggingface.co/") })
             assertTrue(asset.files.all { it.sizeMb > 0 })
-            // The engine ships, but the architecture is unverified until a run.
-            assertFalse(asset.runsOnDevice)
+            // The engine ships; only the 9B qwen35 file has been run on the
+            // V2415 so far. The others stay experimental until a device run.
+            if (id == "deepseek-v4-pro-9b-heretic") {
+                assertTrue("$id should be marked validated", asset.runsOnDevice)
+            } else {
+                assertFalse("$id is not device-validated yet", asset.runsOnDevice)
+            }
         }
     }
 

@@ -33,6 +33,7 @@
         android:usesCleartextTraffic="true">
         <activity
             android:name=".LocalLlmActivity"
+            android:configChanges="keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
