@@ -2432,6 +2432,9 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             post("/v1/documents/extract") {
                 handleDocumentExtract(call)
             }
+            post("/v1/documents/create") {
+                handleDocumentCreate(call)
+            }
             post("/v1/text/summarize") {
                 // On-device text summarization / cleanup via Gemini Nano (ML Kit GenAI).
                 // Returns 503 on devices without NPU support for Gemini Nano.
@@ -2920,6 +2923,65 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         call.respond(io.ktor.http.content.ByteArrayContent(bytes, io.ktor.http.ContentType.parse("audio/wav")))
     }
 
+    /**
+     * JSON `{format, title, text, filename?, request_id?}` -> a generated
+     * document written to the output store. Formats: txt, md, csv, json,
+     * docx, pdf (see [DocumentText]).
+     */
+    private suspend fun handleDocumentCreate(call: io.ktor.server.application.ApplicationCall) {
+        val root = try {
+            org.json.JSONObject(call.receiveText())
+        } catch (e: Exception) {
+            call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "body must be JSON"))
+            return
+        }
+        val format = root.optString("format", "txt").trim().lowercase().ifEmpty { "txt" }
+        val title = root.optString("title", "")
+        val text = root.optString("text", "")
+        val filename = root.optString("filename", "")
+        val requestId = root.optString("request_id", "")
+        if (text.isEmpty() && title.isEmpty()) {
+            call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "text or title is required"))
+            return
+        }
+        if (text.length > DocumentText.MAX_TEXT_CHARS) {
+            call.respond(HttpStatusCode.PayloadTooLarge, jsonOf(
+                "error" to "text too large",
+                "limit" to DocumentText.MAX_TEXT_CHARS,
+            ))
+            return
+        }
+        val created = try {
+            DocumentText.create(format, title, text, filename)
+        } catch (e: IllegalArgumentException) {
+            call.respond(HttpStatusCode.BadRequest, jsonOf("error" to (e.message ?: "unsupported format")))
+            return
+        }
+        val ctx = appContext ?: run {
+            call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
+            return
+        }
+        val rid = requestId.ifEmpty { UUID.randomUUID().toString() }
+        val ext = created.filename.substringAfterLast('.', "bin")
+        val meta = try {
+            OutputStore.store(
+                ctx, "text", ".$ext", created.bytes, rid,
+                mapOf("mime" to created.mime, "title" to title, "created_by" to "documents/create"),
+            )
+        } catch (e: Exception) {
+            call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "cannot store: ${e.message}"))
+            return
+        }
+        call.respond(jsonOf(
+            "filename" to created.filename,
+            "mime" to created.mime,
+            "size" to created.bytes.size,
+            "output" to meta,
+            "request_id" to rid,
+            "engine" to "document-text",
+        ))
+    }
+
     private suspend fun handleDocumentExtract(call: io.ktor.server.application.ApplicationCall) {
         var bytes = ByteArray(0)
         var filename = "document"
@@ -2976,17 +3038,16 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             return
         }
 
-        // Plain text / markdown / csv
-        if (ext in setOf("txt", "md", "markdown", "csv", "log", "json", "xml", "html", "htm")) {
-            val text = try { String(bytes, Charsets.UTF_8) } catch (e: Exception) { bytes.toString(Charsets.UTF_8) }
-            call.respond(jsonOf("text" to text, "method" to "text", "pages" to 0, "filename" to filename))
-            return
-        }
-
-        // DOCX: zip + word/document.xml
-        if (ext == "docx") {
-            val text = parseDocxText(bytes)
-            call.respond(jsonOf("text" to text, "method" to "docx-xml", "pages" to 0, "filename" to filename))
+        // Text and office formats that need no Android runtime (txt, md,
+        // csv, json, xml, docx, pptx, xlsx, odt, ...).
+        val simple = DocumentText.extract(bytes, ext)
+        if (simple != null) {
+            call.respond(jsonOf(
+                "text" to simple.text,
+                "method" to simple.method,
+                "pages" to 0,
+                "filename" to filename,
+            ))
             return
         }
 
@@ -3077,31 +3138,6 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         }
 
         call.respond(HttpStatusCode.UnsupportedMediaType, jsonOf("error" to "unsupported file type .$ext"))
-    }
-
-    private fun parseDocxText(bytes: ByteArray): String {
-        return try {
-            val zis = java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(bytes))
-            var entry = zis.nextEntry
-            var xml = ""
-            while (entry != null) {
-                if (entry.name == "word/document.xml") {
-                    xml = zis.readBytes().toString(Charsets.UTF_8)
-                    break
-                }
-                entry = zis.nextEntry
-            }
-            zis.close()
-            if (xml.isEmpty()) return ""
-            // Split paragraphs and extract w:t text
-            val paraRegex = Regex("<w:p[ >].*?</w:p>", RegexOption.DOT_MATCHES_ALL)
-            val tRegex = Regex("<w:t[^>]*>(.*?)</w:t>", RegexOption.DOT_MATCHES_ALL)
-            paraRegex.findAll(xml).map { p ->
-                tRegex.findAll(p.value).joinToString("") { it.groupValues[1] }
-            }.filter { it.isNotBlank() }.joinToString("\\n")
-        } catch (e: Exception) {
-            ""
-        }
     }
 
     /** PCM16 mono at [rate] -> float32 mono at 16 kHz (linear interpolation). */

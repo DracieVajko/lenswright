@@ -232,6 +232,94 @@ private val les: List<ModelAsset> = listOf(
             "about 12 GB RAM. Optional experiment, not needed for normal use.",
         runtimeAvailable = true,
     ),
+
+    // General GGUF LLM/VLM models, run by the same bundled llama.cpp-omni.
+    // The engine binary is present, but these architectures have not been run
+    // on this phone yet, so the UI marks them experimental.
+    ModelAsset(
+        id = "deepseek-v4-pro-4b-heretic",
+        kind = "les",
+        engine = "llama.cpp-omni",
+        label = "DeepSeek-V4-Pro dist. Qwen3.5 4B heretic Q4_K_M + mmproj - 3.2 GB",
+        files = listOf(
+            ModelFile(
+                "DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q4_K_M.gguf",
+                "https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q4_K_M.gguf",
+                2_783,
+            ),
+            ModelFile(
+                "DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.mmproj-Q8_0.gguf",
+                "https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.mmproj-Q8_0.gguf",
+                367,
+            ),
+        ),
+        note = "runtime_pending: the Qwen3.5-VL architecture is not yet verified " +
+            "with the bundled llama.cpp-omni; needs ~6 GB RAM. Apache-2.0 weights.",
+        runtimeAvailable = false,
+    ),
+    ModelAsset(
+        id = "deepseek-v4-pro-9b-heretic",
+        kind = "les",
+        engine = "llama.cpp-omni",
+        label = "DeepSeek-V4-Pro dist. Qwen3.5 9B heretic Q4_K_M + mmproj - 6.4 GB",
+        files = listOf(
+            ModelFile(
+                "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M.gguf",
+                "https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M.gguf",
+                5_780,
+            ),
+            ModelFile(
+                "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.mmproj-Q8_0.gguf",
+                "https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.mmproj-Q8_0.gguf",
+                624,
+            ),
+        ),
+        note = "runtime_pending: 9B variant for phones with 12 GB+ RAM; the " +
+            "architecture is unverified. Apache-2.0 weights.",
+        runtimeAvailable = false,
+    ),
+    ModelAsset(
+        id = "nemotron-3.5-bolt-e4b",
+        kind = "les",
+        engine = "llama.cpp-omni",
+        label = "NVIDIA Nemotron 3.5 Bolt E4B Q4_K_XL + mmproj - 5.6 GB",
+        files = listOf(
+            ModelFile(
+                "NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q4_K_XL.gguf",
+                "https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF/resolve/main/NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q4_K_XL.gguf",
+                5_060,
+            ),
+            ModelFile(
+                "mmproj-Q8_0.gguf",
+                "https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF/resolve/main/mmproj-Q8_0.gguf",
+                560,
+            ),
+        ),
+        note = "runtime_pending: NVIDIA Open Model License (see the model card); " +
+            "the architecture is unverified on this phone.",
+        runtimeAvailable = false,
+    ),
+    ModelAsset(
+        id = "qwythos-9b-mythos",
+        kind = "les",
+        engine = "llama.cpp-omni",
+        label = "Qwythos 9B Claude-Mythos 5 Q4_K_M + mmproj - 6.5 GB",
+        files = listOf(
+            ModelFile(
+                "Qwythos-9B-Claude-Mythos-5-1M-Q4_K_M.gguf",
+                "https://huggingface.co/empero-ai/Qwythos-9B-Claude-Mythos-5-1M-GGUF/resolve/main/Qwythos-9B-Claude-Mythos-5-1M-Q4_K_M.gguf",
+                5_629,
+            ),
+            ModelFile(
+                "mmproj-Qwythos-9B-Claude-Mythos-5-1M-F16.gguf",
+                "https://huggingface.co/empero-ai/Qwythos-9B-Claude-Mythos-5-1M-GGUF/resolve/main/mmproj-Qwythos-9B-Claude-Mythos-5-1M-F16.gguf",
+                918,
+            ),
+        ),
+        note = "runtime_pending: 9B vision-language model; architecture unverified " +
+            "with llama.cpp-omni. Apache-2.0 weights.",
+        runtimeAvailable = false,
+    ),
 )
 
 /** VLM: runtime is llama.cpp (libmtmd) — not bundled yet; experimental. */
@@ -389,7 +477,7 @@ private val ocr: List<ModelAsset> = listOf(
         "image" -> "Image generation"
         "upscale" -> "Upscale"
         "vlm" -> "Vision-language (VLM)"
-        "les" -> "MiniCPM 35B (LES)"
+        "les" -> "LLM / VLM (llama.cpp-omni)"
         "ocr" -> "OCR (Xiaomi-OCR-0)"
         "colorize" -> "Colorization"
         "custom" -> "Custom (own URL)"
