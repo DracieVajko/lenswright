@@ -180,6 +180,10 @@ implementation("io.ktor:ktor-server-websockets:$ktor")
     // Optional: works on Pixel 8+, Samsung S24+, Xiaomi, Motorola with NPU support.
     // Falls back gracefully on unsupported devices (summarize returns 503).
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")
+    // Text-layer extraction for PDF attachments in the local chat.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // OCR fallback for screenshot/photo attachments in the local chat.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     // JVM unit tests (Task 5: LiveCapture.awaitPending drain contract).
     testImplementation("junit:junit:4.13.2")

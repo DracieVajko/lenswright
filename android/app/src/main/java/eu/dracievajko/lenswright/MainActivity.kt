@@ -3979,6 +3979,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
+    /** Tools card entry point used by android:onClick in activity_main.xml. */
+    fun openLocalLlm(@Suppress("UNUSED_PARAMETER") view: View) {
+        startActivity(Intent(this, LocalLlmActivity::class.java))
+    }
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     // ---------- scheduled tasks ----------
