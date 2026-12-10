@@ -32,6 +32,10 @@
         android:theme="@style/Theme.Odysseus"
         android:usesCleartextTraffic="true">
         <activity
+            android:name=".LocalLlmActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize|stateHidden">
