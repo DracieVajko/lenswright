@@ -96,6 +96,13 @@ class LocalLlmActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The idle unloader may have released the model while this screen was
+        // in the background; show the real state instead of the stale one.
+        refreshStatus()
+    }
+
     override fun onDestroy() {
         cancelFlag.set(true)
         super.onDestroy()
@@ -265,9 +272,8 @@ class LocalLlmActivity : AppCompatActivity() {
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     private fun refreshStatus() {
-        val loaded = LocalLlmEngine.loadedModel()
         val running = LocalLlmEngine.isRunning()
-        val m = model ?: loaded
+        val m = if (running) (model ?: LocalLlmEngine.loadedModel()) else null
         statusTitle.text = when {
             running && m != null -> m.displayName
             LocalLlmEngine.isStarting() -> "Loading…"
@@ -281,7 +287,7 @@ class LocalLlmActivity : AppCompatActivity() {
             detail.append("\n").append(LlmPlanner.human(m.sizeBytes))
             if (m.hasVision) detail.append(" · vision projector")
         }
-        resolved?.let {
+        if (running) resolved?.let {
             detail.append("\n").append(it.mode.label)
                 .append(" · ctx ").append(it.context)
                 .append(" · threads ").append(it.threads)

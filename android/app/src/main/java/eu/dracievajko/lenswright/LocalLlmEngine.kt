@@ -7,6 +7,9 @@ import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /** JNI surface for the resident llama.cpp text engine. */
 object LocalLlmJni {
@@ -92,6 +95,19 @@ data class LlmReply(
 object LocalLlmEngine {
     private const val TAG = "LocalLlmEngine"
 
+    /**
+     * Release the weights after this much idle time. Loading a 0.5-9 GB GGUF
+     * takes seconds, while keeping it resident costs gigabytes of RAM.
+     */
+    const val IDLE_UNLOAD_MS = 5 * 60 * 1000L
+
+    private val idleExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "local-llm-idle").apply { isDaemon = true }
+    }
+
+    @Volatile
+    private var idleUnload: ScheduledFuture<*>? = null
+
     @Volatile
     private var loaded: LocalModel? = null
     @Volatile
@@ -116,6 +132,18 @@ object LocalLlmEngine {
 
     fun cancel() {
         runCatching { LocalLlmJni.nativeCancel() }
+    }
+
+    /** Keep the model resident and restart the idle countdown. */
+    fun touch() {
+        if (!ready) return
+        idleUnload?.cancel(false)
+        idleUnload = idleExecutor.schedule({
+            if (ready && !starting) {
+                Log.i(TAG, "idle unload after ${IDLE_UNLOAD_MS / 1000}s")
+                stop()
+            }
+        }, IDLE_UNLOAD_MS, TimeUnit.MILLISECONDS)
     }
 
     /** Installed GGUF chat models, excluding projectors and tiny helpers. */
@@ -236,6 +264,7 @@ object LocalLlmEngine {
             }
             loaded = model
             ready = true
+            touch()
             onStage("Ready")
             null
         } catch (t: Throwable) {
@@ -252,6 +281,8 @@ object LocalLlmEngine {
 
     @Synchronized
     fun stop() {
+        idleUnload?.cancel(false)
+        idleUnload = null
         runCatching { LocalLlmJni.nativeCancel() }
         runCatching { LocalLlmJni.nativeUnload() }
         ready = false
@@ -270,6 +301,22 @@ object LocalLlmEngine {
         cancelled: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(false),
     ): LlmReply? {
         if (!isRunning()) throw IOException("no model is loaded")
+        // Never let the idle unload race a generation; restart it afterwards.
+        idleUnload?.cancel(false)
+        return try {
+            chatOnce(turns, sampling, onToken, onThinking, cancelled)
+        } finally {
+            touch()
+        }
+    }
+
+    private fun chatOnce(
+        turns: List<LlmTurn>,
+        sampling: LlmSampling,
+        onToken: (String) -> Unit,
+        onThinking: (String) -> Unit,
+        cancelled: java.util.concurrent.atomic.AtomicBoolean,
+    ): LlmReply? {
         val messages = org.json.JSONArray()
         for (turn in turns) {
             messages.put(

@@ -32,6 +32,8 @@ common_chat_templates_ptr g_templates;
 std::atomic<bool> g_cancel{false};
 std::string g_error;
 bool g_backend_ready = false;
+// Tokens currently resident in the KV cache (sequence 0), in order.
+std::vector<llama_token> g_cache_tokens;
 
 const llama_vocab * vocab() {
     return llama_model_get_vocab(g_model);
@@ -80,6 +82,7 @@ jstring make_jstring(JNIEnv * env, const std::string & value) {
 }
 
 void release_model() {
+    g_cache_tokens.clear();
     if (g_ctx) {
         llama_free(g_ctx);
         g_ctx = nullptr;
@@ -256,7 +259,22 @@ Java_eu_dracievajko_lenswright_LocalLlmJni_nativeGenerate(
     n_tokens = (int32_t) tokens.size();
     if (tokens.empty()) return make_jstring(env, error_json("prompt does not fit the context"));
 
-    llama_memory_clear(llama_get_memory(g_ctx), true);
+    // Reuse the KV prefix of the previous turn: template output is stable, so
+    // only the new suffix has to be decoded. Any mismatch (or a memory type
+    // that cannot evict partially) falls back to a full clear.
+    llama_memory_t mem = llama_get_memory(g_ctx);
+    int32_t reuse = 0;
+    while (reuse < (int32_t) g_cache_tokens.size() && reuse < n_tokens &&
+           g_cache_tokens[reuse] == tokens[reuse]) {
+        reuse++;
+    }
+    if (reuse >= n_tokens) reuse = n_tokens - 1;
+    bool kept = reuse > 0 && llama_memory_seq_rm(mem, 0, (llama_pos) reuse, -1);
+    if (!kept) {
+        llama_memory_clear(mem, true);
+        reuse = 0;
+    }
+    g_cache_tokens.clear();
 
     llama_sampler_chain_params sparams = llama_sampler_chain_default_params();
     llama_sampler * sampler = llama_sampler_chain_init(sparams);
@@ -270,12 +288,18 @@ Java_eu_dracievajko_lenswright_LocalLlmJni_nativeGenerate(
 
     const int32_t batch_size = (int32_t) llama_n_batch(g_ctx);
     bool ok = true;
-    for (int32_t offset = 0; offset < n_tokens; offset += batch_size) {
+    for (int32_t offset = reuse; offset < n_tokens; offset += batch_size) {
         const int32_t count = std::min(batch_size, n_tokens - offset);
         if (!decode_tokens(tokens, offset, count, offset + count >= n_tokens)) {
             ok = false;
             break;
         }
+    }
+    if (ok) {
+        g_cache_tokens.assign(tokens.begin(), tokens.end());
+    } else {
+        g_cache_tokens.clear();
+        llama_memory_clear(llama_get_memory(g_ctx), true);
     }
 
     int32_t generated = 0;
@@ -321,8 +345,11 @@ Java_eu_dracievajko_lenswright_LocalLlmJni_nativeGenerate(
             if (!decode_one(id, n_past)) {
                 ok = false;
                 g_error = "decode of generated token failed";
+                g_cache_tokens.clear();
+                llama_memory_clear(llama_get_memory(g_ctx), true);
                 break;
             }
+            g_cache_tokens.push_back(id);
             n_past++;
         }
     }

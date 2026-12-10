@@ -79,6 +79,13 @@ API and `common_chat_templates`:
 - The token position bug was caught and fixed (`decode_one` uses `n_past`);
   prompt tokens are trimmed to the context with room for the answer.
 - `nativeCancel`, `nativeUnload`, `nativeIsLoaded`.
+- KV prefix reuse: the engine remembers the tokens resident in the KV cache,
+  cuts the divergent suffix with `llama_memory_seq_rm`, and decodes only the
+  new part of the next prompt. It falls back to a full clear when the memory
+  type cannot evict partially.
+- The model is released after 5 minutes idle (`LocalLlmEngine.IDLE_UNLOAD_MS`);
+  every turn restarts the countdown and a generation cancels it, so weights do
+  not stay in RAM while the phone is unused.
 - Built as `liblwllama.so` (7.25 MB stripped) by
   `android/tools/build_llama_server.ps1`, which clones OpenBMB's llama.cpp-omni
   at `a64932e`, applies two Android `F_NOCACHE` guards, and links only the
