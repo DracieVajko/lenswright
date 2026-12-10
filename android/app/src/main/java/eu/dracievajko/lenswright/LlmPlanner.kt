@@ -31,6 +31,8 @@ data class LlmPrefs(
     val batch: Int = 0,
     val lowMemory: Boolean = false,
     val loadMode: LlmLoadMode = LlmLoadMode.AUTO,
+    /** Experimental per-layer mmap prefetch/release hints. */
+    val layerHints: Boolean = false,
 )
 
 data class LlmBudget(

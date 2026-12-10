@@ -11,10 +11,17 @@
 #include <atomic>
 #include <chrono>
 #include <climits>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
+
+#if defined(__linux__)
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 
 #include "llama.h"
 #include "chat.h"
@@ -34,6 +41,14 @@ std::string g_error;
 bool g_backend_ready = false;
 // Tokens currently resident in the KV cache (sequence 0), in order.
 std::vector<llama_token> g_cache_tokens;
+
+// Per-layer file spans (offset, length) and the model's mmap window. Used to
+// prefetch the next layer and optionally release old ones while decoding.
+std::vector<std::pair<uint64_t, uint64_t>> g_layer_spans;
+std::atomic<int> g_last_layer{-1};
+uintptr_t g_map_base = 0;
+size_t g_map_len = 0;
+int g_residency_mode = 0; // 0 = off, 1 = prefetch next, 2 = also release older
 
 const llama_vocab * vocab() {
     return llama_model_get_vocab(g_model);
@@ -83,6 +98,11 @@ jstring make_jstring(JNIEnv * env, const std::string & value) {
 
 void release_model() {
     g_cache_tokens.clear();
+    g_layer_spans.clear();
+    g_last_layer.store(-1);
+    g_map_base = 0;
+    g_map_len = 0;
+    g_residency_mode = 0;
     if (g_ctx) {
         llama_free(g_ctx);
         g_ctx = nullptr;
@@ -132,6 +152,104 @@ bool decode_one(llama_token token, int32_t position) {
     return rc == 0;
 }
 
+// ---------------------------------------------------------------- residency
+
+// Find the mmap window of the model file in /proc/self/maps. llama.cpp may
+// map the file in fragments, but all fragments share base = start - offset.
+void discover_mapping(const char * model_path) {
+#if defined(__linux__)
+    g_map_base = 0;
+    g_map_len = 0;
+    FILE * maps = fopen("/proc/self/maps", "r");
+    if (!maps) {
+        return;
+    }
+    const std::string wanted(model_path);
+    char line[4096];
+    while (fgets(line, sizeof(line), maps)) {
+        unsigned long long start = 0, end = 0, offset = 0, inode = 0;
+        char perms[8] = {0};
+        char dev[16] = {0};
+        int path_at = 0;
+        int fields = sscanf(line, "%llx-%llx %7s %llx %15s %llu %n",
+                            &start, &end, perms, &offset, dev, &inode, &path_at);
+        if (fields < 6 || path_at <= 0) {
+            continue;
+        }
+        std::string mapped(line + path_at);
+        while (!mapped.empty() && (mapped.back() == '\n' || mapped.back() == '\r')) {
+            mapped.pop_back();
+        }
+        if (mapped != wanted) {
+            continue;
+        }
+        const uintptr_t base = (uintptr_t) start - (uintptr_t) offset;
+        if (g_map_base == 0 || base < g_map_base) {
+            g_map_base = base;
+        }
+        const uintptr_t region_end = (uintptr_t) end;
+        if (region_end > g_map_base && region_end - g_map_base > g_map_len) {
+            g_map_len = region_end - g_map_base;
+        }
+    }
+    fclose(maps);
+#endif
+}
+
+void madvise_span(uint64_t offset, uint64_t len, int advice) {
+#if defined(__linux__)
+    if (g_map_base == 0 || len == 0 || g_map_len == 0) {
+        return;
+    }
+    long page = sysconf(_SC_PAGESIZE);
+    if (page <= 0) {
+        page = 4096;
+    }
+    const uint64_t mask = (uint64_t) page - 1;
+    uint64_t start = offset & ~mask;
+    uint64_t end = (offset + len + mask) & ~mask;
+    if (start >= g_map_len) {
+        return;
+    }
+    end = std::min<uint64_t>(end, g_map_len);
+    if (end <= start) {
+        return;
+    }
+    posix_madvise(reinterpret_cast<void *>(g_map_base + start),
+                  (size_t) (end - start), advice);
+#else
+    (void) offset;
+    (void) len;
+    (void) advice;
+#endif
+}
+
+// Called after each graph node is evaluated. The layer number is taken from
+// the tensor name ("blk.<n>.<...>"), so one call per layer is enough.
+bool layer_eval_cb(ggml_tensor * tensor, bool ask, void * /*user_data*/) {
+    if (ask || tensor == nullptr || tensor->name[0] == '\0') {
+        return false;
+    }
+    int layer = -1;
+    if (sscanf(tensor->name, "blk.%d.", &layer) != 1 || layer < 0) {
+        return false;
+    }
+    const int previous = g_last_layer.exchange(layer);
+    if (previous == layer) {
+        return false;
+    }
+    const size_t index = (size_t) layer;
+    if (index + 1 < g_layer_spans.size()) {
+        madvise_span(g_layer_spans[index + 1].first, g_layer_spans[index + 1].second,
+                     POSIX_MADV_WILLNEED);
+    }
+    if (g_residency_mode >= 2 && index >= 2) {
+        madvise_span(g_layer_spans[index - 2].first, g_layer_spans[index - 2].second,
+                     POSIX_MADV_DONTNEED);
+    }
+    return false;
+}
+
 } // namespace
 
 extern "C" {
@@ -139,12 +257,28 @@ extern "C" {
 JNIEXPORT jstring JNICALL
 Java_eu_dracievajko_lenswright_LocalLlmJni_nativeLoad(
     JNIEnv * env, jobject, jstring model_path, jint n_ctx, jint n_threads,
-    jint n_batch, jint n_ubatch) {
+    jint n_batch, jint n_ubatch, jlongArray layer_spans, jint residency_mode) {
     std::lock_guard<std::mutex> lock(g_mutex);
     release_model();
     g_error.clear();
+    g_residency_mode = residency_mode;
+    g_layer_spans.clear();
+    if (layer_spans != nullptr) {
+        const jsize count = env->GetArrayLength(layer_spans);
+        std::vector<jlong> values((size_t) count);
+        if (count > 0) {
+            env->GetLongArrayRegion(layer_spans, 0, count, values.data());
+        }
+        for (jsize i = 0; i + 1 < count; i += 2) {
+            if (values[i] >= 0 && values[i + 1] > 0) {
+                g_layer_spans.emplace_back(
+                    (uint64_t) values[i], (uint64_t) values[i + 1]);
+            }
+        }
+    }
     const char * path = env->GetStringUTFChars(model_path, nullptr);
     if (!path) return make_jstring(env, error_json("model path is not readable"));
+    const std::string model_path_str(path);
 
     if (!g_backend_ready) {
         llama_backend_init();
@@ -164,6 +298,7 @@ Java_eu_dracievajko_lenswright_LocalLlmJni_nativeLoad(
         g_error = "llama_model_load_from_file returned null";
         return make_jstring(env, error_json(g_error));
     }
+    discover_mapping(model_path_str.c_str());
 
     try {
         g_templates = common_chat_templates_init(g_model, "");
@@ -181,6 +316,10 @@ Java_eu_dracievajko_lenswright_LocalLlmJni_nativeLoad(
     cp.n_threads_batch = n_threads;
     cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
     cp.no_perf = false;
+    if (g_residency_mode > 0 && !g_layer_spans.empty()) {
+        cp.cb_eval = layer_eval_cb;
+        cp.cb_eval_user_data = nullptr;
+    }
     g_ctx = llama_init_from_model(g_model, cp);
     if (!g_ctx) {
         g_error = "llama_init_from_model returned null";
@@ -208,6 +347,7 @@ Java_eu_dracievajko_lenswright_LocalLlmJni_nativeGenerate(
     }
     g_cancel.store(false);
     g_error.clear();
+    g_last_layer.store(-1);
     const char * raw = env->GetStringUTFChars(messages_json, nullptr);
     if (!raw) return make_jstring(env, error_json("messages are not readable"));
     std::string input(raw);

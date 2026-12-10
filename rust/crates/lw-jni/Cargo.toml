@@ -9,4 +9,5 @@ name = "lw_native"
 crate-type = ["cdylib"]
 
 [dependencies]
-lw-moe = { path = "../lw-moe" }
+lw-doc = { path = "../lw-doc" }
+jni = { version = "0.21", default-features = false }

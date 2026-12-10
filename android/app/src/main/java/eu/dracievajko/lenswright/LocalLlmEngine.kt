@@ -27,6 +27,8 @@ object LocalLlmJni {
         threads: Int,
         batch: Int,
         ubatch: Int,
+        layerSpans: LongArray,
+        residencyMode: Int,
     ): String
 
     external fun nativeGenerate(
@@ -238,6 +240,8 @@ object LocalLlmEngine {
         ctx: Context,
         model: LocalModel,
         resolved: LlmResolved,
+        layerSpans: LongArray = LongArray(0),
+        residencyMode: Int = 0,
         onStage: (String) -> Unit = {},
     ): String? {
         lastError = ""
@@ -253,6 +257,8 @@ object LocalLlmEngine {
                     resolved.threads,
                     resolved.batch,
                     resolved.ubatch,
+                    layerSpans,
+                    residencyMode,
                 ),
             )
             if (!result.optBoolean("ok", false)) {

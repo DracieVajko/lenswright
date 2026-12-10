@@ -21,6 +21,7 @@ object LocalLlmSettings {
                 batch = p.getInt("batch", 0),
                 lowMemory = p.getBoolean("low_memory", false),
                 loadMode = LlmLoadMode.fromCode(p.getInt("load_mode", -1)),
+                layerHints = p.getBoolean("layer_hints", false),
             ),
             sampling = LlmSampling(
                 maxTokens = p.getInt("max_tokens", 1024).coerceIn(16, 8192),
@@ -44,6 +45,7 @@ object LocalLlmSettings {
             .putInt("batch", values.planner.batch)
             .putBoolean("low_memory", values.planner.lowMemory)
             .putInt("load_mode", values.planner.loadMode.code)
+            .putBoolean("layer_hints", values.planner.layerHints)
             .putInt("max_tokens", values.sampling.maxTokens)
             .putFloat("temperature", values.sampling.temperature.toFloat())
             .putFloat("top_p", values.sampling.topP.toFloat())

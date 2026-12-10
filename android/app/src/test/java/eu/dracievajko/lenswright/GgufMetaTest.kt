@@ -82,6 +82,12 @@ class GgufMetaTest {
         assertEquals(256L, meta.kvBytesPerToken)
         assertEquals(26880L, meta.nParams)
         assertEquals("F32", meta.quant)
+        // blk.0 tensors: expert [25600..91136] and attn q [91136..107520],
+        // both shifted by the data offset.
+        val spans = meta.layerSpans()
+        assertEquals(2, spans.size)
+        assertEquals(meta.dataOffset + 25600, spans[0])
+        assertEquals(91136L - 25600 + 16384, spans[1])
     }
 
     @Test
