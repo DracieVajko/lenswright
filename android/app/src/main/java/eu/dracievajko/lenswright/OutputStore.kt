@@ -297,6 +297,7 @@ object OutputStore {
         "m4a" -> "audio/mp4"
         "mp3" -> "audio/mpeg"
         "wav" -> "audio/wav"
+        "svg" -> "image/svg+xml"
         "txt" -> "text/plain"
         else -> "application/octet-stream"
     }

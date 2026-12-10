@@ -114,6 +114,11 @@ API and `common_chat_templates`:
   path is not wired yet, so images contribute OCR text rather than pixels).
 - `DocumentText` already handles TXT/MD/CSV/JSON/DOCX/PPTX/XLSX/ODF extraction
   and TXT/MD/CSV/JSON/DOCX/PDF creation; answers can be saved from chat.
+- `SvgSanitizer.kt` extracts the first `<svg>…</svg>` block from an answer,
+  removes scripts, event handlers, remote references, embedded HTML and unsafe
+  CSS, and re-serializes well-formed SVG. Chat can save it as `image/svg+xml`.
+  See `docs/MODEL-WATCHLIST.md` for Qwen-SVG (no weights yet) and Baidu
+  Unlimited-SVG (MIT, PC GPU only).
 
 The Tools screen now has a **Local AI** card that opens the chat.
 
