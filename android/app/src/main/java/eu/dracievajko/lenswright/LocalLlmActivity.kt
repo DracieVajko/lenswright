@@ -869,7 +869,12 @@ class LocalLlmActivity : AppCompatActivity() {
     // ------------------------------------------------------------- documents
 
     private fun saveAnswer(text: String) {
-        val formats = arrayOf("Text (.txt)", "Markdown (.md)", "Word (.docx)", "PDF (.pdf)")
+        val hasSvg = SvgSanitizer.extract(text) != null
+        val formats = if (hasSvg) {
+            arrayOf("Text (.txt)", "Markdown (.md)", "Word (.docx)", "PDF (.pdf)", "SVG image (.svg)")
+        } else {
+            arrayOf("Text (.txt)", "Markdown (.md)", "Word (.docx)", "PDF (.pdf)")
+        }
         AlertDialog.Builder(this)
             .setTitle("Save answer")
             .setItems(formats) { _, which ->
@@ -877,19 +882,34 @@ class LocalLlmActivity : AppCompatActivity() {
                     0 -> "txt"
                     1 -> "md"
                     2 -> "docx"
-                    else -> "pdf"
+                    3 -> "pdf"
+                    else -> "svg"
                 }
                 Thread {
                     try {
-                        val title = LlmChatStore.titleOf(turns)
-                        val doc = DocumentText.create(format, title, text)
-                        val stored = OutputStore.store(
-                            this, "text", DocumentText.extensionOf(doc.filename), doc.bytes,
-                            rid = "chat",
-                            meta = mapOf("source" to "local-llm", "format" to format),
-                        )
-                        runOnUiThread {
-                            toast("Saved ${stored["name"]} to Downloads/Lenswright")
+                        if (format == "svg") {
+                            val raw = SvgSanitizer.extract(text)
+                                ?: throw IllegalArgumentException("the answer contains no <svg> block")
+                            val clean = SvgSanitizer.sanitize(raw)
+                            val stored = OutputStore.store(
+                                this, "image", "svg", clean.toByteArray(),
+                                rid = "chat",
+                                meta = mapOf("source" to "local-llm", "format" to "svg", "sanitized" to true),
+                            )
+                            runOnUiThread {
+                                toast("Saved ${stored["name"]} to Downloads/Lenswright")
+                            }
+                        } else {
+                            val title = LlmChatStore.titleOf(turns)
+                            val doc = DocumentText.create(format, title, text)
+                            val stored = OutputStore.store(
+                                this, "text", DocumentText.extensionOf(doc.filename), doc.bytes,
+                                rid = "chat",
+                                meta = mapOf("source" to "local-llm", "format" to format),
+                            )
+                            runOnUiThread {
+                                toast("Saved ${stored["name"]} to Downloads/Lenswright")
+                            }
                         }
                     } catch (e: Exception) {
                         runOnUiThread { toast("Save failed: ${e.message}") }
