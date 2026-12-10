@@ -20,7 +20,7 @@ object AppConfig {
     /** Connection mode: "local" (offline), "remote" (forward to PC), "auto" (try local, fall back to PC). */
     @Volatile var connectionMode: String = "local"
 
-    /** PC server URL when in remote/auto mode (e.g. "http://192.168.1.100:8101" or "http://100.x.y.z:8101" for Tailscale). */
+    /** PC server URL when in remote/auto mode (e.g. "http://your-pc:8101" or "http://100.x.y.z:8101" for Tailscale). */
     @Volatile var remoteHost: String = ""
 
     /** Named endpoint profiles as JSON; see [EndpointProfiles]. */

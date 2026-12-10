@@ -12,7 +12,7 @@ update.
 
 ## Signing key
 
-- Keystore: `C:\RandallPC\lenswright-keys\lenswright-release.jks` (outside the
+- Keystore: `<keys-dir>/lenswright-release.jks` (outside the
   repository).
 - Credentials: `android/keystore.properties` (git-ignored) or the matching
   `LENSWRIGHT_KEYSTORE_*` environment variables / GitHub secrets.

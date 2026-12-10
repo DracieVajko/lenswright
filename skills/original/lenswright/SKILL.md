@@ -78,7 +78,7 @@ Android has a **Local / Remote / Auto** connection mode (`AppConfig.connectionMo
 `RemoteProxy.kt`): `local` = on-device only; `remote` = forward every request to
 the configured PC host; `auto` = **try the remote PC first**, fall back to local
 only if forwarding fails (Ktor interceptor in `ApiServer.kt`). The remote host is
-set in the UI spinner + host field (e.g. `http://192.168.1.100:8101` or a
+set in the UI spinner + host field (e.g. `http://your-pc:8101` or a
 Tailscale IP). Remote/auto activate only when the host is non-blank. Keep this
 in mind before concluding "Android cannot do X" — in remote/auto it may be
 running on the PC.

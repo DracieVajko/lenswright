@@ -446,7 +446,7 @@
                             android:id="@+id/editRemoteHost"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="http://192.168.1.100:8101"
+                            android:hint="http://your-pc:8101"
                             android:inputType="textUri"
                             android:textSize="12sp" />
 
