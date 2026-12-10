@@ -274,9 +274,10 @@ private val les: List<ModelAsset> = listOf(
                 624,
             ),
         ),
-        note = "runtime_pending: 9B variant for phones with 12 GB+ RAM; the " +
-            "architecture is unverified. Apache-2.0 weights.",
-        runtimeAvailable = false,
+        note = "Validated on the V2415 on 2026-12-10: text generation works with " +
+            "the resident lwllama engine (Qwen3.5 9B, Q4_K_M). The mmproj vision " +
+            "projector is not wired into the JNI engine yet. Apache-2.0 weights.",
+        runtimeAvailable = true,
     ),
     ModelAsset(
         id = "nemotron-3.5-bolt-e4b",
