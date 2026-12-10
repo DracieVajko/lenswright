@@ -3,6 +3,7 @@ package eu.dracievajko.lenswright
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.os.StatFs
 import kotlin.math.max
 import kotlin.math.min
@@ -42,16 +43,22 @@ data class LlmBudget(
     val apiLevel: Int,
     val abi: String,
     val storageFree: Long,
+    /** PowerManager thermal status; 0 is none/unknown. */
+    val thermalStatus: Int = 0,
 ) {
     companion object {
         private const val MIB = 1024L * 1024L
 
         fun probe(context: Context): LlmBudget {
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
             val mi = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
             val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
             val lowRam = (am?.isLowRamDevice == true) || mi.lowMemory
             val safe = safeBudget(mi.totalMem, lowRam)
+            val thermal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                pm?.currentThermalStatus ?: 0
+            } else 0
             val storage = runCatching {
                 StatFs(context.filesDir.absolutePath).availableBytes
             }.getOrDefault(0L)
@@ -65,6 +72,7 @@ data class LlmBudget(
                 apiLevel = Build.VERSION.SDK_INT,
                 abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty(),
                 storageFree = storage,
+                thermalStatus = thermal,
             )
         }
 
@@ -239,6 +247,14 @@ object LlmPlanner {
             prefs.threads.coerceIn(1, 16)
         }
         if (!auto) threads = min(threads, max(1, cores))
+        if (auto) {
+            // Let the phone cool down instead of fighting the thermal governor.
+            if (budget.thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
+                threads = min(threads, 2)
+            } else if (budget.thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) {
+                threads = min(threads, 4)
+            }
+        }
 
         var lowMemory = if (auto) {
             budget.lowRamDevice || budget.safeBudget < 2L * 1024L * MIB

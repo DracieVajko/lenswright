@@ -36,6 +36,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
+import io.ktor.http.content.streamProvider
 import io.ktor.utils.io.core.readBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -1095,7 +1096,12 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
             }
             post("/v1/models/import") {
-                var bytes = ByteArray(0)
+                val ctx = appContext
+                if (ctx == null) {
+                    call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
+                    return@post
+                }
+                var temp: File? = null
                 var fileName = "model.bin"
                 var name = ""
                 var kind = "custom"
@@ -1104,7 +1110,26 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     when (part) {
                         is PartData.FileItem -> if (part.name == "file") {
                             fileName = part.originalFileName ?: "model.bin"
-                            bytes = part.provider().readBytes()
+                            val target = File(ctx.cacheDir, "model-upload-${UUID.randomUUID()}.bin")
+                            temp = target
+                            withContext(Dispatchers.IO) {
+                                part.streamProvider().use { input ->
+                                    target.outputStream().use { output ->
+                                        val buffer = ByteArray(1 shl 20)
+                                        var total = 0L
+                                        while (true) {
+                                            val read = input.read(buffer)
+                                            if (read < 0) break
+                                            total += read
+                                            if (total > MAX_REQUEST_BYTES) {
+                                                throw IllegalArgumentException(
+                                                    "model upload exceeds ${MAX_REQUEST_BYTES / (1024 * 1024)} MB")
+                                            }
+                                            output.write(buffer, 0, read)
+                                        }
+                                    }
+                                }
+                            }
                         }
                         is PartData.FormItem -> when (part.name) {
                             "name" -> name = part.value
@@ -1116,14 +1141,17 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     }
                     part.dispose()
                 }
-                if (bytes.isEmpty()) {
+                val upload = temp
+                if (upload == null || upload.length() == 0L) {
+                    upload?.delete()
                     call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "empty file"))
                     return@post
                 }
                 try {
-                    val asset = downloader.importLocal(
+                    val asset = downloader.importLocalStream(
                         name = name.ifBlank { fileName.substringBeforeLast('.') },
-                        kind = kind, engine = engine, fileName = fileName, bytes = bytes,
+                        kind = kind, engine = engine, fileName = fileName,
+                        input = upload.inputStream(), declaredBytes = upload.length(),
                     )
                     call.respond(jsonOf(
                         "id" to asset.id, "name" to asset.id, "kind" to asset.kind,
@@ -1135,6 +1163,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     call.respond(
                         HttpStatusCode.BadRequest,
                         jsonOf("error" to (e.message ?: "import failed")))
+                } finally {
+                    upload.delete()
                 }
             }
             get("/v1/models/custom") {
