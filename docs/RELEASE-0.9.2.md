@@ -3,7 +3,7 @@
 Built 2026-12-09. versionCode 4, versionName 0.9.2. Release-signed with the
 Lenswright key (`CN=Lenswright`, certificate SHA-256 `4adbef81…`).
 
-APK: `C:\Users\DracieVajko\Downloads\Lenswright-0.9.2.apk`
+APK: `%USERPROFILE%\Downloads\Lenswright-0.9.2.apk`
 Size: 78.5 MB. SHA-256: `BAE0966BDF13DAE83D63DA3D358F998990ED16220E11B818DF521EB8E2CC680B`.
 
 ## What changed
