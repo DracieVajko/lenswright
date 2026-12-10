@@ -2,6 +2,7 @@ package eu.dracievajko.lenswright
 
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,8 +49,31 @@ class LesModelTest {
     }
 
     @Test
+    fun `requested GGUF models have complete file lists`() {
+        val ids = listOf(
+            "deepseek-v4-pro-4b-heretic",
+            "deepseek-v4-pro-9b-heretic",
+            "nemotron-3.5-bolt-e4b",
+            "qwythos-9b-mythos",
+        )
+        for (id in ids) {
+            val asset = ModelCatalog.find(id)
+            requireNotNull(asset) { "missing $id" }
+            assertEquals("les", asset.kind)
+            assertEquals("llama.cpp-omni", asset.engine)
+            assertEquals(2, asset.files.size)
+            assertTrue("$id needs an mmproj", asset.files.any { it.path.contains("mmproj") })
+            assertTrue("$id needs a model file", asset.files.any { !it.path.contains("mmproj") })
+            assertTrue(asset.files.all { it.url.startsWith("https://huggingface.co/") })
+            assertTrue(asset.files.all { it.sizeMb > 0 })
+            // The engine ships, but the architecture is unverified until a run.
+            assertFalse(asset.runsOnDevice)
+        }
+    }
+
+    @Test
     fun `LES kind is listed and labelled`() {
         assertTrue("les" in ModelCatalog.kinds)
-        assertEquals("MiniCPM 35B (LES)", ModelCatalog.kindLabel("les"))
+        assertEquals("LLM / VLM (llama.cpp-omni)", ModelCatalog.kindLabel("les"))
     }
 }
