@@ -86,6 +86,12 @@ API and `common_chat_templates`:
 - The model is released after 5 minutes idle (`LocalLlmEngine.IDLE_UNLOAD_MS`);
   every turn restarts the countdown and a generation cancels it, so weights do
   not stay in RAM while the phone is unused.
+- Auto thread selection reads `PowerManager.currentThermalStatus` and caps at
+  4 threads under moderate heat and 2 under severe heat. Manual overrides are
+  respected.
+- `POST /v1/models/import` streams the multipart part to a cache file and then
+  calls `ModelDownloader.importLocalStream`, so a large checkpoint no longer
+  becomes one JVM `ByteArray`.
 - Built as `liblwllama.so` (7.25 MB stripped) by
   `android/tools/build_llama_server.ps1`, which clones OpenBMB's llama.cpp-omni
   at `a64932e`, applies two Android `F_NOCACHE` guards, and links only the

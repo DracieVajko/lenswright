@@ -17,7 +17,8 @@ class LlmPlannerTest {
         availBudget: Long = 5 * gib,
         cores: Int = 8,
         lowRam: Boolean = false,
-    ) = LlmBudget(total, avail, safe, availBudget, cores, lowRam, 37, "arm64-v8a", 100 * gib)
+        thermal: Int = 0,
+    ) = LlmBudget(total, avail, safe, availBudget, cores, lowRam, 37, "arm64-v8a", 100 * gib, thermal)
 
     private fun meta(
         weights: Long = 4 * gib,
@@ -69,6 +70,21 @@ class LlmPlannerTest {
         assertEquals(2048, r8.context)
         val r4 = LlmPlanner.resolve(budget(cores = 4), meta(), LlmPrefs())
         assertEquals(3, r4.threads)
+    }
+
+    @Test
+    fun thermalPressureCapsAutoThreads() {
+        assertEquals(4, LlmPlanner.resolve(budget(thermal = 2), meta(), LlmPrefs()).threads)
+        assertEquals(2, LlmPlanner.resolve(budget(thermal = 3), meta(), LlmPrefs()).threads)
+        // Explicit manual settings are left alone; the user asked for them.
+        assertEquals(
+            6,
+            LlmPlanner.resolve(
+                budget(thermal = 3),
+                meta(),
+                LlmPrefs(auto = false, threads = 6),
+            ).threads,
+        )
     }
 
     @Test
