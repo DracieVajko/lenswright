@@ -105,6 +105,57 @@ object ModelCatalog {
             files = listOf(ggml("tiny-q8_0", 43, "c2085835d3f50733e2ff6e4b41ae8a2b8d8110461e18821b09a15c40c42d1cca")),
             note = "Smallest usable option; low accuracy for Slovak.",
         ),
+        // Qwen3-ASR (Apache-2.0, ggml-org conversions) runs through the
+        // bundled llama.cpp-omni mtmd audio projector. BF16 mmproj is the
+        // documented quality reference; the text decoder is Q8_0 or BF16.
+        ModelAsset(
+            id = "qwen3-asr-0.6b-q8_0", kind = "audio", engine = "llama.cpp-omni",
+            label = "Qwen3-ASR 0.6B Q8_0 + BF16 mmproj – 1.13 GB",
+            files = listOf(
+                ModelFile("Qwen3-ASR-0.6B-Q8_0.gguf",
+                    "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/main/Qwen3-ASR-0.6B-Q8_0.gguf", 768),
+                ModelFile("mmproj-Qwen3-ASR-0.6B-BF16.gguf",
+                    "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/main/mmproj-Qwen3-ASR-0.6B-BF16.gguf", 361),
+            ),
+            note = "52 languages/dialects. Smallest Qwen3-ASR. The Q8 text decoder saves RAM; the BF16 audio projector is the quality reference.",
+            runtimeAvailable = false,
+        ),
+        ModelAsset(
+            id = "qwen3-asr-0.6b", kind = "audio", engine = "llama.cpp-omni",
+            label = "Qwen3-ASR 0.6B BF16 + BF16 mmproj – 1.80 GB",
+            files = listOf(
+                ModelFile("Qwen3-ASR-0.6B-BF16.gguf",
+                    "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/main/Qwen3-ASR-0.6B-BF16.gguf", 1439),
+                ModelFile("mmproj-Qwen3-ASR-0.6B-BF16.gguf",
+                    "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/main/mmproj-Qwen3-ASR-0.6B-BF16.gguf", 361),
+            ),
+            note = "Full-precision 0.6B. 52 languages/dialects, language identification, Apache-2.0.",
+            runtimeAvailable = false,
+        ),
+        ModelAsset(
+            id = "qwen3-asr-1.7b-q8_0", kind = "audio", engine = "llama.cpp-omni",
+            label = "Qwen3-ASR 1.7B Q8_0 + BF16 mmproj – 2.68 GB",
+            files = listOf(
+                ModelFile("Qwen3-ASR-1.7B-Q8_0.gguf",
+                    "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/main/Qwen3-ASR-1.7B-Q8_0.gguf", 2065),
+                ModelFile("mmproj-Qwen3-ASR-1.7B-BF16.gguf",
+                    "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/main/mmproj-Qwen3-ASR-1.7B-BF16.gguf", 612),
+            ),
+            note = "Best accuracy per GB: 1.7B decoder at Q8_0 with the BF16 audio projector. 52 languages/dialects.",
+            runtimeAvailable = false,
+        ),
+        ModelAsset(
+            id = "qwen3-asr-1.7b", kind = "audio", engine = "llama.cpp-omni",
+            label = "Qwen3-ASR 1.7B BF16 + BF16 mmproj – 4.49 GB",
+            files = listOf(
+                ModelFile("Qwen3-ASR-1.7B-BF16.gguf",
+                    "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/main/Qwen3-ASR-1.7B-BF16.gguf", 3881),
+                ModelFile("mmproj-Qwen3-ASR-1.7B-BF16.gguf",
+                    "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/main/mmproj-Qwen3-ASR-1.7B-BF16.gguf", 612),
+            ),
+            note = "The largest Qwen3-ASR: full BF16 1.7B decoder and projector. Needs a high-RAM phone; 52 languages/dialects.",
+            runtimeAvailable = false,
+        ),
     )
 
     /**
@@ -474,7 +525,7 @@ private val ocr: List<ModelAsset> = listOf(
     )
 
     fun kindLabel(kind: String): String = when (kind) {
-        "audio" -> "Transcription (Whisper)"
+        "audio" -> "Transcription (Whisper + Qwen3-ASR)"
         "image" -> "Image generation"
         "upscale" -> "Upscale"
         "vlm" -> "Vision-language (VLM)"

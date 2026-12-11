@@ -26,6 +26,31 @@ The 9B DeepSeek run used the new resident `liblwllama.so` engine, not
 model produced a reasoning block plus a Slovak answer. The catalogue entry is
 now `runtimeAvailable = true` with a note that vision is not wired yet.
 
+## Qwen3-ASR (audio)
+
+Four Qwen3-ASR entries run through the same bundled `libllamomni.so`
+(llama.cpp-omni) as the VLM models, using its `QWEN3A` audio projector and
+`--audio` input:
+
+| Catalogue id | Files | Download |
+|---|---|---|
+| `qwen3-asr-0.6b-q8_0` | 0.6B text Q8_0 + BF16 mmproj | 1.13 GB |
+| `qwen3-asr-0.6b` | 0.6B text BF16 + BF16 mmproj | 1.80 GB |
+| `qwen3-asr-1.7b-q8_0` | 1.7B text Q8_0 + BF16 mmproj | 2.68 GB |
+| `qwen3-asr-1.7b` | 1.7B text BF16 + BF16 mmproj (largest) | 4.49 GB |
+
+Sources are the official conversions at
+`ggml-org/Qwen3-ASR-0.6B-GGUF` and `ggml-org/Qwen3-ASR-1.7B-GGUF`
+(Apache-2.0, all file URLs HEAD-verified on 2026-12-11). The BF16 text/audio
+projector is the quality reference; the Q8 text variants save RAM.
+
+`POST /v1/audio/transcriptions` routes a model id starting with `qwen3-asr`
+(or `engine=qwen3-asr`) to this engine. Audio is decoded to 16 kHz mono, written
+as a temporary WAV and passed to `llama-mtmd-cli`. The request is capped at 15
+minutes because the whole recording is processed in one context. Whisper
+remains the streaming `/v1/realtime` engine; Qwen3-ASR is excluded from the
+live picker. The four entries are marked experimental until a device run.
+
 ## Documents
 
 `DocumentText` (pure Kotlin, JVM-tested):

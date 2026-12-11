@@ -19,10 +19,17 @@ class ModelEngineContractTest {
     }
 
     @Test
-    fun audioAssetsAllUseWhisper() {
+    fun audioAssetsUseWhisperOrTheQwenMtmdEngine() {
         val audio = ModelCatalog.assets.filter { it.kind == "audio" }
         assertTrue(audio.isNotEmpty())
-        assertEquals(setOf("whisper.cpp"), audio.map { it.engine }.toSet())
+        assertEquals(
+            setOf("whisper.cpp", "llama.cpp-omni"),
+            audio.map { it.engine }.toSet(),
+        )
+        val qwen = audio.filter { it.engine == "llama.cpp-omni" }
+        assertEquals(4, qwen.size)
+        assertTrue(qwen.all { it.files.size == 2 })
+        assertTrue(qwen.all { it.files.any { f -> f.path.contains("mmproj") } })
     }
 
     @Test

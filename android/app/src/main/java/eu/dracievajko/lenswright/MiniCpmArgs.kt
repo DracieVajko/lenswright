@@ -26,11 +26,15 @@ object MiniCpmArgs {
         logFile: File? = null,
         useMmap: Boolean = false,
         image: File? = null,
+        audio: File? = null,
     ): List<String> = buildList {
         add("-m"); add(model.absolutePath)
         add("--mmproj"); add(mmproj.absolutePath)
         if (image != null) {
             add("--image"); add(image.absolutePath)
+        }
+        if (audio != null) {
+            add("--audio"); add(audio.absolutePath)
         }
         add("-p"); add(prompt)
         add("-n"); add(maxTokens.coerceIn(1, 4096).toString())

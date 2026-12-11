@@ -39,6 +39,15 @@ class MiniCpmArgsTest {
     }
 
     @Test
+    fun `audio is forwarded for speech models`() {
+        val args = MiniCpmArgs.chat(
+            File("m.gguf"), File("mmproj.gguf"), "Transcribe the audio.",
+            slots = 0, audio = File("speech.wav"))
+        assertEquals(File("speech.wav").absolutePath, args[args.indexOf("--audio") + 1])
+        assertFalse(args.contains("--image"))
+    }
+
+    @Test
     fun `dense models keep mmap and repack`() {
         val args = MiniCpmArgs.chat(
             File("m.gguf"), File("mmproj.gguf"), "x", slots = 0)
