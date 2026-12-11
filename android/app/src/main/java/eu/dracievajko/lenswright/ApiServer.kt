@@ -3232,6 +3232,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         var filename = ""
         var bytes = ByteArray(0)
         var model = "whisper-large-v3-turbo"
+        var engine = ""
         var language = "sk"
         var autoSplit = true
         var responseFormat = "json"
@@ -3245,6 +3246,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 is PartData.FormItem -> when (part.name) {
                     "model" -> model = part.value
+                    "engine" -> engine = part.value
                     "language" -> language = part.value
                     "auto_split" -> autoSplit = part.value.lowercase() in setOf("true", "1", "yes", "on")
                     "response_format" -> responseFormat = part.value.lowercase()
@@ -3267,11 +3269,14 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             return
         }
         val requestedModel = model
-        val modelAsset = WhisperModelAlias.toAsset(model)
+        val qwenRequested = engine.equals("qwen3-asr", true) ||
+            engine.equals("qwen", true) ||
+            model.lowercase().startsWith("qwen3-asr")
+        val modelAsset = if (qwenRequested) model else WhisperModelAlias.toAsset(model)
 // NVIDIA Nemotron 3.5 ASR has no on-device runtime in this build, so answer
 // honestly instead of silently falling back to whisper (that would return a
 // different engine's transcript under the requested model name).
-        if (modelAsset.lowercase().startsWith("nemotron")) {
+        if (!qwenRequested && modelAsset.lowercase().startsWith("nemotron")) {
             call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
                 "error" to "$requestedModel is not available on device",
                 "reason" to "the FastConformer-RNNT runtime is not built into the app yet; " +
@@ -3285,6 +3290,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         val installedAudio = (downloader.allAssets() + downloader.orphanAssets())
             .filter { it.kind == "audio" && downloader.isReady(it.id) }
         val effectiveModel = when {
+            qwenRequested -> model
             downloader.isReady(modelAsset) -> modelAsset
             installedAudio.isNotEmpty() -> installedAudio.first().id
             else -> modelAsset
@@ -3318,6 +3324,99 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
             else -> "json"
         }
         val wantSubs = effectiveFormat in setOf("srt", "vtt", "both") || responseFormat == "verbose_json"
+
+        // Qwen3-ASR runs through the bundled llama.cpp-omni mtmd audio
+        // projector instead of whisper.cpp.
+        if (effectiveModel.lowercase().startsWith("qwen3-asr")) {
+            val ctx = appContext
+            if (ctx == null) {
+                call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
+                return
+            }
+            val seconds = pcmFloats.size / 16000.0
+            if (seconds > 900.0) {
+                call.respond(HttpStatusCode.BadRequest, jsonOf(
+                    "error" to "qwen3-asr handles up to 15 minutes per request",
+                    "duration" to seconds,
+                    "detail" to "split the recording or use a whisper model for longer audio"))
+                return
+            }
+            val dir = File(downloader.modelsDir(), effectiveModel)
+            val wav = File(ctx.cacheDir, "qwen-asr-${System.nanoTime()}.wav")
+            try {
+                wav.writeBytes(PcmWav.wav16k(pcmFloats))
+                val context = when {
+                    seconds <= 300 -> 8192
+                    seconds <= 600 -> 16384
+                    else -> 32768
+                }
+                val result = withContext(Dispatchers.Default) {
+                    MiniCpmEngine.generate(
+                        ctx, dir,
+                        prompt = "Transcribe the audio.",
+                        maxTokens = 1024,
+                        slots = 0,
+                        context = context,
+                        threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6),
+                        temperature = 0f,
+                        audio = wav,
+                    )
+                }
+                if (!result.ok) {
+                    call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
+                        "error" to "qwen3-asr failed",
+                        "detail" to result.error.takeLast(1500),
+                        "model" to effectiveModel))
+                    return
+                }
+                val text = result.text.trim()
+                val cue = Triple(0.0, seconds, text)
+                when (effectiveFormat) {
+                    "both" -> {
+                        val txtMeta = storeText(text, "", ".txt")
+                        val srtMeta = storeText(buildSrt(listOf(cue)), "", ".srt")
+                        call.respond(jsonOf(
+                            "text" to text,
+                            "outputs" to listOfNotNull(txtMeta, srtMeta),
+                            "language" to language,
+                            "model" to effectiveModel,
+                            "requested_model" to requestedModel,
+                            "engine" to "qwen3-asr",
+                            "duration" to seconds,
+                            "auto_split" to false,
+                            "chunks" to 1,
+                            "segments" to listOf(mapOf("start" to 0.0, "end" to seconds, "text" to text)),
+                            "warnings" to emptyList<String>(),
+                        ))
+                    }
+                    "txt", "md" -> call.respondText(
+                        text, contentType = ContentType.parse("text/plain; charset=utf-8"))
+                    "srt" -> call.respondText(
+                        buildSrt(listOf(cue)), contentType = ContentType.parse("text/plain; charset=utf-8"))
+                    "vtt" -> call.respondText(
+                        buildVtt(listOf(cue)), contentType = ContentType.parse("text/plain; charset=utf-8"))
+                    else -> call.respond(jsonOf(
+                        "text" to text,
+                        "outputs" to outputList(storeText(text, "")),
+                        "language" to language,
+                        "model" to effectiveModel,
+                        "requested_model" to requestedModel,
+                        "engine" to "qwen3-asr",
+                        "duration" to seconds,
+                        "auto_split" to false,
+                        "chunks" to 1,
+                        "segments" to emptyList<Map<String, Any>>(),
+                        "deleted_source" to false,
+                        "delete_requested" to deleteSource,
+                        "warnings" to emptyList<String>(),
+                    ))
+                }
+            } finally {
+                wav.delete()
+            }
+            return
+        }
+
         val texts = mutableListOf<String>()
         val cues = mutableListOf<Triple<Double, Double, String>>()
         var chunkOffset = 0.0

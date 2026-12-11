@@ -874,7 +874,9 @@ class MainActivity : AppCompatActivity() {
                 LiveCapture.attach(this@MainActivity)
                 val model = (spinnerLiveModel.selectedItem as? SpinnerItem)?.id
                     ?.takeIf { it.isNotBlank() }
-                    ?: (downloader.allAssets().filter { it.kind == "audio" }.firstOrNull()?.id ?: "whisper-tiny")
+                    ?: (downloader.allAssets().filter {
+                        it.kind == "audio" && !it.id.startsWith("qwen3-asr")
+                    }.firstOrNull()?.id ?: "whisper-tiny")
                 val lang = spinnerLiveLang.selectedItem?.toString()?.takeIf { it.isNotBlank() } ?: "auto"
                 val sources = mutableListOf<String>()
                 if (switchLiveMic.isChecked) sources.add("mic")
@@ -1132,8 +1134,11 @@ class MainActivity : AppCompatActivity() {
         else result.choices.map { SpinnerItem(it.id, it.label) }
         spinnerModel.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, items)
+        // Qwen3-ASR is offline mtmd inference, not a streaming Whisper model.
+        val liveItems = items.filterNot { it.id.startsWith("qwen3-asr") }
+            .ifEmpty { listOf(SpinnerItem("", getString(R.string.label_no_installed_model))) }
         spinnerLiveModel.adapter = android.widget.ArrayAdapter(
-            this, android.R.layout.simple_spinner_dropdown_item, items)
+            this, android.R.layout.simple_spinner_dropdown_item, liveItems)
         if (!result.empty) {
             val index = result.choices.indexOfFirst { it.id == result.selectedId }.coerceAtLeast(0)
             spinnerModel.setSelection(index)

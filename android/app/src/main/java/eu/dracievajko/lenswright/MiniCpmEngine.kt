@@ -103,6 +103,7 @@ object MiniCpmEngine {
         temperature: Float = 0.2f,
         depth: Int = 1,
         image: File? = null,
+        audio: File? = null,
     ): MiniCpmResult {
         val started = System.currentTimeMillis()
         val bin = binary(ctx)
@@ -115,7 +116,7 @@ object MiniCpmEngine {
             )
         val first = runOnce(
             ctx, bin, pair, prompt, maxTokens, slots, context, threads,
-            temperature, depth, image, started,
+            temperature, depth, image, audio, started,
         )
         // Dense models refuse a slot bank. Retry once without it; the failed
         // load costs a second, not a generation.
@@ -124,7 +125,7 @@ object MiniCpmEngine {
         ) {
             return runOnce(
                 ctx, bin, pair, prompt, maxTokens, 0, context, threads,
-                temperature, depth, image, started,
+                temperature, depth, image, audio, started,
             )
         }
         return first
@@ -142,6 +143,7 @@ object MiniCpmEngine {
         temperature: Float,
         depth: Int,
         image: File?,
+        audio: File?,
         started: Long,
     ): MiniCpmResult {
         val log = File(ctx.cacheDir, "les-${System.nanoTime()}.log")
@@ -156,6 +158,7 @@ object MiniCpmEngine {
             temperature = temperature,
             logFile = log,
             image = image,
+            audio = audio,
         )
         val stderrFile = File(ctx.cacheDir, "les-${System.nanoTime()}.err")
         val process = try {
