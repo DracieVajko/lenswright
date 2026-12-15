@@ -646,8 +646,14 @@ class ModelDownloader(private val ctx: Context) {
         }
 
         if (asset.kind == "audio") {
-            if (files.none { it.name == "model.bin" || it.extension.equals("gguf", true) }) {
-                return "no model.bin / .gguf in the audio model"
+            // whisper.cpp checkpoints are ggml-*.bin; llama.cpp-omni audio
+            // models are .gguf. Both are loadable; only an empty/unknown file
+            // set is unusable.
+            val hasWhisperGgml = files.any {
+                it.extension.equals("bin", true) && it.name.startsWith("ggml-")
+            }
+            if (files.none { it.name == "model.bin" || it.extension.equals("gguf", true) || hasWhisperGgml }) {
+                return "no ggml-*.bin / model.bin / .gguf in the audio model"
             }
             return null
         }

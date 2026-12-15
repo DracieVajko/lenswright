@@ -1025,7 +1025,7 @@ class MainActivity : AppCompatActivity() {
                     statusTitle.text = getString(R.string.server_running)
                     statusDetail.text = buildString {
                         append("http://127.0.0.1:8101  ·  device=$device\n")
-                        append("default=$model")
+                        if (model.isNotBlank()) append("default=$model") else append("no default model")
                         if (loaded.isNotBlank()) append("  loaded=$loaded")
                         if (loading) append("  loading…")
                     }
