@@ -148,14 +148,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="System at a glance"
-                        android:textColor="@color/lenswright_accent_on" />
+                        android:textColor="@color/lenswright_on_brand" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="Overview"
-                        android:textColor="@color/lenswright_accent_on"
+                        android:textColor="@color/lenswright_on_brand"
                         android:textSize="28sp" />
 
                     <TextView
@@ -163,7 +163,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="Diffusion · restoration · transcription on one local API"
-                        android:textColor="@color/lenswright_accent_on"
+                        android:textColor="@color/lenswright_on_brand"
                         android:textSize="13sp" />
                 </LinearLayout>
 

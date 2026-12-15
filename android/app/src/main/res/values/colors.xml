@@ -19,4 +19,7 @@
     <color name="lenswright_chip_bg">#1F6FEB33</color>
     <color name="lenswright_chip_border">#1F6FEB66</color>
     <color name="lenswright_dot_ok">#3FB950</color>
+    <color name="lenswright_brand_panel">#010120</color>
+    <color name="lenswright_brand_panel_hi">#33336E</color>
+    <color name="lenswright_on_brand">#FFFFFF</color>
 </resources>
