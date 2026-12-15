@@ -150,4 +150,14 @@ class DocumentTextTest {
         } catch (_: IllegalArgumentException) {
         }
     }
+
+    @Test
+    fun `an expanded zip entry is capped while reading`() {
+        val data = ByteArray(4096)
+        assertNull(DocumentText.readCapped(ByteArrayInputStream(data), 1024))
+        assertEquals(4096, DocumentText.readCapped(ByteArrayInputStream(data), 4096)?.size)
+        // The zip reader uses the same capped read, not readBytes().
+        assertTrue(DocumentText.zipEntries(zip("a.xml" to "0123456789"), { true }, 4).isEmpty())
+        assertEquals(1, DocumentText.zipEntries(zip("a.xml" to "0123456789"), { true }, 64).size)
+    }
 }

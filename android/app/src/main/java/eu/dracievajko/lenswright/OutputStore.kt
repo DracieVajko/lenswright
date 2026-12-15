@@ -48,7 +48,11 @@ object OutputStore {
         meta: Map<String, Any?> = emptyMap(),
     ): Map<String, Any> {
         val safeKind = if (kind in KINDS) kind else "text"
-        val safeExt = if (ext.startsWith(".")) ext else ".$ext"
+        // Only letters, digits and dots: an extension is appended to a file
+        // name, so a crafted one must not introduce a path separator.
+        val safeExt = ext.trimStart('.')
+            .filter { it.isLetterOrDigit() || it == '.' }
+            .take(12).ifEmpty { "bin" }.let { ".$it" }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val safeRid = rid.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(24).trim('-', '_')
         val base = "$stamp-${safeRid.ifEmpty { System.currentTimeMillis().toString(36) }}"
@@ -281,12 +285,11 @@ object OutputStore {
 
     /** Delete a single file by its path within output/ (e.g. "image/foo.png"). */
     fun deleteByPath(ctx: Context, relPath: String): Boolean {
-        val parts = relPath.split("/", limit = 2)
-        if (parts.size < 2) return false
-        val kind = parts[0]
-        val name = parts[1]
-        val f = File(kindDir(ctx, kind), name)
-        return delete(f)
+        val root = root(ctx).canonicalFile
+        val target = File(root, relPath).canonicalFile
+        // Same-prefix siblings (output-evil/) must not pass a bare startsWith.
+        if (!target.path.startsWith(root.path + File.separator) || !target.isFile) return false
+        return delete(target)
     }
 
     private fun mimeOf(f: File): String = when (f.extension.lowercase()) {

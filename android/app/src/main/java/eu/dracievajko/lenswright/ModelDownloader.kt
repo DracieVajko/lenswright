@@ -229,7 +229,8 @@ class ModelDownloader(private val ctx: Context) {
         require(url.startsWith("http://") || url.startsWith("https://")) { "url must be http(s)" }
         if (findAsset(clean) != null) throw IOException("model '$clean' already exists")
 
-        val fileName = url.substringAfterLast('/').substringBefore('?').ifBlank { "$clean.bin" }
+        val fileName = safeFileName(
+            url.substringAfterLast('/').substringBefore('?'), "$clean.bin")
         val asset = ModelAsset(
             id = clean,
             kind = kind.ifBlank { "custom" },
@@ -363,6 +364,12 @@ class ModelDownloader(private val ctx: Context) {
     private fun sanitizeName(name: String): String =
         name.trim().replace(Regex("[^A-Za-z0-9._-]"), "_").replace(Regex("^[._]+"), "").take(64)
 
+    /** A URL's last segment as a plain file name; never `..` or a path. */
+    private fun safeFileName(raw: String, fallback: String): String {
+        val base = raw.substringAfterLast('/').substringAfterLast('\\').trim()
+        return if (base.isEmpty() || base == "." || base == "..") fallback else base
+    }
+
     // ---------- download engine ----------
 
     private suspend fun runDownload(asset: ModelAsset) {
@@ -394,6 +401,10 @@ class ModelDownloader(private val ctx: Context) {
                 st.state = InstallState.DOWNLOADING
                 st.fileIndex = index
                 val target = File(staging, file.path)
+                val stagingRoot = staging.canonicalPath + File.separator
+                if (!target.canonicalPath.startsWith(stagingRoot)) {
+                    throw IOException("unsafe model file path: ${file.path}")
+                }
                 val base = completed
                 downloadFile(
                     file, target,

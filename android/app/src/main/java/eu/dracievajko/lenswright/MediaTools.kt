@@ -20,6 +20,17 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
+ * A file extension that is safe to append to a generated temp-file name.
+ * Only letters and digits survive, so a crafted upload name or form field
+ * cannot introduce path separators or dots.
+ */
+fun safeExtension(raw: String, fallback: String = "bin"): String =
+    raw.trim().trimStart('.').lowercase()
+        .filter { it.isLetterOrDigit() }
+        .take(12)
+        .ifEmpty { fallback }
+
+/**
  * On-device replacement for the PC's ffmpeg tools, built on MediaExtractor /
  * MediaMuxer / MediaCodec. No external binary is shipped: Android's codecs
  * cover container remuxing, trimming, audio extraction, AAC/WAV encoding and

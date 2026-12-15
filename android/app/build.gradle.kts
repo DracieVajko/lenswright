@@ -145,7 +145,7 @@ fun findNdkDir(): File? {
 
 
 dependencies {
-    val ktor = "2.3.12"
+    val ktor = "2.3.13"
     implementation("io.ktor:ktor-server-core:$ktor")
     implementation("io.ktor:ktor-server-cio:$ktor")
     implementation("io.ktor:ktor-server-content-negotiation:$ktor")
@@ -184,6 +184,15 @@ implementation("io.ktor:ktor-server-websockets:$ktor")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // OCR fallback for screenshot/photo attachments in the local chat.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+
+    // Security constraints: transitive versions with known advisories.
+    // Guava arrives through Ktor/coroutines, BouncyCastle through pdfbox-android.
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android")
+        // 1.87: bcutil 1.85 duplicated IANAObjectIdentifiers with bcprov -> dex clash.
+        implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
+        implementation("org.bouncycastle:bcpkix-jdk15to18:1.87")
+    }
 
     // JVM unit tests (Task 5: LiveCapture.awaitPending drain contract).
     testImplementation("junit:junit:4.13.2")
