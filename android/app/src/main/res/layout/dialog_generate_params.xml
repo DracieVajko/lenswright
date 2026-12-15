@@ -125,14 +125,12 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/paramSeedRandom"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/LenswrightButton.Outlined"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:text="Random"
-                android:textSize="11sp"
-                app:cornerRadius="4dp"
-                app:strokeColor="@color/lenswright_border" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <androidx.appcompat.widget.SwitchCompat
@@ -161,15 +159,13 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/paramStepsMinus"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/LenswrightButton.Outlined"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="−"
-                android:textSize="16sp"
-                app:cornerRadius="24dp"
-                app:strokeColor="@color/lenswright_border" />
+                android:textSize="16sp" />
 
             <EditText
                 android:id="@+id/paramSteps"
@@ -184,15 +180,13 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/paramStepsPlus"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/LenswrightButton.Outlined"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="+"
-                android:textSize="16sp"
-                app:cornerRadius="24dp"
-                app:strokeColor="@color/lenswright_border" />
+                android:textSize="16sp" />
         </LinearLayout>
 
         <EditText
@@ -252,23 +246,20 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/paramCancel"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/LenswrightButton.Outlined"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Cancel"
-                app:cornerRadius="4dp"
-                app:strokeColor="@color/lenswright_border" />
+                android:text="Cancel" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/paramApply"
-                style="@style/Widget.MaterialComponents.Button"
+                style="@style/LenswrightButton.Primary"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Done"
-                app:cornerRadius="4dp" />
+                android:text="Done" />
         </LinearLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

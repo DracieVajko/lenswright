@@ -64,7 +64,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnMenu"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/LenswrightButton.Outlined"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:layout_marginEnd="8dp"
@@ -74,15 +74,13 @@
                 android:insetBottom="0dp"
                 android:padding="0dp"
                 android:contentDescription="Open navigation"
-                app:cornerRadius="4dp"
                 app:icon="@drawable/ic_menu"
                 app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:strokeColor="@color/lenswright_border" />
+                app:iconPadding="0dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRefresh"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/LenswrightButton.Outlined"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="Refresh server status"
@@ -91,11 +89,9 @@
                 android:insetRight="0dp"
                 android:insetBottom="0dp"
                 android:padding="0dp"
-                app:cornerRadius="4dp"
                 app:icon="@drawable/ic_refresh"
                 app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:strokeColor="@color/lenswright_border" />
+                app:iconPadding="0dp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -213,7 +209,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnToggle"
-                                style="@style/Widget.MaterialComponents.Button"
+                                style="@style/LenswrightButton.Primary"
                                 android:layout_width="wrap_content"
                                 android:layout_height="48dp"
                                 android:insetTop="0dp"
@@ -221,8 +217,7 @@
                                 android:text="@string/btn_start"
                                 app:backgroundTint="@color/lenswright_accent"
                                 app:icon="@drawable/ic_server"
-                                app:iconTint="@color/lenswright_accent_on"
-                                app:cornerRadius="8dp" />
+                                app:iconTint="@color/lenswright_accent_on" />
                         </LinearLayout>
 
                         <TextView
@@ -272,15 +267,13 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnAddModel"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
                             android:text="@string/btn_add_model"
                             android:textSize="12sp"
-                            app:icon="@drawable/ic_download"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            app:icon="@drawable/ic_download" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -329,13 +322,12 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnRefreshPcModels"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
                             android:text="Refresh PC models"
-                            android:textAllCaps="false"
-                            app:cornerRadius="4dp" />
+                            android:textAllCaps="false" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -472,23 +464,19 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnAddEndpoint"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="wrap_content"
                                 android:layout_height="48dp"
                                 android:layout_marginStart="8dp"
-                                android:text="@string/btn_add"
-                                app:cornerRadius="8dp"
-                                app:strokeColor="@color/lenswright_border" />
+                                android:text="@string/btn_add" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnDeleteEndpoint"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="wrap_content"
                                 android:layout_height="48dp"
                                 android:layout_marginStart="8dp"
-                                android:text="@string/btn_delete"
-                                app:cornerRadius="8dp"
-                                app:strokeColor="@color/lenswright_border" />
+                                android:text="@string/btn_delete" />
                         </LinearLayout>
 
                         <TextView
@@ -760,38 +748,32 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRefreshOutputs"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    style="@style/LenswrightButton.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Refresh"
-                    android:textSize="12sp"
-                    app:cornerRadius="4dp"
-                    app:strokeColor="@color/lenswright_border" />
+                    android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSaveAllOutputs"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    style="@style/LenswrightButton.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:text="Save all"
-                    android:textSize="12sp"
-                    app:cornerRadius="4dp"
-                    app:strokeColor="@color/lenswright_border" />
+                    android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnManageOutputs"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    style="@style/LenswrightButton.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:text="Manage"
-                    android:textSize="12sp"
-                    app:cornerRadius="4dp"
-                    app:strokeColor="@color/lenswright_border" />
+                    android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -871,14 +853,12 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnConsoleClear"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/LenswrightButton.Outlined"
                         android:layout_width="wrap_content"
                         android:layout_height="48dp"
                         android:minWidth="0dp"
                         android:text="@string/action_clear"
-                        android:textSize="11sp"
-                        app:cornerRadius="8dp"
-                        app:strokeColor="@color/lenswright_border" />
+                        android:textSize="11sp" />
                 </LinearLayout>
 
                 <ScrollView
@@ -974,35 +954,31 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnSamplePrompts"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="Sample prompts"
-                                android:textSize="11sp"
-                                app:cornerRadius="4dp" />
+                                android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnAddStyles"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="Add styles"
-                                android:textSize="11sp"
-                                app:cornerRadius="4dp" />
+                                android:textSize="11sp" />
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnParameters"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="Parameters"
-                            android:textSize="12sp"
-                            app:cornerRadius="4dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:textSize="12sp" />
 
                         <TextView
                             android:id="@+id/genParamsSummary"
@@ -1016,16 +992,12 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnGenerate"
-                            style="@style/Widget.MaterialComponents.Button"
+                            style="@style/LenswrightButton.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_generate"
-                            android:textColor="@color/lenswright_sage_ink"
-                            app:backgroundTint="@color/lenswright_sage"
-                            app:icon="@drawable/ic_play"
-                            app:iconTint="@color/lenswright_sage_ink"
-                            app:cornerRadius="24dp" />
+                            app:icon="@drawable/ic_play" />
 
                         <TextView
                             android:id="@+id/genStatus"
@@ -1128,26 +1100,22 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSaveImage"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_save_image"
                             android:visibility="gone"
-                            app:icon="@drawable/ic_download"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            app:icon="@drawable/ic_download" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnOpenLibrary"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="Open library"
-                            android:textSize="12sp"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:textSize="12sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
@@ -1219,24 +1187,20 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnRecordAudio"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Record"
-                                app:cornerRadius="8dp"
-                                app:strokeColor="@color/lenswright_border" />
+                                android:text="Record" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnPickAudio"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
-                                android:text="@string/btn_open_audio"
-                                app:cornerRadius="8dp"
-                                app:strokeColor="@color/lenswright_border" />
+                                android:text="@string/btn_open_audio" />
                         </LinearLayout>
 
                         <!-- Live transcription block -->
@@ -1320,6 +1284,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btnLiveStart"
+                                    style="@style/LenswrightButton.Tonal"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
@@ -1327,6 +1292,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btnLiveStop"
+                                    style="@style/LenswrightButton.Tonal"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
@@ -1354,7 +1320,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnLiveOutputs"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:text="Open outputs" />
@@ -1474,15 +1440,14 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnTranscribe"
-                            style="@style/Widget.MaterialComponents.Button"
+                            style="@style/LenswrightButton.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_transcribe"
                             app:backgroundTint="@color/lenswright_accent"
                             app:icon="@drawable/ic_mic"
-                            app:iconTint="@color/lenswright_accent_on"
-                            app:cornerRadius="8dp" />
+                            app:iconTint="@color/lenswright_accent_on" />
 
                         <ProgressBar
                             android:id="@+id/transcribeProgress"
@@ -1536,36 +1501,30 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnCopyTranscript"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="Copy"
-                                app:icon="@drawable/ic_copy"
-                                app:cornerRadius="8dp"
-                                app:strokeColor="@color/lenswright_border" />
+                                app:icon="@drawable/ic_copy" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnClearTranscript"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="@string/action_clear"
-                                app:cornerRadius="8dp"
-                                app:strokeColor="@color/lenswright_border" />
+                                android:text="@string/action_clear" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnSaveTranscript"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
                                 android:text="@string/btn_save_transcript"
-                                android:visibility="gone"
-                                app:cornerRadius="8dp"
-                                app:strokeColor="@color/lenswright_border" />
+                                android:visibility="gone" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -1612,12 +1571,10 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnPickImage"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/btn_open_image"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:text="@string/btn_open_image" />
 
                         <TextView
                             android:id="@+id/imageFileLabel"
@@ -1631,23 +1588,20 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnUpscale"
-                            style="@style/Widget.MaterialComponents.Button"
+                            style="@style/LenswrightButton.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_upscale"
-                            app:backgroundTint="@color/lenswright_accent"
-                            app:cornerRadius="8dp" />
+                            app:backgroundTint="@color/lenswright_accent" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnColorize"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="@string/btn_colorize"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:text="@string/btn_colorize" />
 
                         <TextView
                             android:id="@+id/visionOut"
@@ -1711,13 +1665,11 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnPickImageCaption"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="@string/btn_open_image"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:text="@string/btn_open_image" />
 
                         <TextView
                             android:id="@+id/captionImageLabel"
@@ -1731,23 +1683,21 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnCaption"
-                            style="@style/Widget.MaterialComponents.Button"
+                            style="@style/LenswrightButton.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_caption"
-                            app:backgroundTint="@color/lenswright_accent"
-                            app:cornerRadius="8dp" />
+                            app:backgroundTint="@color/lenswright_accent" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnOcr"
-                            style="@style/Widget.MaterialComponents.Button"
+                            style="@style/LenswrightButton.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_ocr"
-                            app:backgroundTint="@color/lenswright_accent"
-                            app:cornerRadius="8dp" />
+                            app:backgroundTint="@color/lenswright_accent" />
 
                         <TextView
                             android:id="@+id/captionOut"
@@ -1815,12 +1765,10 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnPickInpaint"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/btn_open_image"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:text="@string/btn_open_image" />
 
                         <TextView
                             android:id="@+id/inpaintFileLabel"
@@ -1834,13 +1782,11 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnPickMask"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="@string/btn_open_mask"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:text="@string/btn_open_mask" />
 
                         <TextView
                             android:id="@+id/maskFileLabel"
@@ -1927,13 +1873,12 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnInpaint"
-                            style="@style/Widget.MaterialComponents.Button"
+                            style="@style/LenswrightButton.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_inpaint"
-                            app:backgroundTint="@color/lenswright_accent"
-                            app:cornerRadius="8dp" />
+                            app:backgroundTint="@color/lenswright_accent" />
 
                         <TextView
                             android:id="@+id/paintStatus"
@@ -1957,14 +1902,12 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSaveInpaint"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="@string/btn_save_image"
-                            android:visibility="gone"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:visibility="gone" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
@@ -2027,7 +1970,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnLocalLlm"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="42dp"
                             android:layout_marginTop="10dp"
@@ -2035,9 +1978,7 @@
                             android:insetBottom="0dp"
                             android:onClick="openLocalLlm"
                             android:text="Open local chat &amp; documents"
-                            android:textSize="11sp"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -2066,52 +2007,44 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnToolsAudio"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="40dp"
                             android:layout_marginTop="10dp"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:text="Convert audio to M4A (AAC 192)"
-                            android:textSize="11sp"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:textSize="11sp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnToolsImage"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="40dp"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:text="Convert image to JPG 95"
-                            android:textSize="11sp"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:textSize="11sp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnToolsExtract"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="40dp"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:text="Extract audio from a video"
-                            android:textSize="11sp"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:textSize="11sp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnToolsInfo"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="40dp"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:text="Show media info"
-                            android:textSize="11sp"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:textSize="11sp" />
 
                         <TextView
                             android:id="@+id/lesStatus"
@@ -2167,7 +2100,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnLesRun"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/LenswrightButton.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="40dp"
                                 android:layout_marginStart="8dp"
@@ -2175,9 +2108,7 @@
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
                                 android:text="Run LES"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp"
-                                app:strokeColor="@color/lenswright_border" />
+                                android:textSize="11sp" />
                         </LinearLayout>
 
                         <TextView
@@ -2303,7 +2234,6 @@
                             android:layout_marginTop="10dp"
                             android:text="@string/btn_generate_speech"
                             app:backgroundTint="@color/lenswright_accent"
-                            app:cornerRadius="8dp"
                             app:icon="@drawable/ic_mic"
                             app:iconTint="@color/lenswright_accent_on" />
 
@@ -2353,13 +2283,11 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnCloneVoice"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/LenswrightButton.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:layout_marginTop="8dp"
-                            android:text="@string/btn_clone_voice"
-                            app:cornerRadius="8dp"
-                            app:strokeColor="@color/lenswright_border" />
+                            android:text="@string/btn_clone_voice" />
 
                         <TextView
                             android:id="@+id/cloneStatus"
