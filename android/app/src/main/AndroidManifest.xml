@@ -27,6 +27,7 @@
          allowance scoped to Lenswright's own traffic. -->
     <application
         android:label="Lenswright"
+        android:allowBackup="false"
         android:largeHeap="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.Odysseus"

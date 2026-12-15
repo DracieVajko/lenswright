@@ -85,16 +85,39 @@ object DocumentText {
 
     // ---------------------------------------------------------------- zip
 
-    private fun zipEntries(bytes: ByteArray, wanted: (String) -> Boolean): Map<String, ByteArray> {
+    /** Read a stream but never more than [limit] bytes; null when it is larger. */
+    internal fun readCapped(input: java.io.InputStream, limit: Long): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        var remaining = limit
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            remaining -= n
+            if (remaining < 0) return null
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    private fun zipEntries(bytes: ByteArray, wanted: (String) -> Boolean): Map<String, ByteArray> =
+        zipEntries(bytes, wanted, MAX_INPUT_BYTES.toLong())
+
+    internal fun zipEntries(
+        bytes: ByteArray,
+        wanted: (String) -> Boolean,
+        cap: Long,
+    ): Map<String, ByteArray> {
         val out = LinkedHashMap<String, ByteArray>()
         var total = 0L
         ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
             var entry = zis.nextEntry
             while (entry != null) {
                 if (!entry.isDirectory && wanted(entry.name)) {
-                    val data = zis.readBytes()
+                    // Cap while reading: readBytes() would allocate a whole
+                    // expanded entry before the size check could reject it.
+                    val data = readCapped(zis, cap - total) ?: return emptyMap()
                     total += data.size
-                    if (total > MAX_INPUT_BYTES) return emptyMap()
                     out[entry.name] = data
                 }
                 entry = zis.nextEntry

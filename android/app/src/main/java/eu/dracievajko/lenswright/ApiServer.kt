@@ -576,6 +576,17 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 finish()
                 return@intercept
             }
+            // CSRF guard: CORS limits reading responses, not sending them.
+            // Browsers attach Origin to cross-site form posts and WebSocket
+            // handshakes; native clients send none.
+            if (OriginGuard.isUnsafe(call.request.httpMethod.value) &&
+                !OriginGuard.allowed(origin, call.request.headers["Host"],
+                    CorsPolicy.parse(AppConfig.corsOrigins))) {
+                call.respond(HttpStatusCode.Forbidden,
+                    jsonOf("error" to "cross-origin request rejected"))
+                finish()
+                return@intercept
+            }
             proceed()
         }
 
@@ -1518,7 +1529,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val rel = call.parameters.getAll("rel")?.joinToString("/") ?: ""
                 val rootDir = OutputStore.root(ctx).canonicalFile
                 val target = File(rootDir, rel).canonicalFile
-                if (!target.path.startsWith(rootDir.path) || !target.isFile) {
+                if (!target.path.startsWith(rootDir.path + File.separator) || !target.isFile) {
                     call.respond(HttpStatusCode.NotFound, jsonOf("error" to "not found"))
                     return@get
                 }
@@ -1533,7 +1544,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val rel = call.parameters.getAll("rel")?.joinToString("/") ?: ""
                 val rootDir = OutputStore.root(ctx).canonicalFile
                 val target = File(rootDir, rel).canonicalFile
-                if (!target.path.startsWith(rootDir.path) || !target.isFile) {
+                if (!target.path.startsWith(rootDir.path + File.separator) || !target.isFile) {
                     call.respond(HttpStatusCode.NotFound, jsonOf("error" to "not found"))
                     return@delete
                 }
@@ -1582,15 +1593,14 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
                     return@post
                 }
-                val suffix = "." + filename.substringAfterLast('.', "bin").lowercase()
+                val suffix = "." + safeExtension(filename.substringAfterLast('.', "bin"))
                 val tmp = File(ctx.cacheDir, "ffmpeg_in_${System.currentTimeMillis()}$suffix")
                 val httpRid = requestId.ifEmpty { UUID.randomUUID().toString() }
                 try {
                     tmp.writeBytes(bytes)
                     lastHeavyUse = System.currentTimeMillis()
                     if (op == "run") {
-                        val ext = outputExt.trim().trimStart('.').lowercase()
-                            .ifEmpty { "bin" }
+                        val ext = safeExtension(outputExt)
                         val out = File(ctx.cacheDir, "ffmpeg_out_${System.currentTimeMillis()}.$ext")
                         val resolved = ffArgs.map {
                             it.replace("{input}", tmp.absolutePath)
