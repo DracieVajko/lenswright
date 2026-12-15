@@ -39,11 +39,9 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnCloseSamples"
-        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        style="@style/LenswrightButton.Outlined"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:text="Close"
-        app:cornerRadius="4dp"
-        app:strokeColor="@color/lenswright_border" />
+        android:text="Close" />
 </LinearLayout>

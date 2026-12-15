@@ -11,20 +11,99 @@
         <item name="android:colorControlNormal">@color/lenswright_text</item>
         <item name="materialButtonStyle">@style/LenswrightButton</item>
         <item name="materialCardViewStyle">@style/LenswrightCard</item>
+        <item name="android:fontFamily">sans-serif</item>
     </style>
 
+    <!--
+        Button system. One geometry for every button: 12dp radius, 48dp tall,
+        sentence case, 14sp medium. Hierarchy comes from the fill only:
+          LenswrightButton            primary  solid accent (one main action per screen)
+          LenswrightButton.Tonal      secondary soft panel fill + accent text
+          LenswrightButton.Outlined   tertiary  transparent + hairline border
+          LenswrightButton.Danger     destructive red fill, white text
+          LenswrightButton.Small      compact 36dp row action (Install / Stop)
+    -->
     <style name="LenswrightButton" parent="Widget.MaterialComponents.Button">
         <item name="backgroundTint">@color/lenswright_accent</item>
         <item name="android:textColor">@color/lenswright_accent_on</item>
         <item name="iconTint">@color/lenswright_accent_on</item>
-        <item name="cornerRadius">4dp</item>
-        <item name="android:minHeight">44dp</item>
+        <item name="rippleColor">@color/lenswright_accent_on</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
         <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="LenswrightButton.Primary" parent="LenswrightButton" />
+
+    <style name="LenswrightButton.Tonal" parent="Widget.MaterialComponents.Button">
+        <item name="backgroundTint">@color/lenswright_panel2</item>
+        <item name="android:textColor">@color/lenswright_accent</item>
+        <item name="iconTint">@color/lenswright_accent</item>
+        <item name="rippleColor">@color/lenswright_accent</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="LenswrightButton.Outlined" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="strokeColor">@color/lenswright_border</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:textColor">@color/lenswright_accent</item>
+        <item name="iconTint">@color/lenswright_accent</item>
+        <item name="rippleColor">@color/lenswright_accent</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="LenswrightButton.Danger" parent="LenswrightButton">
+        <item name="backgroundTint">@color/lenswright_red</item>
+        <item name="android:textColor">@color/lenswright_white</item>
+        <item name="iconTint">@color/lenswright_white</item>
+        <item name="rippleColor">@color/lenswright_white</item>
+    </style>
+
+    <style name="LenswrightButton.Small" parent="Widget.MaterialComponents.Button">
+        <item name="backgroundTint">@color/lenswright_panel2</item>
+        <item name="android:textColor">@color/lenswright_accent</item>
+        <item name="iconTint">@color/lenswright_accent</item>
+        <item name="rippleColor">@color/lenswright_accent</item>
+        <item name="cornerRadius">10dp</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:minWidth">88dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingRight">12dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:stateListAnimator">@null</item>
     </style>
 
     <style name="LenswrightCard" parent="Widget.MaterialComponents.CardView">
         <item name="cardBackgroundColor">@color/lenswright_panel</item>
-        <item name="cardCornerRadius">8dp</item>
+        <item name="cardCornerRadius">12dp</item>
         <item name="cardElevation">0dp</item>
         <item name="strokeColor">@color/lenswright_border</item>
         <item name="strokeWidth">1dp</item>

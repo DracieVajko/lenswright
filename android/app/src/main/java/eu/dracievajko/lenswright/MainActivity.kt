@@ -604,7 +604,7 @@ class MainActivity : AppCompatActivity() {
                 textSize = 10f
                 isAllCaps = false
                 isSingleLine = true
-                cornerRadius = 4
+                cornerRadius = 12
                 minWidth = tabWidth
                 minimumWidth = tabWidth
                 setPadding(8, 8, 8, 8)
@@ -1007,6 +1007,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Ping local :8101/health on a background thread; updates the status card. */
+
+    /** Set a MaterialButton's fill and text colour while keeping its rounded shape. */
+    private fun tintButton(btn: com.google.android.material.button.MaterialButton, bg: Int, fg: Int) {
+        val bgColor = androidx.core.content.ContextCompat.getColor(this, bg)
+        val fgColor = androidx.core.content.ContextCompat.getColor(this, fg)
+        btn.backgroundTintList = android.content.res.ColorStateList.valueOf(bgColor)
+        btn.setTextColor(fgColor)
+        btn.iconTint = android.content.res.ColorStateList.valueOf(fgColor)
+    }
+
     private fun refreshServerState() {
         Thread {
             val json = httpGet("http://127.0.0.1:8101/health")
@@ -1030,7 +1040,7 @@ class MainActivity : AppCompatActivity() {
                         if (loading) append("  loading…")
                     }
                     btnToggle.text = getString(R.string.btn_stop)
-                    btnToggle.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_red)); btnToggle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
+                    tintButton(btnToggle, R.color.lenswright_red, R.color.lenswright_white)
                     statusDot.setBackgroundResource(R.drawable.dot_running)
                     refreshSettings()
                             } else {
@@ -1052,13 +1062,13 @@ class MainActivity : AppCompatActivity() {
             statusDetail.text = "waiting for http://127.0.0.1:8101/health"
             statusDot.setBackgroundResource(R.drawable.dot_busy)
             btnToggle.text = getString(R.string.btn_stop)
-            btnToggle.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_red)); btnToggle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
+            tintButton(btnToggle, R.color.lenswright_red, R.color.lenswright_white)
         } else {
             statusTitle.text = getString(R.string.server_stopped)
             statusDetail.text = "Press START to run the local API on port 8101"
             statusDot.setBackgroundResource(R.drawable.dot_stopped)
             btnToggle.text = getString(R.string.btn_start)
-            btnToggle.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent)); btnToggle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent_on))
+            tintButton(btnToggle, R.color.lenswright_accent, R.color.lenswright_accent_on)
         }
     }
 
@@ -1553,8 +1563,7 @@ class MainActivity : AppCompatActivity() {
                 progress.progress = p!!.percent
                 action.text = "Stop ${p.percent}%"
                 action.isEnabled = true
-                action.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_red))
-                action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
+                tintButton(action, R.color.lenswright_red, R.color.lenswright_white)
                 action.setOnClickListener {
                     ConsoleLogger.log(ConsoleLogger.Level.BTN, "model_cancel", asset.id)
                     downloader.cancel(asset.id)
@@ -1568,8 +1577,7 @@ class MainActivity : AppCompatActivity() {
                 val mb = downloader.installedSizeMb(asset.id)
                 action.text = "Uninstall"
                 action.isEnabled = true
-                action.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_red))
-                action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_white))
+                tintButton(action, R.color.lenswright_red, R.color.lenswright_white)
                 action.setOnClickListener { confirmUninstall(asset) }
                 progress.visibility = ProgressBar.GONE
                 meta.text = "${asset.sizeMb} MB · ${asset.engine} · installed ($mb MB)"
@@ -1578,8 +1586,7 @@ class MainActivity : AppCompatActivity() {
                 progress.visibility = ProgressBar.GONE
                 action.text = "Retry"
                 action.isEnabled = true
-                action.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent))
-                action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent_on))
+                tintButton(action, R.color.lenswright_accent, R.color.lenswright_accent_on)
                 action.setOnClickListener { startDownload(asset) }
                 meta.text = "${asset.sizeMb} MB · failed: ${p.error.take(70)}"
             }
@@ -1592,8 +1599,7 @@ class MainActivity : AppCompatActivity() {
             else -> {
                 action.text = if (asset.custom) "Download" else "Install"
                 action.isEnabled = true
-                action.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent))
-                action.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.lenswright_accent_on))
+                tintButton(action, R.color.lenswright_accent, R.color.lenswright_accent_on)
                 action.setOnClickListener { startDownload(asset) }
                 progress.visibility = ProgressBar.GONE
                 val badge = if (asset.runsOnDevice) asset.engine else asset.engine + " (experimental)"
@@ -2877,7 +2883,7 @@ class MainActivity : AppCompatActivity() {
                 backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
                 strokeColor = android.content.res.ColorStateList.valueOf(getColor(R.color.lenswright_border))
                 strokeWidth = dp(1)
-                cornerRadius = dp(4)
+                cornerRadius = dp(12)
                 minHeight = dp(40)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -3870,7 +3876,7 @@ class MainActivity : AppCompatActivity() {
             b.setTextColor(fg)
             b.iconTint = android.content.res.ColorStateList.valueOf(fg)
             b.strokeWidth = 0
-            b.cornerRadius = 4
+            b.cornerRadius = 10
             b.animate().scaleX(if (selected) 1.03f else 1f).scaleY(if (selected) 1.03f else 1f)
                 .setDuration(150).start()
         }

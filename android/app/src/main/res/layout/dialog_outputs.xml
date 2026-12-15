@@ -73,6 +73,7 @@
         android:layout_marginTop="8dp">
 
         <com.google.android.material.button.MaterialButton
+            style="@style/LenswrightButton.Tonal"
             android:id="@+id/btnSelectAllOutputs"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -81,6 +82,7 @@
             android:textSize="12sp" />
 
         <com.google.android.material.button.MaterialButton
+            style="@style/LenswrightButton.Danger"
             android:id="@+id/btnDeleteSelectedOutputs"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -90,6 +92,7 @@
             android:textSize="12sp" />
 
         <com.google.android.material.button.MaterialButton
+            style="@style/LenswrightButton.Danger"
             android:id="@+id/btnDeleteAllOutputs"
             android:layout_width="0dp"
             android:layout_height="wrap_content"

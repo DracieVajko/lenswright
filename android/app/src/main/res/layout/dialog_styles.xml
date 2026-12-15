@@ -55,24 +55,19 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnStylesClear"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/LenswrightButton.Outlined"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Clear"
-            app:cornerRadius="4dp"
-            app:strokeColor="@color/lenswright_border" />
+            android:text="Clear" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnStylesApply"
-            style="@style/Widget.MaterialComponents.Button"
+            style="@style/LenswrightButton.Primary"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:text="Apply"
-            android:textColor="@color/lenswright_sage_ink"
-            app:backgroundTint="@color/lenswright_sage"
-            app:cornerRadius="8dp" />
+            android:text="Apply" />
     </LinearLayout>
 </LinearLayout>

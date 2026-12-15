@@ -39,16 +39,14 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/modelAction"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/LenswrightButton.Small"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="88dp"
             android:text="Download"
-            android:textSize="11sp"
-            app:cornerRadius="8dp"
-            app:strokeColor="@color/lenswright_border" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <ProgressBar
