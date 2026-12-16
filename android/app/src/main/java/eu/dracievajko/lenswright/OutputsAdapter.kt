@@ -99,7 +99,7 @@ class OutputsAdapter(
         val infoBits = mutableListOf(item.kind.uppercase(), sizeStr)
         meta["size"]?.takeIf { it.isNotBlank() }?.let { infoBits.add(it.replace("x", "×")) }
         meta["seed"]?.takeIf { it.isNotBlank() }?.let { infoBits.add("seed $it") }
-        meta["elapsed"]?.takeIf { it.isNotBlank() }?.let { infoBits.add("${it}s") }
+        meta["elapsed"]?.toDoubleOrNull()?.takeIf { it > 0 }?.let { infoBits.add(fmtElapsed(it)) }
         tvInfo.text = infoBits.joinToString(" \u2022 ")
 
         val prompt = meta["prompt"].orEmpty()
@@ -183,6 +183,12 @@ class OutputsAdapter(
      * 1024 px PNG. The old code decoded every full image while scrolling,
      * which is both slow and a needless allocation spike.
      */
+    private fun fmtElapsed(secs: Double): String {
+        if (secs < 60) return String.format(java.util.Locale.US, "%.1f s", secs)
+        val total = Math.round(secs)
+        return "${total / 60}m ${String.format(java.util.Locale.US, "%02d", total % 60)}s"
+    }
+
     private fun decodeThumbnail(path: String?): android.graphics.Bitmap? {
         if (path == null) return null
         return try {
