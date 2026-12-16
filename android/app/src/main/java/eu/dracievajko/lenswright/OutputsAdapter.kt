@@ -107,19 +107,25 @@ class OutputsAdapter(
         tvPrompt.visibility = if (prompt.isBlank()) View.GONE else View.VISIBLE
 
         // Thumbnail for images. item.uri is a file:// URI built by OutputStore.list().
-        when (item.kind) {
-            "image" -> {
-                val bitmap = decodeThumbnail(item.uri.path)
-                if (bitmap != null) {
-                    ivThumb.setImageBitmap(bitmap)
-                } else {
-                    ivThumb.setImageResource(android.R.drawable.ic_menu_gallery)
-                }
+        // Thumbnail for images; a tinted kind icon otherwise (same glyphs as
+        // the WebUI / native app: music note, video, document, picture, file).
+        val bitmap = if (item.kind == "image") decodeThumbnail(item.uri.path) else null
+        if (bitmap != null) {
+            ivThumb.setPadding(0, 0, 0, 0)
+            ivThumb.scaleType = ImageView.ScaleType.CENTER_CROP
+            ivThumb.setImageBitmap(bitmap)
+        } else {
+            val icon = when (item.kind) {
+                "image" -> R.drawable.ic_output_image
+                "video" -> R.drawable.ic_output_video
+                "audio" -> R.drawable.ic_output_audio
+                "text" -> R.drawable.ic_output_text
+                else -> R.drawable.ic_output_file
             }
-            "video" -> ivThumb.setImageResource(android.R.drawable.ic_media_ff)
-            "audio" -> ivThumb.setImageResource(android.R.drawable.ic_media_play)
-            "text" -> ivThumb.setImageResource(android.R.drawable.ic_menu_edit)
-            else -> ivThumb.setImageResource(android.R.drawable.ic_menu_info_details)
+            val pad = (14 * context.resources.displayMetrics.density).toInt()
+            ivThumb.setPadding(pad, pad, pad, pad)
+            ivThumb.scaleType = ImageView.ScaleType.FIT_CENTER
+            ivThumb.setImageResource(icon)
         }
 
         cb.setOnCheckedChangeListener { _, isChecked ->

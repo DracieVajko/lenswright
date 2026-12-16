@@ -1497,26 +1497,29 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 val limit = (call.request.queryParameters["limit"] ?: "200").toIntOrNull() ?: 200
                 val files = OutputStore.list(ctx, null, limit.coerceIn(1, 1000))
+                val rows = files.map { f ->
+                    jsonOf(
+                        "name" to f.name,
+                        "kind" to f.kind,
+                        "size" to f.size,
+                        "mtime" to f.lastModified / 1000,
+                        "modified" to f.lastModified / 1000,
+                        "path" to f.path,
+                        "url" to "/v1/outputs/${f.path}",
+                        "prompt" to f.meta["prompt"],
+                        "seed" to f.meta["seed"],
+                        "steps" to f.meta["steps"],
+                        "elapsed" to f.meta["elapsed"],
+                        "model" to f.meta["model"],
+                    )
+                }
                 call.respond(
                     jsonOf(
                         "dir" to OutputStore.root(ctx).absolutePath,
-                        "count" to files.size,
+                        "count" to rows.size,
                         "engine" to "android-outputs",
-                        "files" to files.map { f ->
-                            jsonOf(
-                                "name" to f.name,
-                                "kind" to f.kind,
-                                "size" to f.size,
-                                "mtime" to f.lastModified / 1000,
-                                "path" to f.path,
-                                "url" to "/v1/outputs/${f.path}",
-                                "prompt" to f.meta["prompt"],
-                                "seed" to f.meta["seed"],
-                                "steps" to f.meta["steps"],
-                                "elapsed" to f.meta["elapsed"],
-                                "model" to f.meta["model"],
-                            )
-                        },
+                        "outputs" to rows,
+                        "files" to rows,
                     ),
                 )
             }
