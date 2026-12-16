@@ -1507,9 +1507,10 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         "path" to f.path,
                         "url" to "/v1/outputs/${f.path}",
                         "prompt" to f.meta["prompt"],
-                        "seed" to f.meta["seed"],
-                        "steps" to f.meta["steps"],
-                        "elapsed" to f.meta["elapsed"],
+                        "seed" to f.meta["seed"]?.toLongOrNull(),
+                        "steps" to f.meta["steps"]?.toIntOrNull(),
+                        "elapsed" to f.meta["elapsed"]?.toDoubleOrNull(),
+                        "dims" to f.meta["size"],
                         "model" to f.meta["model"],
                     )
                 }
@@ -1961,7 +1962,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         "size" to "${side}x${side}",
                         "requested_size" to "${w}x${h}",
                         "engine" to "onnx-lcm",
-                        "outputs" to outputList(storeB64("image", ".png", b64, rid)),
+                        "outputs" to outputList(storeB64("image", ".png", b64, rid,
+                            mapOf("elapsed" to elapsed, "size" to "${side}x${side}", "engine" to "onnx-lcm"))),
                     ),
                 )
             }
@@ -2025,7 +2027,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 out.recycle()
                 call.respond(jsonOf("image" to b64, "elapsed" to elapsed, "request_id" to rid,
                     "engine" to "onnx",
-                    "outputs" to outputList(storeB64("image", ".png", b64, rid))))
+                    "outputs" to outputList(storeB64("image", ".png", b64, rid,
+                        mapOf("elapsed" to elapsed, "engine" to "onnx")))))
             }
             post("/v1/images/outpaint") {
                 val req = wireJson.decodeFromString<OutpaintReq>(call.receiveText())
@@ -2109,13 +2112,15 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 val b64 = bitmapToB64(out)
                 out.recycle()
+                val elapsed = (System.currentTimeMillis() - t0) / 1000.0
                 call.respond(
                     jsonOf(
                         "image" to b64,
-                        "elapsed" to (System.currentTimeMillis() - t0) / 1000.0,
+                        "elapsed" to elapsed,
                         "request_id" to rid,
                         "engine" to "onnx-outpaint",
-                        "outputs" to outputList(storeB64("image", ".png", b64, rid)),
+                        "outputs" to outputList(storeB64("image", ".png", b64, rid,
+                            mapOf("elapsed" to elapsed, "engine" to "onnx-outpaint"))),
                         "input_size" to listOf(inW, inH),
                         "output_size" to listOf(newW, newH),
                         "margins" to mapOf("left" to l, "right" to r, "top" to t, "bottom" to b),
@@ -2230,7 +2235,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     "request_id" to rid,
                     "engine" to if (ncnnModelId == "realesrgan-x4plus-anime-6b")
                         "realesrgan-anime-ncnn" else "realesrgan-ncnn",
-                    "outputs" to outputList(storeB64("image", ".png", b64, rid)),
+                    "outputs" to outputList(storeB64("image", ".png", b64, rid,
+                        mapOf("elapsed" to elapsed, "model" to ncnnModelId))),
                 ))
             }
             post("/v1/videos/upscale") {
@@ -2287,7 +2293,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     "elapsed" to elapsed,
                     "request_id" to rid,
                     "engine" to modelId,
-                    "outputs" to outputList(storeB64("image", ".png", b64, rid)),
+                    "outputs" to outputList(storeB64("image", ".png", b64, rid,
+                        mapOf("elapsed" to elapsed, "model" to modelId))),
                 ))
             }
             post("/v1/images/caption") {
@@ -2334,7 +2341,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val elapsed = (System.currentTimeMillis() - t0) / 1000.0
                 call.respond(jsonOf(
                     "caption" to caption,
-                    "outputs" to outputList(storeText(caption, rid)),
+                    "outputs" to outputList(storeText(caption, rid, ".txt",
+                        mapOf("elapsed" to elapsed, "engine" to "smolvlm-llama"))),
                     "elapsed" to elapsed,
                     "request_id" to rid,
                     "engine" to "smolvlm-llama",
@@ -2466,7 +2474,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     "text" to text,
                     "model" to modelParam,
                     "language" to language,
-                    "outputs" to outputList(storeText(text, rid, ".md")),
+                    "outputs" to outputList(storeText(text, rid, ".md",
+                        mapOf("elapsed" to elapsed, "engine" to "litertlm-xiaomi-ocr-0"))),
                     "elapsed" to elapsed,
                     "request_id" to rid,
                     "engine" to "litertlm-xiaomi-ocr-0",
@@ -2768,7 +2777,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                             )
                         ),
                         "engine" to "smolvlm-gguf",
-                        "outputs" to outputList(storeText(answer, "")),
+                        "outputs" to outputList(storeText(answer, "", ".txt",
+                            mapOf("elapsed" to (System.currentTimeMillis() - t0) / 1000.0, "engine" to "smolvlm-gguf"))),
                         "elapsed" to (System.currentTimeMillis() - t0) / 1000.0,
                     ),
                 )
@@ -3706,10 +3716,15 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
             OutputStore.store(ctx, kind, ext, bytes, rid, meta)
         }.getOrNull()
 
-    private fun storeText(text: String, rid: String, ext: String = ".txt"): Map<String, Any>? =
+    private fun storeText(
+        text: String,
+        rid: String,
+        ext: String = ".txt",
+        meta: Map<String, Any?> = emptyMap(),
+    ): Map<String, Any>? =
         runCatching {
             val ctx = appContext ?: return null
-            OutputStore.store(ctx, "text", ext, text.toByteArray(), rid)
+            OutputStore.store(ctx, "text", ext, text.toByteArray(), rid, meta)
         }.getOrNull()
 
     private fun outputList(v: Map<String, Any>?): List<Map<String, Any>> =
