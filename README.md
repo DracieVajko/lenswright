@@ -2,7 +2,7 @@
 
 Local-first AI on your phone: image generation and editing, transcription with
 subtitles, OCR, upscaling, colorization, live capture and media tools, with a
-native Android UI and an OpenAI-compatible API on port 8101.
+native Android UI and an OpenAI-compatible API on port 8101. Version **0.9.2**.
 
 The app runs fully on the device (offline after models are downloaded), never
 bundles model weights, and answers unsupported features with an honest `503`
@@ -25,7 +25,7 @@ and a reason instead of fake output.
   delete-source-after-success.
 - **Recording:** AAC quality presets (spare / standard / high) with a safe
   fallback.
-- **OCR:** Xiaomi-OCR-0 through LiteRT-LM on arm64.
+- **OCR:** Xiaomi-OCR-0 (LiteRT-LM), PP-OCRv6 Tiny/Small and PP-OCRv3/v4 Medium (ncnn), Surya OCR, EasyOCR, Google ML Kit and Tesseract 5 - pick the size that fits the phone.
 - **Caption / chat:** SmolVLM2 through the bundled llama.cpp VLM runtime when the
   model is installed.
 - **Realtime and live capture:** OpenAI transcription WebSocket, microphone and
@@ -45,6 +45,30 @@ and a reason instead of fake output.
 - NDK r27 + CMake 3.22.1 only if you want the native whisper.cpp /
   Real-ESRGAN engines; without them the app builds and reports an honest 503
   for those engines.
+
+## Installation
+
+### Prebuilt APK (recommended)
+
+Download the latest signed APK from
+[GitHub Releases](https://github.com/DracieVajko/lenswright/releases):
+
+```text
+Lenswright-0.9.2-android.apk
+```
+
+```powershell
+adb install -r Lenswright-0.9.2-android.apk
+```
+
+Or copy the APK to the phone and open it (allow "install unknown apps" for the
+file manager). The APK is signed with the Lenswright release key; updating over
+an older build with a different signature requires uninstalling first (that
+clears app data).
+
+Model weights are **not** bundled: the app downloads them on first use.
+
+### From source
 
 ## Build
 
