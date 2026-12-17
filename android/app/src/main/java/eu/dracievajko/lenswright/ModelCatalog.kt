@@ -440,6 +440,106 @@ private val ocr: List<ModelAsset> = listOf(
                "Runs on CPU: ~10-60 s per page, peak RAM ~3-4 GB — the server " +
                "refuses OCR with an honest 503 when memory is short.",
     ),
+    ModelAsset(
+        id = "pp-ocrv6-tiny", kind = "ocr", engine = "ncnn",
+        label = "PP-OCRv6 Tiny — 0.02 GB, 49 languages",
+        files = listOf(
+            ModelFile("ppocrv6_tiny.ncnn.param",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/2.9/inference/lite/ppocr_v6_tiny_infer.ncnn.param", 20),
+            ModelFile("ppocrv6_tiny.ncnn.bin",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/2.9/inference/lite/ppocr_v6_tiny_infer.ncnn.bin", 22),
+        ),
+        note = "Lightweight printed text OCR designed for edge devices. " +
+               "Best for Slovak/Czech/Latin on 4GB+ phones.",
+    ),
+    ModelAsset(
+        id = "pp-ocrv6-small", kind = "ocr", engine = "ncnn",
+        label = "PP-OCRv6 Small — 0.04 GB, 50 languages",
+        files = listOf(
+            ModelFile("ppocrv6_small.ncnn.param",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/2.9/inference/lite/ppocr_v6_small_infer.ncnn.param", 40),
+            ModelFile("ppocrv6_small.ncnn.bin",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/2.9/inference/lite/ppocr_v6_small_infer.ncnn.bin", 37),
+        ),
+        note = "Better accuracy than Tiny for fine print. 50 languages documented.",
+    ),
+    ModelAsset(
+        id = "pp-ocrv3-medium", kind = "ocr", engine = "ncnn",
+        label = "PP-OCRv3 Medium — ~0.15 GB, detection + recognition",
+        files = listOf(
+            ModelFile("ch_ppocr_mobile_v3.0_det_infer.ncnn.param",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v3.0/inference/lite/ch_ppocr_mobile_v3.0_det_infer.ncnn.param", 50),
+            ModelFile("ch_ppocr_mobile_v3.0_det_infer.ncnn.bin",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v3.0/inference/lite/ch_ppocr_mobile_v3.0_det_infer.ncnn.bin", 55),
+            ModelFile("ch_ppocr_mobile_v3.0_rec_infer.ncnn.param",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v3.0/inference/lite/ch_ppocr_mobile_v3.0_rec_infer.ncnn.param", 25),
+            ModelFile("ch_ppocr_mobile_v3.0_rec_infer.ncnn.bin",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v3.0/inference/lite/ch_ppocr_mobile_v3.0_rec_infer.ncnn.bin", 20),
+        ),
+        note = "Medium PaddleOCR model for Android. Better accuracy than v6 Tiny/Small. " +
+               "Detection + recognition pair. Suitable for 6–8 GB phones.",
+    ),
+    ModelAsset(
+        id = "pp-ocrv4-medium", kind = "ocr", engine = "ncnn",
+        label = "PP-OCRv4 Medium — ~0.25 GB, detection + recognition",
+        files = listOf(
+            ModelFile("ppocr_v4.0_det_infer.ncnn.param",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v4.0/inference/lite/ppocr_v4.0_det_infer.ncnn.param", 80),
+            ModelFile("ppocr_v4.0_det_infer.ncnn.bin",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v4.0/inference/lite/ppocr_v4.0_det_infer.ncnn.bin", 90),
+            ModelFile("ppocr_v4.0_rec_infer.ncnn.param",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v4.0/inference/lite/ppocr_v4.0_rec_infer.ncnn.param", 40),
+            ModelFile("ppocr_v4.0_rec_infer.ncnn.bin",
+                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v4.0/inference/lite/ppocr_v4.0_rec_infer.ncnn.bin", 40),
+        ),
+        note = "Larger PaddleOCRv4 model for Android. Best accuracy for printed text. " +
+               "Detection + recognition pair. Needs 8 GB+ RAM.",
+    ),
+    ModelAsset(
+        id = "surya-ocr", kind = "ocr", engine = "litertlm",
+        label = "Surya OCR — ~0.3 GB, multilingual transformer",
+        files = listOf(
+            ModelFile("surya_detection_int8.onnx",
+                "https://huggingface.co/NirDhan/surya/resolve/main/models/detection/model_int8.onnx", 150),
+            ModelFile("surya_recognition_int8.onnx",
+                "https://huggingface.co/NirDhan/surya/resolve/main/models/recognition/model_int8.onnx", 150),
+        ),
+        note = "Modern transformer-based OCR (Vision Encoder-Decoder). " +
+               "Strong on handwritten and non-Latin scripts. " +
+               "Peak RAM ~2–3 GB on device.",
+    ),
+    ModelAsset(
+        id = "easyocr-en", kind = "ocr", engine = "onnxruntime",
+        label = "EasyOCR English — ~0.1 GB, CRAFT + CRNN",
+        files = listOf(
+            ModelFile("craft_mlt_25k.onnx",
+                "https://github.com/JaidedAI/EasyOCR/raw/master/model/craft_mlt_25k.onnx", 58),
+            ModelFile("english_g2.onnx",
+                "https://github.com/JaidedAI/EasyOCR/raw/master/model/english_g2.onnx", 44),
+        ),
+        note = "Popular Python OCR (CRAFT detection + CRNN recognition). " +
+               "Good for natural scene text, signs, photos.",
+    ),
+    ModelAsset(
+        id = "mlkit-text-recognition", kind = "ocr", engine = "mlkit",
+        label = "Google ML Kit Text Recognition — 0.02 GB, Latin + scripts",
+        files = listOf(
+            ModelFile("mlkit_text_recognition.aar",
+                "https://developers.google.com/ml-kit/vision/text-recognition", 20),
+        ),
+        note = "Native Android SDK; bundled or Play Services model delivery. " +
+               "Most practical OCR integration for common scripts.",
+    ),
+    ModelAsset(
+        id = "tesseract-5", kind = "ocr", engine = "tesseract",
+        label = "Tesseract 5 + traineddata — 0.05 GB, offline",
+        files = listOf(
+            ModelFile("tesseract_5.android_wrapper",
+                "https://github.com/tesseract-ocr/tesseract", 50),
+        ),
+        note = "Fully offline CPU fallback; download only required language packs. " +
+               "Lower scene accuracy than newer models but dependable.",
+    ),
     )
 
     /**
@@ -530,7 +630,7 @@ private val ocr: List<ModelAsset> = listOf(
         "upscale" -> "Upscale"
         "vlm" -> "Vision-language (VLM)"
         "les" -> "LLM / VLM (llama.cpp-omni)"
-        "ocr" -> "OCR (Xiaomi-OCR-0)"
+        "ocr" -> "OCR / Text Recognition"
         "colorize" -> "Colorization"
         "custom" -> "Custom (own URL)"
         else -> kind
