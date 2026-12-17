@@ -7,6 +7,32 @@ Slovak (or any other language) in the codebase or user-facing output.
 Exception: Android UI translations live in `res/values-sk`, `values-cs`,
 `values-de` (the base `values/strings.xml` stays English).
 
+
+## Repository hygiene (enforced by .githooks/pre-commit)
+
+This repository is **Android only** (the PC edition lives in
+`DracieVajko/lenswright-pc`). Never commit:
+
+- model weights (`*.gguf`, `*.onnx`, `*.litertlm`, `*.safetensors`, `*.tflite`,
+  `*.pt`, `*.ckpt`, `models/`) - the user downloads them in the app;
+- downloaded executables/installers (`*.exe`, `*.msi`, `*.dmg`, `*.AppImage`)
+  or built APKs (`dist/` is ignored - APKs go to GitHub Releases);
+- outputs (`outputs/`), logs, crash dumps (`hs_err_pid*`, `*.hprof`) or temp
+  files.
+
+The `models/`-style folders stay on disk for local work but are gitignored.
+
+Before every commit:
+
+1. Run `scripts/release.sh` when the change affects the shipped app, so
+   `dist/Lenswright-<ver>-android.apk` is rebuilt (upload with
+   `scripts/release.sh --upload` when publishing).
+2. Keep `README.md` current: description, Installation section and the
+   version in `VERSION` must match.
+3. Run the tests: `cd android && ./gradlew :app:testDebugUnitTest`.
+
+Enable the hook once per clone: `git config core.hooksPath .githooks`.
+
 ## Architecture (locked)
 
 Lenswright is the **Android app** in `android/`: a fully native, local-first AI
