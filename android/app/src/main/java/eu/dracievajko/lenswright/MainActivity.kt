@@ -189,6 +189,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spinnerLanguage: android.widget.Spinner
     private lateinit var spinnerAcceleration: android.widget.Spinner
     private lateinit var spinnerConnectionMode: android.widget.Spinner
+    private lateinit var spinnerDeviceRole: android.widget.Spinner
     private lateinit var editRemoteHost: EditText
     private lateinit var spinnerServerMode: android.widget.Spinner
     private lateinit var switchWifiLock: androidx.appcompat.widget.SwitchCompat
@@ -379,6 +380,7 @@ class MainActivity : AppCompatActivity() {
         spinnerLanguage = findViewById(R.id.spinnerLanguage)
         spinnerAcceleration = findViewById(R.id.spinnerAcceleration)
         spinnerConnectionMode = findViewById(R.id.spinnerConnectionMode)
+        spinnerDeviceRole = findViewById(R.id.spinnerDeviceRole)
         editRemoteHost = findViewById(R.id.editRemoteHost)
         spinnerServerMode = findViewById(R.id.spinnerServerMode)
         switchWifiLock = findViewById(R.id.switchWifiLock)
@@ -1281,16 +1283,36 @@ class MainActivity : AppCompatActivity() {
         modelViews.clear()
         catalogueViews.clear()
         val assets = downloader.allAssets()
+        val installedIds = assets.map { it.id }.toHashSet()
+        val catalogue = runCatching { Catalogue.loadWithOverlay(this) }.getOrElse { emptyList() }
+
+        fun catalogueCategoryToKind(cat: String): String? = when (cat.lowercase()) {
+            "image_generation", "image_generation_editing" -> "image"
+            "ocr", "ocr_document_ai" -> "ocr"
+            "transcription" -> "audio"
+            "vision_language", "vision_language_vision_tasks" -> "vlm"
+            "upscaling_restoration", "face_restoration", "colorization" -> "upscale"
+            "background_removal", "segmentation" -> "colorize"
+            else -> null
+        }
+
         for (kind in ModelCatalog.kinds) {
             val group = assets.filter { it.kind == kind }
-            if (group.isEmpty()) continue
+            val catGroup = catalogue.filter { 
+                catalogueCategoryToKind(it.category) == kind && 
+                !installedIds.contains(it.id) &&
+                !installedIds.contains(it.id.replace("-android", ""))
+            }
+
+            val total = group.size + catGroup.size
+            if (total == 0) continue
 
             val header = layoutInflater.inflate(R.layout.item_model_section, modelsContainer, false)
             val chevron = header.findViewById<ImageView>(R.id.sectionChevron)
             val title = header.findViewById<TextView>(R.id.sectionTitle)
             val count = header.findViewById<TextView>(R.id.sectionCount)
             title.text = ModelCatalog.kindLabel(kind)
-            count.text = group.size.toString()
+            count.text = "$total models"
 
             val body = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1326,13 +1348,44 @@ class MainActivity : AppCompatActivity() {
                 renderModelRow(asset)
             }
 
+            for (model in catGroup) {
+                val row = layoutInflater.inflate(R.layout.item_model, body, false)
+                val name = row.findViewById<TextView>(R.id.modelName)
+                val meta = row.findViewById<TextView>(R.id.modelMeta)
+                val action = row.findViewById<MaterialButton>(R.id.modelAction)
+                val progress = row.findViewById<ProgressBar>(R.id.modelProgress)
+
+                name.text = "${model.tier} ? ${model.name}"
+                val size = model.downloadGb?.let { "? ${it} GB" } ?: "? size unknown"
+                val ram = model.freeRamTargetGb?.let { " ? $it GB target" } ?: ""
+                val licence = model.license.lowercase()
+                val licenceWarning = licence.isEmpty() ||
+                    listOf("non-commercial", "research", "community", "bria",
+                        "gemma terms", "check", "verify").any { it in licence }
+                val profile = runCatching { DeviceProfiler.profile(this) }.getOrNull()
+                val fit = profile?.let { Compatibility.evaluate(model, it) }
+                val status = fit?.get("status") as? String ?: "UNKNOWN_REQUIREMENTS"
+                meta.text =
+                    "${if (licenceWarning) "? " else ""}$status ? $size$ram ? " +
+                    "${model.category.replace('_', ' ')} ? ${model.license} ? ${model.runtime}"
+                action.text = "Source"
+                action.setOnClickListener {
+                    if (model.downloadUrl.isNotBlank()) {
+                        startActivity(Intent(Intent.ACTION_VIEW,
+                            android.net.Uri.parse(model.downloadUrl)))
+                    }
+                }
+                progress.visibility = View.GONE
+
+                body.addView(row)
+            }
+
 // Restore open sections without animation (e.g. after adding a custom model).
             if (kind in expandedKinds) {
                 body.visibility = View.VISIBLE
                 chevron.rotation = 90f
             }
         }
-        renderCatalogueSection()
         renderOrphanSection()
     }
 
@@ -2024,8 +2077,11 @@ class MainActivity : AppCompatActivity() {
 
         // ---------- connection mode (local / remote / auto) ----------
         val connModes = listOf("local" to "Local (offline)", "remote" to "Remote (PC server)", "auto" to "Auto (try local, then PC)")
-        val savedMode = prefs.getString("connection_mode", "local") ?: "local"
-        val savedHost = prefs.getString("remote_host", "") ?: ""
+        // Also check default SharedPreferences (eu.odysseus.diffusion_preferences.xml)
+        // which is used by some flows (e.g., adb shell run-as cp)
+        val defaultPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+        val savedMode = prefs.getString("connection_mode", defaultPrefs.getString("connection_mode", "local")) ?: "local"
+        val savedHost = prefs.getString("remote_host", defaultPrefs.getString("remote_host", "")) ?: ""
         AppConfig.connectionMode = savedMode
         AppConfig.remoteHost = savedHost
         spinnerConnectionMode.adapter = android.widget.ArrayAdapter(this,
@@ -2042,6 +2098,30 @@ class MainActivity : AppCompatActivity() {
         }
         btnRefreshPcModels.setOnClickListener { refreshPcModels() }
 
+        // ---------- device role (server / client / slave / acceptor) ----------
+        val roleModes = listOf(
+            "server" to "Server (hosts API, others connect)",
+            "client" to "Client (connects to remote server)",
+            "slave" to "Slave (follows another device)",
+            "acceptor" to "Acceptor (accepts incoming connections)",
+        )
+        val savedRole = prefs.getString("device_role", defaultPrefs.getString("device_role", "server")) ?: "server"
+        AppConfig.deviceRole = savedRole
+        spinnerDeviceRole.adapter = android.widget.ArrayAdapter(this,
+            android.R.layout.simple_spinner_dropdown_item, roleModes.map { it.second })
+        spinnerDeviceRole.setSelection(roleModes.indexOfFirst { it.first == savedRole }.coerceAtLeast(0))
+        spinnerDeviceRole.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!settingsReady) return
+                val role = roleModes[position].first
+                prefs.edit().putString("device_role", role).apply()
+                AppConfig.deviceRole = role
+                ConsoleLogger.log(ConsoleLogger.Level.BTN, "device_role", role)
+                log("device role -> $role")
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
         // ---------- LLM provider settings ----------
         AppConfig.llmProvider = prefs.getString("llm_provider", "none") ?: "none"
         AppConfig.llmBaseUrl = prefs.getString("llm_base_url", "") ?: ""
@@ -2049,8 +2129,29 @@ class MainActivity : AppCompatActivity() {
         AppConfig.llmModel = prefs.getString("llm_model", "") ?: ""
         AppConfig.llmMaxContextTokens = prefs.getInt("llm_max_context", 4096)
         AppConfig.llmOutputReserve = prefs.getInt("llm_output_reserve", 1024)
-        AppConfig.hfToken = prefs.getString("hf_token", "") ?: ""
-        AppConfig.authToken = prefs.getString("auth_token", "") ?: ""
+        AppConfig.hfToken = prefs.getString("hf_token", defaultPrefs.getString("hf_token", "")) ?: ""
+        AppConfig.authToken = prefs.getString("auth_token", defaultPrefs.getString("auth_token", "")) ?: ""
+        AppConfig.endpointProfilesJson = prefs.getString("endpoint_profiles", defaultPrefs.getString("endpoint_profiles", "")) ?: ""
+        AppConfig.activeEndpointId = prefs.getString("active_endpoint", defaultPrefs.getString("active_endpoint", "")) ?: ""
+        // Sync default prefs back to "settings" prefs so UI changes persist correctly
+        if (defaultPrefs.getString("connection_mode", "") != prefs.getString("connection_mode", "")) {
+            prefs.edit().putString("connection_mode", defaultPrefs.getString("connection_mode", "local")).apply()
+        }
+        if (defaultPrefs.getString("remote_host", "") != prefs.getString("remote_host", "")) {
+            prefs.edit().putString("remote_host", defaultPrefs.getString("remote_host", "")).apply()
+        }
+        if (defaultPrefs.getString("auth_token", "") != prefs.getString("auth_token", "")) {
+            prefs.edit().putString("auth_token", defaultPrefs.getString("auth_token", "")).apply()
+        }
+        if (defaultPrefs.getString("device_role", "") != prefs.getString("device_role", "")) {
+            prefs.edit().putString("device_role", defaultPrefs.getString("device_role", "server")).apply()
+        }
+        if (defaultPrefs.getString("endpoint_profiles", "") != prefs.getString("endpoint_profiles", "")) {
+            prefs.edit().putString("endpoint_profiles", defaultPrefs.getString("endpoint_profiles", "")).apply()
+        }
+        if (defaultPrefs.getString("active_endpoint", "") != prefs.getString("active_endpoint", "")) {
+            prefs.edit().putString("active_endpoint", defaultPrefs.getString("active_endpoint", "")).apply()
+        }
 
         fun applyTheme(mode: String) {
             val m = when (mode) {

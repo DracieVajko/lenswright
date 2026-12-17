@@ -23,6 +23,11 @@ object AppConfig {
     /** PC server URL when in remote/auto mode (e.g. "http://your-pc:8101" or "http://100.x.y.z:8101" for Tailscale). */
     @Volatile var remoteHost: String = ""
 
+    /** Device role: "server" (hosts API, others connect), "client" (connects to remote server),
+     *  "slave" (follows another device's commands), "acceptor" (accepts incoming connections).
+     *  Default "server" means this device runs its own embedded API server. */
+    @Volatile var deviceRole: String = "server"
+
     /** Named endpoint profiles as JSON; see [EndpointProfiles]. */
     @Volatile var endpointProfilesJson: String = ""
 

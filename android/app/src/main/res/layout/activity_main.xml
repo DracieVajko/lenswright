@@ -430,6 +430,19 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
+                            android:text="Device role"
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="11sp" />
+
+                        <Spinner
+                            android:id="@+id/spinnerDeviceRole"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
                             android:text="PC server URL (remote mode)"
                             android:textColor="@color/lenswright_muted"
                             android:textSize="11sp" />

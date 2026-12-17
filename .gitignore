@@ -113,3 +113,4 @@ android/app/src/main/jniLibs/
 android/keystore.properties
 *.jks
 *.keystore
+dist/
