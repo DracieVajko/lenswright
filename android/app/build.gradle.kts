@@ -24,6 +24,7 @@ android {
         targetSdk = 34
         versionCode = 4
         versionName = "0.9.2"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -196,6 +197,12 @@ implementation("io.ktor:ktor-server-websockets:$ktor")
 
     // JVM unit tests (Task 5: LiveCapture.awaitPending drain contract).
     testImplementation("junit:junit:4.13.2")
+
+    // On-device smoke tests (Espresso + ActivityScenario).
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     // Android's org.json is a stub in local JVM tests; use the real implementation.
     testImplementation("org.json:json:20240303")
 
