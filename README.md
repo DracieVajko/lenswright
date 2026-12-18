@@ -33,6 +33,10 @@ and a reason instead of fake output.
 - **Models:** lazy, resumable, SHA-256-checked where pinned, `.READY` manifests,
   installed-only pickers, catalogue browser, obsolete-download cleanup.
 - **Tasks:** scheduled SAF-folder transcription through WorkManager.
+- **3D / CAD (PC):** a Tools card sends a prompt to the PC server's
+  `/v1/3d/generate` and shows the returned GLB/STL/STEP/OBJ artifact.
+- **Device roles:** Server / Client / Slave / Acceptor in Settings, plus a
+  PC server URL and optional bearer token.
 - **Modes:** Local / Remote (PC server) / Auto. `/v1/live/*` and `/v1/realtime`
   always stay local.
 - **Debug console:** app-wide, scrollable, bounded, persisted, mirrored to
@@ -155,6 +159,13 @@ installable but `runtime_pending` until llama.cpp LFM3-VL support is bundled.
 # Android JVM tests + debug build
 cd android
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --no-daemon
+
+# Espresso smoke test (needs a connected phone or emulator)
+.\gradlew.bat :app:assembleDebugAndroidTest
+.\gradlew.bat :app:connectedDebugAndroidTest
+
+# Signed release APK (release key from keystore.properties)
+.\gradlew.bat :app:assembleRelease
 ```
 
 On-device suites under `android/tests/` need an attached phone and installed
