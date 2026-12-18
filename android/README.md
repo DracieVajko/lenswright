@@ -24,7 +24,7 @@ heavy non-live requests to a PC server.
 | Subtitles | SRT/VTT, transcript + subtitles, JSON/verbose segments |
 | Recording | AAC quality presets: spare / standard / high |
 | Source deletion | Optional, only after confirmed output |
-| OCR | Xiaomi-OCR-0 via LiteRT-LM (arm64, CPU) |
+| OCR | Xiaomi-OCR-0 (LiteRT-LM), PP-OCRv6 Tiny/Small + PP-OCRv3/v4 Medium (ncnn), Surya, EasyOCR, ML Kit, Tesseract 5 |
 | Caption / chat | SmolVLM2 via bundled llama.cpp VLM runtime when model is installed |
 | Realtime | OpenAI transcription WebSocket `/v1/realtime` |
 | Live capture | Microphone + device playback capture, separate transcript files |
@@ -33,6 +33,8 @@ heavy non-live requests to a PC server.
 | Catalogue | Curated Android records + verified install assets |
 | Tasks | WorkManager SAF-folder transcription, optional source deletion |
 | Remote | Local / Remote / Auto with PC `/v1` forwarding |
+| Device roles | Server / Client / Slave / Acceptor, PC URL and bearer token |
+| 3D / CAD | Tools card forwards a prompt to the PC `/v1/3d/generate` |
 
 ## Build
 
@@ -167,6 +169,10 @@ the PC’s installed flags; local mode uses `ModelDownloader.isReady()`.
 ```powershell
 cd android
 .\gradlew.bat :app:testDebugUnitTest --no-daemon
+
+# Espresso smoke test (needs a connected phone or emulator)
+.\gradlew.bat :app:assembleDebugAndroidTest
+.\gradlew.bat :app:connectedDebugAndroidTest
 
 # PC-as-client suite against a running phone endpoint
 python tests\test_pc_client.py --base http://<phone-ip>:8101
