@@ -228,6 +228,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var captionImageLabel: TextView
     private lateinit var btnPickImageCaption: MaterialButton
     private lateinit var toolsInfo: TextView
+    private lateinit var cadPrompt: EditText
+    private lateinit var cadFormat: android.widget.Spinner
+    private lateinit var btnCadGenerate: MaterialButton
+    private lateinit var cadStatus: TextView
 
     private lateinit var activityLog: TextView
     private lateinit var btnClearLog: TextView
@@ -538,6 +542,14 @@ class MainActivity : AppCompatActivity() {
         captionImageLabel = findViewById(R.id.captionImageLabel)
         btnPickImageCaption = findViewById(R.id.btnPickImageCaption)
         toolsInfo = findViewById(R.id.toolsInfo)
+        cadPrompt = findViewById(R.id.cadPrompt)
+        cadFormat = findViewById(R.id.cadFormat)
+        btnCadGenerate = findViewById(R.id.btnCadGenerate)
+        cadStatus = findViewById(R.id.cadStatus)
+        cadFormat.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("glb", "stl", "step", "obj"))
+        btnCadGenerate.setOnClickListener { runCadGenerate() }
 
         activityLog = findViewById(R.id.activityLog)
         btnClearLog = findViewById(R.id.btnClearLog)
@@ -1074,6 +1086,44 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+
+    /** Text-to-3D: the PC server builds the model, this app only sends the prompt. */
+    private fun runCadGenerate() {
+        val prompt = cadPrompt.text.toString().trim()
+        if (prompt.isEmpty()) { toast("Describe the 3D model"); return }
+        val base = AppConfig.activeBaseUrl()
+        if (base.isBlank()) {
+            cadStatus.text = "Set the PC server URL in Settings first (3D runs on the PC)."
+            return
+        }
+        val fmt = cadFormat.selectedItem?.toString() ?: "glb"
+        cadStatus.text = "Generating on PC…"
+        btnCadGenerate.isEnabled = false
+        Thread {
+            val body = org.json.JSONObject().apply {
+                put("prompt", prompt)
+                put("format", fmt)
+                put("request_id", "android-cad-" + System.currentTimeMillis())
+            }.toString()
+            val resp = httpPostJson("$base/v1/3d/generate", body)
+            handler.post {
+                btnCadGenerate.isEnabled = true
+                val j = try {
+                    if (resp != null) org.json.JSONObject(resp) else null
+                } catch (_: Exception) { null }
+                cadStatus.text = when {
+                    j == null -> "No response from the PC server"
+                    j.has("error") ->
+                        ("Error: " + j.optString("error") + " " + j.optString("detail")).trim()
+                    else -> {
+                        val art = j.optJSONObject("artifact")
+                        "Done: " + (art?.optString("path") ?: "model") +
+                            "  (" + j.optString("engine") + ")"
+                    }
+                }
+            }
+        }.start()
+    }
 
     private fun refreshSettings() {
         Thread {
