@@ -9,7 +9,7 @@ class ModelEngineContractTest {
 
     private val known = setOf(
         "whisper.cpp", "onnxruntime", "vulkan-ncnn", "llama.cpp", "litertlm",
-        "llama.cpp-omni")
+        "llama.cpp-omni", "ncnn", "mlkit", "tesseract")
 
     @Test
     fun everyAssetHasAKnownEngine() {

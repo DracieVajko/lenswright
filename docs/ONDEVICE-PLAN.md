@@ -305,3 +305,27 @@ and exposed as `POST /v1/images/ocr` with the PC multipart contract (`file`,
 - `400 {error: "missing file"}` when no file provided
 - `200 {text: "LENSWRIGHT\n\nOCR\n\n2026", ...}` in 26 s for a synthetic page with LENSWRIGHT/OCR/2026 text
 - `503 {error: "will not load", reason: "low memory: ..."}` when device has insufficient RAM (measured: needs ~2800 MB, device had ~1.4-2.2 GB free)
+
+## NPU backends (2026-12-20)
+
+Android "NPU" is vendor-specific; the app treats it as an optional accelerator
+and never claims it without evidence:
+
+- **ONNX engines** (`LcmOnnxEngine`, `RealEsrganOnnxEngine`): `SocProfile`
+  classifies the SoC and `providerPreference()` orders the providers -
+  Qualcomm tries **QNN (Hexagon NPU)** first, every other family tries
+  **NNAPI** (which reaches GPU/NPU/CPU where the vendor implements it), then
+  XNNPACK on the CPU. A provider that is advertised but rejects the graph is
+  retried on the CPU instead of failing the request.
+- **LiteRT-LM OCR** (`XiaomiOcrEngine`): `backendChoice()` returns `npu` only
+  when acceleration is requested (`AppConfig.acceleration` = auto/gpu/npu), the
+  SoC family is known and a LiteRT dispatch library is actually shipped in
+  `nativeLibDir`. `openEngine()` tries the NPU and falls back to the CPU with a
+  log line. The current APK ships no dispatch library (`jniLibs/arm64-v8a` has
+  only the app's own libraries), so the CPU path is what runs today - the NPU
+  path activates when a build bundles the vendor dispatch runtime.
+- **Transcription** stays on whisper.cpp (CPU, or Vulkan where built); there is
+  no NPU path.
+
+Unit coverage: `XiaomiOcrBackendTest`, `SocProfileTest`
+(`./gradlew :app:testDebugUnitTest`).

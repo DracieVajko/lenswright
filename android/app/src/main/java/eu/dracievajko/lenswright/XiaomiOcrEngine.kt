@@ -195,24 +195,23 @@ object XiaomiOcrEngine {
         prompt: String = PROMPT_TEXT,
         maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
         cacheDir: File,
+        nativeLibDir: String = "",
     ): String {
         check(busy.compareAndSet(false, true)) { "another OCR read is running" }
         try {
             check(modelFile.isFile) { "model file missing: $modelFile" }
             check(cacheDir.isDirectory || cacheDir.mkdirs()) { "cannot create $cacheDir" }
             val t0 = System.currentTimeMillis()
-            val engine = Engine(
-                EngineConfig(
-                    modelPath = modelFile.absolutePath,
-                    backend = Backend.CPU(),
-                    visionBackend = Backend.CPU(),
-                    maxNumImages = 1,
-                    cacheDir = cacheDir.absolutePath,
-                )
+            val family = SocProfile.classify(
+                manufacturer = android.os.Build.MANUFACTURER.orEmpty(),
+                hardware = android.os.Build.HARDWARE.orEmpty(),
+                board = android.os.Build.BOARD.orEmpty(),
+                brand = android.os.Build.BRAND.orEmpty(),
+                model = android.os.Build.MODEL.orEmpty(),
             )
+            val engine = openEngine(modelFile, cacheDir, backendChoice(AppConfig.acceleration, family, nativeLibDir), nativeLibDir)
             var conversation: Conversation? = null
             try {
-                engine.initialize()
                 conversation = engine.createConversation(ConversationConfig())
                 val message = Message.user(
                     Contents.of(Content.ImageBytes(png), Content.Text(prompt))
@@ -231,6 +230,57 @@ object XiaomiOcrEngine {
         } finally {
             busy.set(false)
         }
+    }
+
+    /**
+     * Which LiteRT-LM backend to ask for: "npu" only when acceleration is
+     * requested, the SoC family is known, and the NPU dispatch libraries are
+     * actually shipped in `nativeLibDir`. Pure Kotlin so a JVM test covers it;
+     * [openEngine] still falls back to the CPU when the NPU refuses the model.
+     */
+    fun backendChoice(acceleration: String, family: SocFamily, nativeLibDir: String): String {
+        val wantsAccel = acceleration.trim().lowercase() in setOf("auto", "gpu", "npu")
+        if (!wantsAccel || family == SocFamily.UNKNOWN) return "cpu"
+        val hasDispatch = runCatching {
+            File(nativeLibDir).listFiles()?.any { it.name.contains("dispatch", ignoreCase = true) } == true
+        }.getOrDefault(false)
+        return if (hasDispatch) "npu" else "cpu"
+    }
+
+    /** Build and initialize an engine, trying the NPU first when asked for and
+     * falling back to the CPU (with a log line, never silently faking it). */
+    private fun openEngine(modelFile: File, cacheDir: File, choice: String, nativeLibDir: String): Engine {
+        val attempts = if (choice == "npu") listOf("npu", "cpu") else listOf("cpu")
+        var last: Throwable? = null
+        for (backend in attempts) {
+            try {
+                val config = if (backend == "npu") {
+                    EngineConfig(
+                        modelPath = modelFile.absolutePath,
+                        backend = Backend.NPU(nativeLibDir),
+                        visionBackend = Backend.NPU(nativeLibDir),
+                        maxNumImages = 1,
+                        cacheDir = cacheDir.absolutePath,
+                    )
+                } else {
+                    EngineConfig(
+                        modelPath = modelFile.absolutePath,
+                        backend = Backend.CPU(),
+                        visionBackend = Backend.CPU(),
+                        maxNumImages = 1,
+                        cacheDir = cacheDir.absolutePath,
+                    )
+                }
+                val engine = Engine(config)
+                engine.initialize()
+                Log.i(TAG, "OCR backend=$backend")
+                return engine
+            } catch (t: Throwable) {
+                last = t
+                Log.w(TAG, "OCR backend=$backend unavailable: ${t.message}")
+            }
+        }
+        throw last ?: IllegalStateException("no OCR backend could be initialized")
     }
 
     /** The bundle's chat template may render an empty think block before
