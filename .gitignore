@@ -144,3 +144,6 @@ core
 *.tmp
 *.orig
 *.rej
+
+# Generated at build time from shared/parity/allowlist.json
+android/app/src/main/assets/parity_allowlist.json

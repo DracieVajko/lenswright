@@ -384,6 +384,7 @@ class MainActivity : AppCompatActivity() {
 
         manager = AppGraph.manager
         downloader = ModelDownloader(this)
+        RuntimePackManager.init(this)
 
         statusDot = findViewById(R.id.statusDot)
         statusTitle = findViewById(R.id.statusTitle)

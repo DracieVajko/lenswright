@@ -16,7 +16,8 @@ object SdEngine {
     const val TIMEOUT_SECONDS = 900L
 
     fun binary(ctx: Context): File? =
-        File(ctx.applicationInfo.nativeLibraryDir, BINARY).takeIf { it.isFile }
+        RuntimePackManager.file(ctx, "sd-cpp", BINARY)
+            ?: File(ctx.applicationInfo.nativeLibraryDir, BINARY).takeIf { it.isFile }
 
     fun status(ctx: Context): Map<String, Any?> {
         val bin = binary(ctx)

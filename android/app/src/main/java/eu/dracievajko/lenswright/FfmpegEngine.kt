@@ -31,6 +31,7 @@ object FfmpegEngine {
         if (configured.isNotBlank()) out.add(File(configured))
         out.add(File(ctx.applicationInfo.nativeLibraryDir, "libffmpeg.so"))
         out.add(File(ctx.filesDir, "ffmpeg"))
+        RuntimePackManager.file(ctx, "ffmpeg", "libffmpeg.so")?.let { out.add(it) }
         return out.distinct()
     }
 

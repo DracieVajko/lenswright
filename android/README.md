@@ -140,6 +140,7 @@ GET  /v1/models/progress/{id}
 POST /v1/images/generations | edits | inpaint | outpaint | upscale | caption | ocr | colorize
 POST /v1/audio/transcriptions | translations
 POST /v1/video/analyze
+GET  /v1/runtime-catalog | POST /v1/runtime-catalog/{id}/install
 GET  /v1/jobs/{id} | POST /v1/jobs/{id}/cancel
 GET  /v1/tasks/{id} | POST /v1/tasks/{id}/cancel (video analyze job status/cancel)
 POST /v1/chat/completions
@@ -156,6 +157,20 @@ confirmed JSON output list.
 
 Features that cannot run on the phone return `503` with a reason, including
 PC-only OCR models, video upscale and optional ASR engines other than whisper.cpp.
+
+### Clean base APK and optional engine packs
+
+Release builds use `-PlwCleanBase=true`: the APK contains the Kotlin core and
+platform libraries, **not** the locally built optional engines
+(`libsd.so`, `libffmpeg.so`, `libllamomni.so`). `android/tools/package_runtime_packs.py`
+verifies/stages those binaries and `scripts/release.sh --upload` attaches them
+to the `runtime-v1` GitHub release. The app stores the pinned catalog in
+`assets/runtime_catalog.json`; `GET /v1/runtime-catalog` reports what this
+device supports/needs and `POST /v1/runtime-catalog/{id}/install` with
+`{"confirm":true}` downloads a verified HTTPS + SHA-256 pack into app storage.
+Engines resolve the downloaded executable before the bundled fallback, so a
+fresh GitHub install only downloads what the user asks for. Model weights
+remain separate on-demand downloads.
 
 Video analyze (`POST /v1/video/analyze`) accepts the same multipart fields as
 PC (`mode`, `order`, `asr_model`, `language`, `ocr_model`, `scene_threshold`,

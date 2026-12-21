@@ -100,6 +100,16 @@ android {
         // receipt_to_json, which uses it with a 2.3.0 compiler).
         freeCompilerArgs = freeCompilerArgs + listOf("-Xskip-metadata-version-check")
     }
+    val lwCleanBase = (project.findProperty("lwCleanBase") as String?)?.toBoolean() ?: false
+
+    // The shared parity allowlist is the single source of truth; copy it into
+    // assets at build time instead of committing a second copy.
+    val syncParityAllowlist by tasks.registering(Copy::class) {
+        from(rootProject.file("../shared/parity/allowlist.json"))
+        into(layout.projectDirectory.dir("src/main/assets"))
+        rename { "parity_allowlist.json" }
+    }
+    tasks.named("preBuild") { dependsOn(syncParityAllowlist) }
     packaging {
         resources {
             excludes += setOf("**/*.bin", "**/*.param", "**/*.gguf", "META-INF/INDEX.LIST", "META-INF/io.netty.versions.properties", "META-INF/DEPENDENCIES")
@@ -108,6 +118,15 @@ android {
         // so native libraries must be extracted instead of loaded from the APK.
         jniLibs {
             useLegacyPackaging = true
+            // Clean base APK: do not bundle engines fetched/built into the
+            // developer's local jniLibs. They are optional RuntimePackManager
+            // downloads selected by the runtime catalog instead.
+            if (lwCleanBase) {
+                excludes += setOf(
+                    "**/libsd.so", "**/libffmpeg.so", "**/libllamomni.so",
+                    "**/liblwllama.so", "**/liblw_native.so",
+                )
+            }
         }
     }
 

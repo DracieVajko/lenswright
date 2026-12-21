@@ -14,6 +14,29 @@ and a reason instead of fake output.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+## Shared protocol and parity
+
+`shared/` carries the API/IPC contract, the parity allowlist and the check
+tool shared with the PC repo
+([DracieVajko/lenswright-pc](https://github.com/DracieVajko/lenswright-pc)).
+The allowlist is the single source of truth; Gradle copies it into assets at
+build time. Verify with:
+
+```bash
+python shared/tools/parity_check.py --pc <lenswright-pc> --android .
+```
+
+Declared PC-only routes answer an honest `503` with the shared reason (see
+`shared/protocol/API-CONTRACT.md`); undeclared drift fails the check.
+
+## Install footprint
+
+Release builds are bare: no model weights and (with `-PlwCleanBase=true`) no
+locally built optional engine libraries. `dist/Lenswright-<ver>-android.apk`
+contains the Kotlin core and platform libraries; engines and models are
+downloaded on demand from the runtime catalog / model catalogue. See
+`android/README.md` for the runtime-pack API.
+
 ## Features
 
 - **Image generation and editing:** LCM-Dreamshaper QDQ / LCM-SD 1.5 ONNX,

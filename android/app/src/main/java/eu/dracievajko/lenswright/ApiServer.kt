@@ -31,6 +31,7 @@ import io.ktor.server.response.respondFile
 import io.ktor.server.response.respondText
 import io.ktor.http.ContentType
 import io.ktor.server.routing.delete
+import io.ktor.server.routing.route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -337,6 +338,7 @@ class ApiServer(
     private val downloader: ModelDownloader,
     private val appContext: android.content.Context? = null,
 ) {
+    init { appContext?.let { RuntimePackManager.init(it) } }
     private val progress = ConcurrentHashMap<String, JobProgress>()
 private val batchState = ConcurrentHashMap<String, BatchState>()
     private val videoJobs = ConcurrentHashMap<String, VideoJob>()
@@ -1261,6 +1263,36 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         jsonOf("error" to "upload failed: ${e.message}"))
                 } finally {
                     if (!started) runCatching { workDir.deleteRecursively() }
+                }
+            }
+            get("/v1/runtime-catalog") {
+                val ctx = appContext ?: run {
+                    call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
+                    return@get
+                }
+                call.respond(anyToJson(RuntimePackManager.status(ctx)))
+            }
+            post("/v1/runtime-catalog/{id}/install") {
+                val id = call.parameters["id"] ?: ""
+                val ctx = appContext ?: run {
+                    call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
+                    return@post
+                }
+                val body = runCatching { JSONObject(call.receiveText().ifBlank { "{}" }) }.getOrDefault(JSONObject())
+                if (!body.optBoolean("confirm", false)) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "install requires confirm=true"))
+                    return@post
+                }
+                try {
+                    val record = RuntimePackManager.install(ctx, id)
+                    call.respond(anyToJson(mapOf(
+                        "installed" to record,
+                        "catalog" to RuntimePackManager.status(ctx),
+                    )))
+                } catch (e: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf("error" to (e.message ?: "bad runtime package")))
+                } catch (e: Exception) {
+                    call.respond(HttpStatusCode.BadGateway, jsonOf("error" to "runtime download failed: ${e.message}"))
                 }
             }
             get("/v1/models/find") {
@@ -3121,6 +3153,21 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val kept = profiles.filterNot { it.id == id }
                 saveVoices(kept)
                 call.respond(jsonOf("id" to id, "removed" to (kept.size != profiles.size)))
+            }
+
+            // Declared platform differences: a PC-only route answers 503 with
+            // the shared reason, anything else is a real 404.
+            route("{...}") {
+                handle {
+                    val path = call.request.path()
+                    val reason = ParityFallback.reasonFor(appContext, path)
+                    if (reason != null) {
+                        call.respond(HttpStatusCode.ServiceUnavailable,
+                            jsonOf("error" to reason, "platform" to "android"))
+                    } else {
+                        call.respond(HttpStatusCode.NotFound, jsonOf("error" to "not found: $path"))
+                    }
+                }
             }
         }
     }

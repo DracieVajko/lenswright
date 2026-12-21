@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 /** JNI surface for the resident llama.cpp text engine. */
 object LocalLlmJni {
     init {
-        System.loadLibrary("lwllama")
+        RuntimePackManager.loadJni("llama-cpp", "liblwllama.so", "lwllama")
     }
 
     fun interface TokenCallback {

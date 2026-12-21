@@ -13,7 +13,7 @@ object LwNative {
     private fun ensure(): Boolean {
         if (!loaded) {
             loaded = try {
-                System.loadLibrary("lw_native")
+                RuntimePackManager.loadJni("native-core", "liblw_native.so", "lw_native")
                 true
             } catch (_: Throwable) {
                 false

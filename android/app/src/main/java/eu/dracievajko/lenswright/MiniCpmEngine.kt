@@ -29,7 +29,8 @@ object MiniCpmEngine {
         "MoE experts path and slot bank size must be set together")
 
     fun binary(ctx: Context): File? =
-        File(ctx.applicationInfo.nativeLibraryDir, BINARY).takeIf { it.isFile }
+        RuntimePackManager.file(ctx, "llama-cpp", BINARY)
+            ?: File(ctx.applicationInfo.nativeLibraryDir, BINARY).takeIf { it.isFile }
 
     fun status(ctx: Context): Map<String, Any?> {
         val bin = binary(ctx)
