@@ -70,6 +70,12 @@ import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.TextPart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.Collections
+import java.util.Locale
 
 // ---------------------------------------------------------------------------
 // Contract: same paths + same 503 shapes as docs/ODYSSEUS-CONTRACT.md.
@@ -248,6 +254,30 @@ data class CaptionReq(
 )
 
 enum class JobState { RUNNING, LOADING, DONE, ERROR, UNKNOWN }
+/**
+ * In-memory state of one asynchronous video analyze job. Mirrors the PC
+ * `/v1/video/analyze` job fields (stage, frames_done/total, asr_done) while
+ * also being written to [JobStore] so it appears in `/v1/jobs`.
+ */
+class VideoJob(
+    val id: String,
+    val mode: String,
+    val order: String,
+    val startedAt: Long = System.currentTimeMillis(),
+) {
+    @Volatile var state: String = "queued"
+    @Volatile var stage: String = "queued"
+    @Volatile var percent: Int = 0
+    @Volatile var message: String = ""
+    @Volatile var error: String = ""
+    @Volatile var framesDone: Int = 0
+    @Volatile var framesTotal: Int = 0
+    @Volatile var asrDone: Boolean = false
+    @Volatile var cancel: Boolean = false
+    @Volatile var finishedAt: Long = 0L
+    @Volatile var result: Map<String, Any?>? = null
+}
+
 
 data class JobProgress(
     val id: String,
@@ -309,6 +339,9 @@ class ApiServer(
 ) {
     private val progress = ConcurrentHashMap<String, JobProgress>()
 private val batchState = ConcurrentHashMap<String, BatchState>()
+    private val videoJobs = ConcurrentHashMap<String, VideoJob>()
+    private val videoMutex = Mutex()
+    private val videoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var engine: CIOApplicationEngine? = null
     private val jobStore: JobStore? by lazy {
         appContext?.let { JobStore(File(it.filesDir, "jobs.jsonl")) }
@@ -1037,6 +1070,198 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         },
                     ),
                 )
+            }
+            get("/v1/jobs/{id}") {
+                val id = call.parameters["id"] ?: ""
+                val vj = videoJobs[id]
+                if (vj != null) {
+                    call.respond(jsonOf(*videoSnapshot(vj).toList().toTypedArray()))
+                    return@get
+                }
+                val rec = jobStore?.get(id)
+                if (rec == null) {
+                    call.respond(HttpStatusCode.NotFound, jsonOf("error" to "unknown job"))
+                    return@get
+                }
+                call.respond(jsonOf(
+                    "id" to rec.id, "kind" to rec.kind, "state" to rec.state,
+                    "percent" to rec.percent, "message" to rec.message,
+                    "error" to rec.error, "started" to rec.startedAt,
+                    "finished" to rec.finishedAt,
+                ))
+            }
+            post("/v1/jobs/{id}/cancel") {
+                val id = call.parameters["id"] ?: ""
+                val vj = videoJobs[id]
+                if (vj != null) {
+                    if (vj.state !in setOf("queued", "running")) {
+                        call.respond(jsonOf("id" to id, "state" to vj.state, "cancelled" to false))
+                        return@post
+                    }
+                    vj.cancel = true
+                    vj.state = "cancelling"
+                    call.respond(jsonOf("id" to id, "state" to "cancelling", "cancelled" to true))
+                    return@post
+                }
+                call.respond(HttpStatusCode.NotFound, jsonOf("error" to "unknown job"))
+            }
+            get("/v1/tasks/{id}") {
+                val id = call.parameters["id"] ?: ""
+                val vj = videoJobs[id]
+                if (vj == null) {
+                    call.respond(HttpStatusCode.NotFound, jsonOf("error" to "task not found: $id"))
+                    return@get
+                }
+                call.respond(jsonOf(*videoSnapshot(vj).toList().toTypedArray()))
+            }
+            post("/v1/tasks/{id}/cancel") {
+                val id = call.parameters["id"] ?: ""
+                val vj = videoJobs[id]
+                if (vj == null) {
+                    call.respond(HttpStatusCode.NotFound, jsonOf("error" to "video job not found: $id"))
+                    return@post
+                }
+                if (vj.state !in setOf("queued", "running")) {
+                    call.respond(jsonOf("id" to id, "state" to vj.state, "cancelled" to false))
+                    return@post
+                }
+                vj.cancel = true
+                vj.state = "cancelling"
+                call.respond(jsonOf("id" to id, "state" to "cancelling", "cancelled" to true))
+            }
+            post("/v1/video/analyze") {
+                val ctx = appContext ?: run {
+                    call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
+                    return@post
+                }
+                val workDir = File(ctx.cacheDir, "video_job_${System.nanoTime()}")
+                if (!workDir.mkdirs()) {
+                    call.respond(HttpStatusCode.InternalServerError,
+                        jsonOf("error" to "cannot create work directory"))
+                    return@post
+                }
+                var uploadedVideo: File? = null
+                var originalName = "video.mp4"
+                var transcriptBytes: ByteArray? = null
+                var transcriptName = ""
+                val fields = LinkedHashMap<String, String>()
+                var tooLarge = false
+                var started = false
+                try {
+                    if (!call.request.contentType().match(ContentType.MultiPart.FormData)) {
+                        call.respond(HttpStatusCode.BadRequest,
+                            jsonOf("error" to "video analyze expects multipart/form-data"))
+                        return@post
+                    }
+                    call.receiveMultipart().forEachPart { part ->
+                        when (part) {
+                            is PartData.FileItem -> when (part.name) {
+                                "file" -> {
+                                    originalName = part.originalFileName ?: "video.mp4"
+                                    val ext = safeExtension(originalName.substringAfterLast('.', ""))
+                                    if (ext !in VideoAnalyzer.allowedExtensions) {
+                                        throw IllegalArgumentException("Unsupported format: .$ext")
+                                    }
+                                    val target = File(workDir, "input.$ext")
+                                    var total = 0L
+                                    part.streamProvider().use { input ->
+                                        target.outputStream().use { out ->
+                                            val buf = ByteArray(256 * 1024)
+                                            while (true) {
+                                                val n = input.read(buf)
+                                                if (n <= 0) break
+                                                total += n
+                                                if (total > VideoAnalyzer.maxUploadBytes()) {
+                                                    tooLarge = true
+                                                    break
+                                                }
+                                                out.write(buf, 0, n)
+                                            }
+                                        }
+                                    }
+                                    if (tooLarge) target.delete() else uploadedVideo = target
+                                }
+                                "transcript_file" -> {
+                                    transcriptName = part.originalFileName ?: "transcript.json"
+                                    transcriptBytes = part.streamProvider().use { it.readBytes() }
+                                }
+                                else -> {}
+                            }
+                            is PartData.FormItem -> {
+                                if (part.value.length <= 4096) fields[part.name ?: ""] = part.value
+                            }
+                            else -> {}
+                        }
+                        part.dispose()
+                    }
+                    if (tooLarge) {
+                        call.respond(HttpStatusCode.PayloadTooLarge, jsonOf("error" to "File too large"))
+                        return@post
+                    }
+                    val videoFile = uploadedVideo
+                    if (videoFile == null || !videoFile.isFile || videoFile.length() == 0L) {
+                        call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "missing file"))
+                        return@post
+                    }
+                    val options = try {
+                        VideoOptions.parse(fields)
+                    } catch (e: IllegalArgumentException) {
+                        call.respond(HttpStatusCode.BadRequest, jsonOf("error" to (e.message ?: "bad options")))
+                        return@post
+                    }
+                    val ocrModel = options.ocrModel.trim().lowercase()
+                    if (ocrModel.isNotBlank() && ocrModel != "auto" &&
+                        ocrModel != XiaomiOcrEngine.MODEL_ID) {
+                        call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
+                            "error" to "model not available on Android",
+                            "detail" to "${options.ocrModel} is PC-only. Android OCR provides " +
+                                "${XiaomiOcrEngine.MODEL_ID}.",
+                        ))
+                        return@post
+                    }
+                    val transcriptSegments = transcriptBytes?.let { bytes ->
+                        try {
+                            val text = bytes.toString(Charsets.UTF_8)
+                            val parsed = VideoAnalysis.parseTranscript(text, transcriptName)
+                            if (parsed.isEmpty()) throw IllegalArgumentException("empty transcript")
+                            parsed
+                        } catch (e: Exception) {
+                            call.respond(HttpStatusCode.BadRequest, jsonOf(
+                                "error" to "could not parse transcript_file (JSON or SRT): ${e.message}"))
+                            return@post
+                        }
+                    }
+                    val rid = fields["request_id"]?.trim().orEmpty().ifEmpty {
+                        "vid-" + UUID.randomUUID().toString().replace("-", "").take(8)
+                    }
+                    val job = VideoJob(rid, options.mode, options.order)
+                    videoJobs[rid] = job
+                    jobStore?.start(rid, "video_analyze", 100)
+                    started = true
+                    videoScope.launch {
+                        videoMutex.withLock {
+                            runVideoJob(ctx, job, videoFile, workDir, options,
+                                transcriptSegments, originalName)
+                        }
+                    }
+                    call.respond(HttpStatusCode.Accepted, jsonOf(
+                        "task_id" to rid, "id" to rid, "request_id" to rid,
+                        "state" to "queued", "mode" to options.mode,
+                        "order" to options.order,
+                        "status_url" to "/v1/tasks/$rid", "job_url" to "/v1/jobs/$rid",
+                    ))
+                } catch (e: IllegalArgumentException) {
+                    val msg = e.message ?: "unsupported"
+                    val status = if (msg.startsWith("Unsupported format")) {
+                        HttpStatusCode.UnsupportedMediaType
+                    } else HttpStatusCode.BadRequest
+                    call.respond(status, jsonOf("error" to msg))
+                } catch (e: Exception) {
+                    call.respond(HttpStatusCode.InternalServerError,
+                        jsonOf("error" to "upload failed: ${e.message}"))
+                } finally {
+                    if (!started) runCatching { workDir.deleteRecursively() }
+                }
             }
             get("/v1/models/find") {
                 val q = call.request.queryParameters["q"] ?: ""
@@ -3214,6 +3439,460 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val frac = (pos - idx).toFloat()
                 src[idx] * (1f - frac) + src[idx + 1] * frac
             }
+        }
+    }
+
+    // ---------- video analyze (transcript + on-screen OCR) ----------
+
+    private fun videoSnapshot(job: VideoJob): Map<String, Any?> {
+        val elapsed = if (job.startedAt > 0) {
+            ((if (job.finishedAt > 0) job.finishedAt else System.currentTimeMillis()) - job.startedAt) / 1000.0
+        } else 0.0
+        return linkedMapOf(
+            "id" to job.id, "kind" to "video_analyze", "state" to job.state,
+            "stage" to job.stage, "percent" to job.percent,
+            "message" to job.message, "error" to job.error,
+            "mode" to job.mode, "order" to job.order,
+            "frames_done" to job.framesDone, "frames_total" to job.framesTotal,
+            "asr_done" to job.asrDone,
+            "started" to job.startedAt / 1000.0,
+            "finished" to if (job.finishedAt > 0) job.finishedAt / 1000.0 else null,
+            "elapsed" to elapsed,
+            "result" to job.result,
+            "outputs" to (job.result?.get("outputs") ?: emptyList<Any>()),
+        )
+    }
+
+    private fun videoUpdate(
+        job: VideoJob,
+        state: String? = null,
+        stage: String? = null,
+        percent: Int? = null,
+        message: String? = null,
+        framesDone: Int? = null,
+        framesTotal: Int? = null,
+        asrDone: Boolean? = null,
+        error: String? = null,
+    ) {
+        if (state != null) job.state = state
+        if (stage != null) job.stage = stage
+        if (percent != null) job.percent = percent.coerceIn(0, 100)
+        if (message != null) job.message = message
+        if (framesDone != null) job.framesDone = framesDone
+        if (framesTotal != null) job.framesTotal = framesTotal
+        if (asrDone != null) job.asrDone = asrDone
+        if (error != null) job.error = error
+        jobStore?.update(job.id, done = job.percent.toLong(), total = 100, message = job.message)
+    }
+
+    private suspend fun ocrBytesForVideo(
+        ctx: android.content.Context,
+        bytes: ByteArray,
+        language: String,
+        maxTokens: Int,
+    ): String {
+        val png = XiaomiOcrEngine.prep(bytes)
+            ?: throw RuntimeException("invalid frame image")
+        val pngFile = File(ctx.cacheDir, "vocr_${System.nanoTime()}.png")
+        try {
+            pngFile.writeBytes(png)
+            return withContext(heavyDispatcher) {
+                requireThermal(ctx)
+                val reply = NativeWorkerClient.ocr(
+                    ctx, pngFile, downloader.modelDir(XiaomiOcrEngine.MODEL_ID),
+                    XiaomiOcrEngine.prompt(language), maxTokens,
+                )
+                if (!reply.ok) throw RuntimeException("OCR worker failed: ${reply.error}")
+                reply.text
+            }
+        } finally {
+            runCatching { pngFile.delete() }
+        }
+    }
+
+    private suspend fun transcribeVideoFile(
+        ctx: android.content.Context,
+        videoFile: File,
+        options: VideoOptions,
+        job: VideoJob,
+        onProgress: (Double) -> Unit,
+    ): List<VideoSpeechSegment> {
+        val requested = options.asrModel.ifBlank { "turbo" }
+        val modelAsset = WhisperModelAlias.toAsset(requested)
+        if (!modelAsset.lowercase().startsWith("whisper")) {
+            throw RuntimeException("$requested is not supported by the video pipeline on Android; use a whisper model")
+        }
+        val installedAudio = (downloader.allAssets() + downloader.orphanAssets())
+            .filter { it.kind == "audio" && downloader.isReady(it.id) }
+        val effectiveModel = when {
+            downloader.isReady(modelAsset) -> modelAsset
+            installedAudio.isNotEmpty() -> installedAudio.first().id
+            else -> modelAsset
+        }
+        switchTo("audio", effectiveModel)
+        requireModelReady(effectiveModel)
+        val modelFile = downloader.getModelFile(effectiveModel)
+            ?: throw ModelWillNotLoadError("$effectiveModel model file missing", -1, -1)
+        val pcm = withContext(heavyDispatcher) {
+            AudioDecoder.decodeFileToPcmFloats(videoFile)
+        }
+        if (pcm.isEmpty()) throw RuntimeException("could not decode audio from video")
+        val chunkSize = 30 * 16000
+        val totalSeconds = maxOf(1.0, pcm.size / 16000.0)
+        val out = ArrayList<VideoSpeechSegment>()
+        var offset = 0
+        while (offset < pcm.size) {
+            if (job.cancel) throw VideoCancelledException()
+            val end = minOf(offset + chunkSize, pcm.size)
+            val chunk = pcm.copyOfRange(offset, end)
+            val offsetSec = offset / 16000.0
+            val raw = withContext(heavyDispatcher) {
+                WhisperLib.transcribeSegments(
+                    modelFile = modelFile,
+                    samples = chunk,
+                    language = options.language.ifBlank { "sk" },
+                    translate = false,
+                    offsetSeconds = offsetSec,
+                )
+            }
+            if (raw.startsWith("[error]") || raw.startsWith("[stub]")) {
+                throw RuntimeException("transcription failed: ${raw.take(200)}")
+            }
+            for (line in raw.lineSequence()) {
+                val parts = line.split('\t')
+                if (parts.size < 3) continue
+                val a = parts[0].toDoubleOrNull() ?: continue
+                val b = parts[1].toDoubleOrNull() ?: continue
+                val text = parts.drop(2).joinToString("\t").trim()
+                if (text.isNotEmpty()) out.add(VideoSpeechSegment(a, b, text))
+            }
+            offset = end
+            onProgress(((offset / 16000.0) / totalSeconds).coerceIn(0.0, 1.0))
+        }
+        return VideoAnalysis.normalizeSegments(out)
+    }
+
+    private suspend fun runVideoJob(
+        ctx: android.content.Context,
+        job: VideoJob,
+        videoFile: File,
+        workDir: File,
+        options: VideoOptions,
+        transcriptSegments: List<VideoSpeechSegment>?,
+        originalName: String,
+    ) {
+        videoUpdate(job, state = "running", stage = "probe", message = "probing media", percent = 0)
+        try {
+            if (job.cancel) throw VideoCancelledException()
+            val info = withContext(Dispatchers.IO) { VideoAnalyzer.probe(videoFile) }
+            val warnings = Collections.synchronizedList(ArrayList<String>())
+            var effectiveMode = options.mode
+            if (effectiveMode in setOf("transcript", "transcript+ocr") && !info.hasAudio) {
+                if (effectiveMode == "transcript+ocr") {
+                    effectiveMode = "ocr"
+                    warnings.add("no audio stream: narrowed mode to ocr")
+                } else {
+                    throw RuntimeException("video has no audio stream")
+                }
+            }
+            if (effectiveMode in setOf("ocr", "transcript+ocr") && !info.hasVideo) {
+                if (effectiveMode == "transcript+ocr") {
+                    effectiveMode = "transcript"
+                    warnings.add("no video stream: narrowed mode to transcript")
+                } else {
+                    throw RuntimeException("file has no video stream")
+                }
+            }
+            val useAsr = effectiveMode in setOf("transcript", "transcript+ocr")
+            val useOcr = effectiveMode in setOf("ocr", "transcript+ocr")
+            val reused = useAsr && transcriptSegments != null
+            if (useOcr) requireModelReady(XiaomiOcrEngine.MODEL_ID)
+            videoUpdate(job, stage = "probe", percent = 5,
+                message = String.format(Locale.US, "%.1fs · %s", info.duration, effectiveMode))
+
+            val speech = Collections.synchronizedList(ArrayList<VideoSpeechSegment>())
+            val ocrFrames = Collections.synchronizedList(ArrayList<VideoOcrFrame>())
+            var languageUsed = options.language
+            var framesExtracted = 0
+            var framesKept = 0
+            var ocrDuplicates = 0
+            var ocrModelUsed = ""
+            var keptForZip: List<VideoFrame> = emptyList()
+
+            suspend fun runAsrStage() {
+                if (job.cancel) throw VideoCancelledException()
+                if (reused) {
+                    speech.addAll(VideoAnalysis.normalizeSegments(transcriptSegments!!))
+                    videoUpdate(job, stage = "asr", asrDone = true, percent = 45,
+                        message = "reused transcript (${speech.size} segments)")
+                    return
+                }
+                videoUpdate(job, stage = "asr", asrDone = false, percent = 10,
+                    message = "ASR ${options.asrModel}")
+                val segs = transcribeVideoFile(ctx, videoFile, options, job) { frac ->
+                    videoUpdate(job, stage = "asr", asrDone = false,
+                        percent = 10 + (frac * 35).toInt(),
+                        message = "ASR ${(frac * 100).toInt()}%")
+                }
+                speech.addAll(segs)
+                languageUsed = options.language
+                videoUpdate(job, stage = "asr", asrDone = true, percent = 45,
+                    message = "ASR done (${segs.size} segments)")
+                withContext(heavyDispatcher) { EngineRelease.releaseWhisper() }
+            }
+
+            suspend fun runOcrStage() {
+                if (job.cancel) throw VideoCancelledException()
+                videoUpdate(job, stage = "frames", percent = 20, message = "extracting frames")
+                val frameRes = withContext(Dispatchers.IO) {
+                    VideoAnalyzer.extractFrames(ctx, videoFile, options, workDir,
+                        cancelled = { job.cancel })
+                }
+                synchronized(warnings) { warnings.addAll(frameRes.warnings) }
+                framesExtracted = frameRes.extracted
+                videoUpdate(job, stage = "dedupe", framesTotal = framesExtracted,
+                    percent = 25, message = "deduping ${frameRes.extracted} frames")
+                val kept = if (options.dedupe) {
+                    withContext(Dispatchers.IO) {
+                        VideoAnalyzer.dedupeFrames(frameRes.frames, options.dedupeThreshold,
+                            cancelled = { job.cancel })
+                    }
+                } else frameRes.frames
+                keptForZip = kept
+                framesKept = kept.size
+                videoUpdate(job, stage = "ocr", framesTotal = kept.size, framesDone = 0,
+                    percent = 30, message = "OCR ${kept.size} unique frames")
+                withContext(heavyDispatcher) {
+                    releaseResidentForOcr()
+                    requireThermal(ctx)
+                }
+                var lastNorm = ""
+                for ((idx, frame) in kept.withIndex()) {
+                    if (job.cancel) throw VideoCancelledException()
+                    val outFile = File(workDir, "ocr_${idx}.jpg")
+                    try {
+                        withContext(Dispatchers.IO) {
+                            VideoAnalyzer.prepareOcrFrame(frame, options.ocrMaxSide, outFile)
+                        }
+                        val text = ocrBytesForVideo(ctx, outFile.readBytes(),
+                            options.language.ifBlank { "auto" }, options.ocrMaxTokens)
+                        ocrModelUsed = XiaomiOcrEngine.MODEL_ID
+                        val clean = VideoAnalysis.cleanOcrText(text)
+                        if (clean.length >= options.ocrMinChars) {
+                            val norm = clean.replace(Regex("\\s+"), " ").trim().lowercase()
+                            if (norm.isNotEmpty() && norm == lastNorm) {
+                                ocrDuplicates++
+                            } else {
+                                lastNorm = norm
+                                ocrFrames.add(VideoOcrFrame(frame.time, clean, XiaomiOcrEngine.MODEL_ID))
+                            }
+                        }
+                    } catch (e: VideoCancelledException) {
+                        throw e
+                    } catch (e: Exception) {
+                        warnings.add(String.format(Locale.US,
+                            "OCR failed at %.1fs: %s", frame.time,
+                            (e.message ?: e.javaClass.simpleName).take(200)))
+                    } finally {
+                        runCatching { outFile.delete() }
+                    }
+                    val pct = 30 + (((idx + 1) * 65) / maxOf(1, kept.size))
+                    videoUpdate(job, stage = "ocr", framesDone = idx + 1, percent = pct,
+                        message = "OCR frame ${idx + 1}/${kept.size}")
+                }
+            }
+
+            if (useAsr && useOcr) {
+                when (options.order) {
+                    "parallel" -> coroutineScope {
+                        val a = async { runAsrStage() }
+                        val b = async { runOcrStage() }
+                        a.await()
+                        b.await()
+                    }
+                    "ocr_first" -> {
+                        runOcrStage()
+                        runAsrStage()
+                    }
+                    else -> {
+                        runAsrStage()
+                        runOcrStage()
+                    }
+                }
+            } else if (useAsr) {
+                runAsrStage()
+            } else {
+                runOcrStage()
+            }
+            if (job.cancel) throw VideoCancelledException()
+            videoUpdate(job, stage = "merge", percent = 96, message = "merging transcript and screen text")
+
+            val speechList = speech.toList()
+            val ocrList = ocrFrames.toList()
+            val duration = maxOf(
+                info.duration,
+                speechList.maxOfOrNull { it.end } ?: 0.0,
+                ocrList.maxOfOrNull { it.time } ?: 0.0,
+            )
+            val merged = VideoAnalysis.mergeTimeline(speechList, ocrList, duration)
+            val screenCues = ArrayList<Triple<Double, Double, String>>()
+            for ((i, frame) in ocrList.withIndex()) {
+                val start = frame.time
+                var end = if (i + 1 < ocrList.size) ocrList[i + 1].time else duration
+                if (end <= start) end = start + 1.0
+                screenCues.add(Triple(start, end, frame.text))
+            }
+            val speechCues = speechList.map { Triple(it.start, it.end, it.text) }
+            val outputSet = options.outputs.toSet()
+            val outputs = ArrayList<Map<String, Any?>>()
+            val prefix = VideoAnalysis.safeName(originalName)
+
+            fun storeArtifact(suffix: String, ext: String, data: ByteArray, key: String) {
+                val meta = OutputStore.storeNamed(
+                    ctx, "video", "$prefix-$suffix", ext, data,
+                    mapOf("engine" to "video-analyze", "output" to key),
+                )
+                val row = LinkedHashMap<String, Any?>()
+                row.putAll(meta)
+                row["output"] = key
+                outputs.add(row)
+            }
+
+            val elapsed = ((System.currentTimeMillis() - job.startedAt) / 1000.0)
+            val stats = linkedMapOf<String, Any?>(
+                "speech_segments" to speechList.size,
+                "ocr_frames" to ocrList.size,
+                "ocr_duplicates_skipped" to ocrDuplicates,
+                "frames_extracted" to framesExtracted,
+                "frames_kept" to framesKept,
+                "elapsed" to elapsed,
+            )
+            val segmentsJson = merged.map { e ->
+                val out = linkedMapOf<String, Any?>(
+                    "start" to e.start, "end" to e.end,
+                    "speech" to e.speech, "on_screen" to e.onScreen,
+                )
+                linkedMapOf<String, Any?>(
+                    "start" to e.start, "end" to e.end,
+                    "speech" to e.speech, "on_screen" to e.onScreen,
+                    "output" to out, "source" to e.source,
+                )
+            }
+            val payload = linkedMapOf<String, Any?>(
+                "video" to linkedMapOf<String, Any?>(
+                    "name" to File(originalName).name,
+                    "duration" to duration,
+                    "fps" to info.fps, "width" to info.width, "height" to info.height,
+                    "has_video" to info.hasVideo, "has_audio" to info.hasAudio,
+                    "video_codec" to info.videoCodec, "audio_codec" to info.audioCodec,
+                    "size_bytes" to info.sizeBytes,
+                ),
+                "mode" to effectiveMode,
+                "requested_mode" to options.mode,
+                "order" to options.order,
+                "language" to languageUsed.ifBlank { options.language },
+                "asr_model" to options.asrModel,
+                "asr_reused" to reused,
+                "ocr_model" to ocrModelUsed.ifBlank { XiaomiOcrEngine.MODEL_ID },
+                "scene_threshold" to options.sceneThreshold,
+                "max_fps" to options.maxFps,
+                "dedupe" to options.dedupe,
+                "dedupe_threshold" to options.dedupeThreshold,
+                "ocr_min_chars" to options.ocrMinChars,
+                "ocr_max_side" to options.ocrMaxSide,
+                "ocr_max_tokens" to options.ocrMaxTokens,
+                "stats" to stats,
+                "warnings" to synchronized(warnings) { warnings.toList() },
+                "speech_segments" to speechCues.map {
+                    linkedMapOf<String, Any?>("start" to it.first, "end" to it.second, "text" to it.third)
+                },
+                "ocr_frames" to ocrList.map {
+                    linkedMapOf<String, Any?>(
+                        "time" to it.time, "text" to it.text,
+                        "chars" to it.text.length, "confidence" to null,
+                        "model" to it.model.ifBlank { XiaomiOcrEngine.MODEL_ID },
+                    )
+                },
+                "segments" to segmentsJson,
+            )
+            val gson = com.google.gson.GsonBuilder().setPrettyPrinting().create()
+            if ("json" in outputSet) {
+                storeArtifact("transcript", ".json", gson.toJson(payload).toByteArray(Charsets.UTF_8), "json")
+            }
+            if ("srt" in outputSet) {
+                storeArtifact("transcript", ".srt",
+                    VideoAnalysis.makeSrt(speechCues).toByteArray(Charsets.UTF_8), "srt")
+            }
+            if ("txt" in outputSet) {
+                storeArtifact("transcript", ".txt",
+                    speechCues.joinToString("\n") { it.third }.toByteArray(Charsets.UTF_8), "txt")
+            }
+            if ("md" in outputSet) {
+                storeArtifact("transcript", ".md", VideoAnalysis.renderTranscriptMd(
+                    File(originalName).nameWithoutExtension, duration, languageUsed, options.asrModel,
+                    reused, speechList).toByteArray(Charsets.UTF_8), "md")
+            }
+            if ("ocr_srt" in outputSet) {
+                storeArtifact("screen_text", ".srt",
+                    VideoAnalysis.makeSrt(screenCues).toByteArray(Charsets.UTF_8), "ocr_srt")
+            }
+            if ("ocr_md" in outputSet) {
+                storeArtifact("screen_text", ".md", VideoAnalysis.renderScreenMd(
+                    File(originalName).nameWithoutExtension, duration, ocrModelUsed, ocrList)
+                    .toByteArray(Charsets.UTF_8), "ocr_md")
+            }
+            if ("ocr_txt" in outputSet) {
+                storeArtifact("screen_text", ".txt",
+                    ocrList.joinToString("\n\n") { it.text }.toByteArray(Charsets.UTF_8), "ocr_txt")
+            }
+            val mergedMd = VideoAnalysis.renderMergedMd(
+                File(originalName).nameWithoutExtension, duration, effectiveMode, options.order,
+                options.asrModel, reused, ocrModelUsed, speechList.size, ocrList.size,
+                framesKept, synchronized(warnings) { warnings.toList() }, merged,
+            )
+            storeArtifact("merged", ".md", mergedMd.toByteArray(Charsets.UTF_8), "merged_md")
+            if ("frames_zip" in outputSet) {
+                val zipFile = File(workDir, "frames.zip")
+                withContext(Dispatchers.IO) { VideoAnalyzer.zipFrames(keptForZip, zipFile) }
+                storeArtifact("frames", ".zip", zipFile.readBytes(), "frames_zip")
+            }
+
+            val result = LinkedHashMap<String, Any?>()
+            result.putAll(payload)
+            result["stats"] = stats
+            result["outputs"] = outputs
+            result["elapsed"] = elapsed
+            job.result = result
+            job.state = "done"
+            job.stage = "done"
+            job.message = "done"
+            job.percent = 100
+            job.finishedAt = System.currentTimeMillis()
+            jobStore?.finish(job.id, "done")
+            android.util.Log.i("ApiServer",
+                "video job ${job.id} done: frames=$framesKept ocr=${ocrList.size} elapsed=${elapsed}s")
+        } catch (e: VideoCancelledException) {
+            job.state = "cancelled"
+            job.error = "cancelled"
+            job.message = "cancelled"
+            job.finishedAt = System.currentTimeMillis()
+            jobStore?.finish(job.id, "cancelled", "cancelled")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            job.state = "cancelled"
+            job.error = "cancelled"
+            job.finishedAt = System.currentTimeMillis()
+            jobStore?.finish(job.id, "cancelled", "cancelled")
+            throw e
+        } catch (e: Throwable) {
+            val msg = (e.message ?: e.javaClass.simpleName).take(300)
+            job.state = "error"
+            job.error = msg
+            job.message = msg
+            job.finishedAt = System.currentTimeMillis()
+            jobStore?.finish(job.id, "error", msg)
+            android.util.Log.e("ApiServer", "video job ${job.id} failed: $msg", e)
+        } finally {
+            runCatching { workDir.deleteRecursively() }
         }
     }
 

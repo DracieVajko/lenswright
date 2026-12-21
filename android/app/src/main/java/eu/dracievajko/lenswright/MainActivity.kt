@@ -137,7 +137,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navView: com.google.android.material.navigation.NavigationView
     private lateinit var btnMenu: MaterialButton
     private val navIds = listOf(
-        R.id.nav_overview, R.id.nav_generate, R.id.nav_transcribe,
+        R.id.nav_overview, R.id.nav_generate, R.id.nav_transcribe, R.id.nav_video,
         R.id.nav_upscale, R.id.nav_caption, R.id.nav_inpaint,
         R.id.nav_tools, R.id.nav_voice, R.id.nav_outputs, R.id.nav_models,
         R.id.nav_settings, R.id.nav_tasks,
@@ -170,6 +170,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var screenServer: View
     private lateinit var screenGenerate: View
     private lateinit var screenTranscribe: View
+    private lateinit var screenVideo: View
     private lateinit var screenUpscale: View
     private lateinit var screenCaption: View
     private lateinit var screenOutputs: View
@@ -208,6 +209,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnLlmSettings: android.widget.Button
     private lateinit var textRemoteStatus: TextView
     private var settingsReady = false
+    private var videoUri: android.net.Uri? = null
+    private var videoJobId: String = ""
+    private lateinit var btnPickVideo: MaterialButton
+    private lateinit var videoFileLabel: TextView
+    private lateinit var checkVideoAsr: android.widget.CheckBox
+    private lateinit var checkVideoOcr: android.widget.CheckBox
+    private lateinit var videoOrderGroup: android.widget.RadioGroup
+    private lateinit var spinnerVideoLang: android.widget.Spinner
+    private lateinit var btnAnalyzeVideo: MaterialButton
+    private lateinit var btnCancelVideo: MaterialButton
+    private lateinit var videoProgress: android.widget.ProgressBar
+    private lateinit var videoStatus: TextView
+    private lateinit var videoOut: TextView
     private lateinit var screenInpaint: View
     private lateinit var btnPickInpaint: MaterialButton
     private lateinit var inpaintFileLabel: TextView
@@ -431,6 +445,17 @@ class MainActivity : AppCompatActivity() {
         transcribeOut = findViewById(R.id.transcribeOut)
         transcribeProgress = findViewById(R.id.transcribeProgress)
         transcribeStatus = findViewById(R.id.transcribeStatus)
+        btnPickVideo = findViewById(R.id.btnPickVideo)
+        videoFileLabel = findViewById(R.id.videoFileLabel)
+        checkVideoAsr = findViewById(R.id.checkVideoAsr)
+        checkVideoOcr = findViewById(R.id.checkVideoOcr)
+        videoOrderGroup = findViewById(R.id.videoOrderGroup)
+        spinnerVideoLang = findViewById(R.id.spinnerVideoLang)
+        btnAnalyzeVideo = findViewById(R.id.btnAnalyzeVideo)
+        btnCancelVideo = findViewById(R.id.btnCancelVideo)
+        videoProgress = findViewById(R.id.videoProgress)
+        videoStatus = findViewById(R.id.videoStatus)
+        videoOut = findViewById(R.id.videoOut)
         consoleOut = findViewById(R.id.consoleOut)
         consoleScroll = findViewById(R.id.consoleScroll)
         btnConsoleClear = findViewById(R.id.btnConsoleClear)
@@ -503,6 +528,7 @@ class MainActivity : AppCompatActivity() {
         screenServer = findViewById(R.id.screenServer)
         screenGenerate = findViewById(R.id.screenGenerate)
         screenTranscribe = findViewById(R.id.screenTranscribe)
+        screenVideo = findViewById(R.id.screenVideo)
         screenUpscale = findViewById(R.id.screenUpscale)
         screenCaption = findViewById(R.id.screenCaption)
         screenOutputs = findViewById(R.id.screenOutputs)
@@ -594,20 +620,20 @@ class MainActivity : AppCompatActivity() {
 
         tabLabels = listOf(
             getString(R.string.tab_server), getString(R.string.tab_generate),
-            getString(R.string.tab_transcribe), getString(R.string.tab_upscale),
+            getString(R.string.tab_transcribe), "Video", getString(R.string.tab_upscale),
             getString(R.string.tab_caption), getString(R.string.tab_inpaint),
             getString(R.string.tab_tools), getString(R.string.title_voice),
             getString(R.string.tab_outputs), getString(R.string.tab_models),
             getString(R.string.tab_settings), getString(R.string.tab_tasks))
         screenList = listOf(
-            screenServer, screenGenerate, screenTranscribe,
+            screenServer, screenGenerate, screenTranscribe, screenVideo,
             screenUpscale, screenCaption, screenInpaint, screenTools, screenVoice,
             screenOutputs, screenModels, screenSettings, screenTasks,
         )
         val tabIcons = listOf(
             R.drawable.ic_tab_overview, R.drawable.ic_tab_generate,
-            R.drawable.ic_tab_transcribe, R.drawable.ic_tab_upscale,
-            R.drawable.ic_tab_caption, R.drawable.ic_tab_edit,
+            R.drawable.ic_tab_transcribe, R.drawable.ic_output_video,
+            R.drawable.ic_tab_upscale, R.drawable.ic_tab_caption, R.drawable.ic_tab_edit,
             R.drawable.ic_tab_tools, R.drawable.ic_mic,
             R.drawable.ic_tab_outputs, R.drawable.ic_tab_models,
             R.drawable.ic_tab_settings, R.drawable.ic_tab_tasks)
@@ -1851,6 +1877,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val pickVideo = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            result.data?.data?.let { uri ->
+                videoUri = uri
+                videoFileLabel.text = displayName(uri) ?: uri.toString()
+            }
+        }
+    }
+
     private val pickVoiceRef = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -2070,6 +2107,9 @@ class MainActivity : AppCompatActivity() {
         spinnerLang.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item,
             listOf("sk", "cs", "en", "de", "fr", "es", "it", "pl", "ru", "uk", "hu", "auto"))
+        spinnerVideoLang.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("sk", "cs", "en", "de", "auto"))
         spinnerOutput.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item,
             OutputChoices.labels.map { it.first })
@@ -2457,6 +2497,12 @@ class MainActivity : AppCompatActivity() {
             ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_pick_audio", "clicked")
             openDocument("*/*", "Recordings", pickAudio)
         }
+        btnPickVideo.setOnClickListener {
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_pick_video", "clicked")
+            openDocument("video/*", "Movies", pickVideo)
+        }
+        btnAnalyzeVideo.setOnClickListener { runVideoAnalyze() }
+        btnCancelVideo.setOnClickListener { cancelVideoAnalyze() }
         btnRecordAudio.setOnClickListener { toggleRecording() }
         btnPickImageCaption.setOnClickListener {
             ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_pick_caption", "clicked")
@@ -3907,6 +3953,231 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun runVideoAnalyze() {
+        val uri = videoUri
+        if (uri == null) { toast("Choose a video first"); return }
+        val asr = checkVideoAsr.isChecked
+        val ocr = checkVideoOcr.isChecked
+        if (!asr && !ocr) { toast("Enable transcript or OCR"); return }
+        val mode = if (asr && ocr) "transcript+ocr" else if (asr) "transcript" else "ocr"
+        val order = when (videoOrderGroup.checkedRadioButtonId) {
+            R.id.radioVideoOcrFirst -> "ocr_first"
+            R.id.radioVideoParallel -> "parallel"
+            else -> "asr_first"
+        }
+        val lang = spinnerVideoLang.selectedItem?.toString() ?: "sk"
+        btnAnalyzeVideo.isEnabled = false
+        btnCancelVideo.isEnabled = false
+        videoProgress.progress = 0
+        videoOut.text = ""
+        videoStatus.text = "Preparing video…"
+        val name = displayName(uri) ?: "video.mp4"
+        val ext = safeExtension(name.substringAfterLast('.', "mp4"))
+        val cacheFile = File(cacheDir, "video-${System.nanoTime()}.$ext")
+        Thread {
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    cacheFile.outputStream().use { output -> input.copyTo(output) }
+                } ?: throw IllegalStateException("cannot open selected video")
+                val fields = linkedMapOf(
+                    "mode" to mode,
+                    "order" to order,
+                    "asr_model" to "turbo",
+                    "language" to if (lang == "auto") "" else lang,
+                    "ocr_model" to "xiaomi-ocr-0",
+                    "scene_threshold" to "0.30",
+                    "max_fps" to "0.5",
+                    "dedupe" to "true",
+                    "dedupe_threshold" to "6",
+                    "ocr_min_chars" to "3",
+                    "ocr_max_side" to "960",
+                    "ocr_max_tokens" to "512",
+                )
+                handler.post { videoStatus.text = "Uploading ${name.take(40)}…" }
+                val resp = httpMultipartFile(
+                    "${activeBaseUrl()}/v1/video/analyze", fields,
+                    "file", name, "video/*", cacheFile,
+                )
+                if (resp == null) {
+                    handler.post {
+                        videoStatus.text = "Upload failed (see Console)"
+                        btnAnalyzeVideo.isEnabled = true
+                    }
+                    return@Thread
+                }
+                val j = org.json.JSONObject(resp)
+                val id = j.optString("task_id").ifBlank { j.optString("id") }
+                if (id.isBlank()) {
+                    handler.post {
+                        videoStatus.text = "Server error: ${j.optString("error", resp.take(200))}"
+                        btnAnalyzeVideo.isEnabled = true
+                    }
+                    return@Thread
+                }
+                videoJobId = id
+                handler.post {
+                    btnCancelVideo.isEnabled = true
+                    videoStatus.text = "Queued $id"
+                }
+                pollVideoJob(id)
+            } catch (e: Exception) {
+                handler.post {
+                    videoStatus.text = "error: ${e.message}"
+                    btnAnalyzeVideo.isEnabled = true
+                    btnCancelVideo.isEnabled = false
+                }
+            } finally {
+                cacheFile.delete()
+            }
+        }.start()
+    }
+
+    private fun pollVideoJob(id: String) {
+        Thread {
+            var last = ""
+            while (videoJobId == id) {
+                val text = try {
+                    val conn = URL("${activeBaseUrl()}/v1/tasks/$id").openConnection() as HttpURLConnection
+                    conn.requestMethod = "GET"
+                    conn.connectTimeout = 10_000
+                    conn.readTimeout = 30_000
+                    if (AppConfig.authToken.isNotBlank()) {
+                        conn.setRequestProperty("Authorization", "Bearer ${AppConfig.authToken}")
+                    }
+                    val code = conn.responseCode
+                    val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                        ?.bufferedReader()?.use { it.readText() } ?: ""
+                    conn.disconnect()
+                    body
+                } catch (e: Exception) {
+                    ""
+                }
+                if (text.isNotBlank()) {
+                    val j = runCatching { org.json.JSONObject(text) }.getOrNull()
+                    if (j != null) {
+                        val state = j.optString("state", "running")
+                        val stage = j.optString("stage", state)
+                        val percent = j.optInt("percent", 0)
+                        val framesDone = j.optInt("frames_done", 0)
+                        val framesTotal = j.optInt("frames_total", 0)
+                        val asrDone = j.optBoolean("asr_done", false)
+                        val detail = buildString {
+                            append("$stage $percent%")
+                            if (framesTotal > 0) append(" · frames $framesDone/$framesTotal")
+                            if (asrDone) append(" · ASR done")
+                            val msg = j.optString("message")
+                            if (msg.isNotBlank() && msg != "done") append(" · ${msg.take(80)}")
+                        }
+                        if (detail != last) {
+                            last = detail
+                            handler.post {
+                                videoProgress.progress = percent.coerceIn(0, 100)
+                                videoStatus.text = detail
+                            }
+                        }
+                        if (state == "done" || state == "error" || state == "cancelled") {
+                            val result = j.optJSONObject("result")
+                            val outputs = result?.optJSONArray("outputs") ?: j.optJSONArray("outputs")
+                            val lines = ArrayList<String>()
+                            if (result != null) {
+                                val stats = result.optJSONObject("stats")
+                                lines.add("Done: OCR frames ${stats?.optInt("ocr_frames", 0) ?: 0}" +
+                                    ", kept ${stats?.optInt("frames_kept", 0) ?: 0}" +
+                                    ", elapsed ${result.optDouble("elapsed", 0.0).let { "%.1f".format(it) }}s")
+                            }
+                            if (state != "done") {
+                                lines.add("State: $state ${j.optString("error")}".trim())
+                            }
+                            if (outputs != null) {
+                                for (i in 0 until outputs.length()) {
+                                    val o = outputs.optJSONObject(i) ?: continue
+                                    lines.add("• ${o.optString("path").ifBlank { o.optString("name") }}")
+                                }
+                            }
+                            handler.post {
+                                videoProgress.progress = if (state == "done") 100 else percent
+                                videoStatus.text = if (state == "done") "Done" else "State: $state"
+                                videoOut.text = lines.joinToString("\n")
+                                btnAnalyzeVideo.isEnabled = true
+                                btnCancelVideo.isEnabled = false
+                                refreshOutputsNative()
+                                refreshServerState()
+                            }
+                            if (videoJobId == id) videoJobId = ""
+                            return@Thread
+                        }
+                    }
+                }
+                try { Thread.sleep(2000) } catch (_: InterruptedException) { return@Thread }
+            }
+        }.start()
+    }
+
+    private fun cancelVideoAnalyze() {
+        val id = videoJobId
+        if (id.isBlank()) return
+        btnCancelVideo.isEnabled = false
+        videoStatus.text = "Cancelling…"
+        Thread {
+            httpPostBytes("${activeBaseUrl()}/v1/tasks/$id/cancel", "{}")
+        }.start()
+    }
+
+    /** Streaming multipart upload for large files (video analyze). */
+    private fun httpMultipartFile(
+        url: String,
+        fields: Map<String, String>,
+        fileField: String,
+        fileName: String,
+        mime: String,
+        file: File,
+    ): String? {
+        val started = System.currentTimeMillis()
+        httpLog("POST", url, started)
+        return try {
+            val boundary = "----LenswrightBoundary" + System.currentTimeMillis()
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 1_200_000
+            conn.doOutput = true
+            conn.setChunkedStreamingMode(256 * 1024)
+            conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            if (AppConfig.authToken.isNotBlank()) {
+                conn.setRequestProperty("Authorization", "Bearer ${AppConfig.authToken}")
+            }
+            DataOutputStream(conn.outputStream).use { out ->
+                for ((k, v) in fields) {
+                    out.writeBytes("--$boundary\r\n")
+                    out.writeBytes("Content-Disposition: form-data; name=\"$k\"\r\n\r\n")
+                    out.writeBytes("$v\r\n")
+                }
+                out.writeBytes("--$boundary\r\n")
+                out.writeBytes("Content-Disposition: form-data; name=\"$fileField\"; filename=\"$fileName\"\r\n")
+                out.writeBytes("Content-Type: $mime\r\n\r\n")
+                file.inputStream().use { input ->
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        out.write(buf, 0, n)
+                    }
+                }
+                out.writeBytes("\r\n--$boundary--\r\n")
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val resp = stream?.bufferedReader()?.use { it.readText() }
+            conn.disconnect()
+            httpLog("POST", url, started, code = code, bytes = resp?.length)
+            resp
+        } catch (e: Exception) {
+            httpLog("POST", url, started, error = e.message)
+            log("HTTP error: ${e.message}")
+            null
+        }
+    }
+
     private fun httpMultipart(
         url: String,
         fields: Map<String, String>,
@@ -4004,15 +4275,16 @@ class MainActivity : AppCompatActivity() {
             0 -> "System snapshot"
             1 -> "Generate images"
             2 -> "Transcribe audio"
-            3 -> "Upscale images"
-            4 -> "Caption images"
-            5 -> "Edit and inpaint"
-            6 -> "Tools"
-            7 -> "Voice and speech"
-            8 -> "Generated files"
-            9 -> "Installed and available models"
-            10 -> "Server role and runtime"
-            11 -> "Scheduled folder transcription"
+            3 -> "Video analysis"
+            4 -> "Upscale images"
+            5 -> "Caption images"
+            6 -> "Edit and inpaint"
+            7 -> "Tools"
+            8 -> "Voice and speech"
+            9 -> "Generated files"
+            10 -> "Installed and available models"
+            11 -> "Server role and runtime"
+            12 -> "Scheduled folder transcription"
             else -> ""
         }
         if (next === screenTasks) refreshTasks()

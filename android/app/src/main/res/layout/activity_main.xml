@@ -1544,6 +1544,179 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
+        <!-- ============ VIDEO ANALYZE ============ -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/screenVideo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:text="Video analysis"
+                    android:textColor="@color/lenswright_text"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:cardBackgroundColor="@color/lenswright_panel"
+                    app:cardCornerRadius="8dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="@color/lenswright_border"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Extract a Whisper transcript and/or on-screen OCR from a video. Runs as a background job; outputs are saved separately as transcript.* and screen_text.*."
+                            android:textColor="@color/lenswright_text"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPickVideo"
+                            style="@style/LenswrightButton.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="Choose video" />
+
+                        <TextView
+                            android:id="@+id/videoFileLabel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="No video selected"
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="11sp" />
+
+                        <CheckBox
+                            android:id="@+id/checkVideoAsr"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:checked="true"
+                            android:text="Speech transcript (Whisper)" />
+
+                        <CheckBox
+                            android:id="@+id/checkVideoOcr"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:text="Read on-screen text (OCR)" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Order"
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="11sp" />
+
+                        <RadioGroup
+                            android:id="@+id/videoOrderGroup"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <RadioButton
+                                android:id="@+id/radioVideoAsrFirst"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="Whisper first, then OCR" />
+
+                            <RadioButton
+                                android:id="@+id/radioVideoOcrFirst"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="OCR first, then Whisper" />
+
+                            <RadioButton
+                                android:id="@+id/radioVideoParallel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Parallel" />
+                        </RadioGroup>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/label_language"
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="11sp" />
+
+                        <Spinner
+                            android:id="@+id/spinnerVideoLang"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnAnalyzeVideo"
+                            style="@style/LenswrightButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="Analyze video" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnCancelVideo"
+                            style="@style/LenswrightButton.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:enabled="false"
+                            android:text="Cancel video job" />
+
+                        <ProgressBar
+                            android:id="@+id/videoProgress"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:max="100" />
+
+                        <TextView
+                            android:id="@+id/videoStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Idle"
+                            android:textColor="@color/lenswright_muted"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:id="@+id/videoOut"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:fontFamily="monospace"
+                            android:text=""
+                            android:textColor="@color/lenswright_text"
+                            android:textIsSelectable="true"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
         <!-- ============ UPSCALE ============ -->
         <androidx.core.widget.NestedScrollView
             android:id="@+id/screenUpscale"

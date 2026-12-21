@@ -28,7 +28,8 @@ heavy non-live requests to a PC server.
 | Caption / chat | SmolVLM2 via bundled llama.cpp VLM runtime when model is installed |
 | Realtime | OpenAI transcription WebSocket `/v1/realtime` |
 | Live capture | Microphone + device playback capture, separate transcript files |
-| Media tools | MediaCodec/MediaMuxer convert, trim, compress, extract |
+| Media tools | MediaCodec/MediaMuxer convert, trim, compress, extract; bundled FFmpeg executable for video frame extraction |
+| Video analysis | `POST /v1/video/analyze`: background job; standalone whisper transcript or on-screen OCR (Xiaomi-OCR-0), scene + `max_fps` frame selection, dHash + local edge dedupe, separate `transcript.*` and `screen_text.*` outputs |
 | Models | Lazy, resumable, SHA-256 checked where pinned, `.READY` manifests |
 | Catalogue | Curated Android records + verified install assets |
 | Tasks | WorkManager SAF-folder transcription, optional source deletion |
@@ -138,6 +139,9 @@ GET  /v1/models/progress/{id}
 
 POST /v1/images/generations | edits | inpaint | outpaint | upscale | caption | ocr | colorize
 POST /v1/audio/transcriptions | translations
+POST /v1/video/analyze
+GET  /v1/jobs/{id} | POST /v1/jobs/{id}/cancel
+GET  /v1/tasks/{id} | POST /v1/tasks/{id}/cancel (video analyze job status/cancel)
 POST /v1/chat/completions
 POST /v1/batch
 GET  /v1/ffmpeg/presets
@@ -152,6 +156,17 @@ confirmed JSON output list.
 
 Features that cannot run on the phone return `503` with a reason, including
 PC-only OCR models, video upscale and optional ASR engines other than whisper.cpp.
+
+Video analyze (`POST /v1/video/analyze`) accepts the same multipart fields as
+PC (`mode`, `order`, `asr_model`, `language`, `ocr_model`, `scene_threshold`,
+`max_fps`, `dedupe`, `dedupe_threshold`, `ocr_min_chars`, `ocr_max_side`,
+`ocr_max_tokens`, `output`/`outputs`, `transcript_file`, `request_id`) and
+returns `202 {task_id, state:"queued", ...}`. Poll `/v1/tasks/{id}` or
+`/v1/jobs/{id}`; cancel with `/v1/tasks/{id}/cancel` or `/v1/jobs/{id}/cancel`.
+Outputs are stored as separate `*-transcript.{json,srt,txt,md}`,
+`*-screen_text.{srt,md,txt}`, `*-merged.md` and `*-frames.zip` artifacts under
+the output store. OCR is local `xiaomi-ocr-0`; PC-only OCR model ids return an
+honest `503`.
 
 ## Local / Remote / Auto
 

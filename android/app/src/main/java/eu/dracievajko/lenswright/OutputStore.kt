@@ -47,15 +47,42 @@ object OutputStore {
         rid: String = "",
         meta: Map<String, Any?> = emptyMap(),
     ): Map<String, Any> {
-        val safeKind = if (kind in KINDS) kind else "text"
-        // Only letters, digits and dots: an extension is appended to a file
-        // name, so a crafted one must not introduce a path separator.
-        val safeExt = ext.trimStart('.')
-            .filter { it.isLetterOrDigit() || it == '.' }
-            .take(12).ifEmpty { "bin" }.let { ".$it" }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val safeRid = rid.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(24).trim('-', '_')
         val base = "$stamp-${safeRid.ifEmpty { System.currentTimeMillis().toString(36) }}"
+        return writeOutput(ctx, kind, base, ext, data, meta)
+    }
+
+    /**
+     * Write one artifact under a caller-chosen, sanitized base name. Used by
+     * multi-file jobs (video analyze) so all outputs of one video share a
+     * predictable stem instead of random timestamp names.
+     */
+    fun storeNamed(
+        ctx: Context,
+        kind: String,
+        baseName: String,
+        ext: String,
+        data: ByteArray,
+        meta: Map<String, Any?> = emptyMap(),
+    ): Map<String, Any> {
+        val safeBase = baseName.filter { it.isLetterOrDigit() || it in "._-" }
+            .trim('.', '-', '_').take(96).ifEmpty { "output" }
+        return writeOutput(ctx, kind, safeBase, ext, data, meta)
+    }
+
+    private fun writeOutput(
+        ctx: Context,
+        kind: String,
+        base: String,
+        ext: String,
+        data: ByteArray,
+        meta: Map<String, Any?>,
+    ): Map<String, Any> {
+        val safeKind = if (kind in KINDS) kind else "text"
+        val safeExt = ext.trimStart('.')
+            .filter { it.isLetterOrDigit() || it == '.' }
+            .take(12).ifEmpty { "bin" }.let { ".$it" }
         var target = File(kindDir(ctx, safeKind), "$base$safeExt")
         var n = 1
         while (target.exists()) {
@@ -64,8 +91,6 @@ object OutputStore {
         }
         target.writeBytes(data)
         if (meta.isNotEmpty()) writeMeta(ctx, safeKind, target.name, meta)
-        // Auto-publish to the public Download/Lenswright folder so the user can
-        // open the result from any file manager without a separate "Save".
         var savedToDownloads = false
         try {
             val values = ContentValues().apply {
@@ -302,6 +327,10 @@ object OutputStore {
         "wav" -> "audio/wav"
         "svg" -> "image/svg+xml"
         "txt" -> "text/plain"
+        "srt" -> "application/x-subrip"
+        "md" -> "text/markdown"
+        "json" -> "application/json"
+        "zip" -> "application/zip"
         else -> "application/octet-stream"
     }
 }

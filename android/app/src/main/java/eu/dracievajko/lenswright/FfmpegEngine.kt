@@ -50,7 +50,12 @@ object FfmpegEngine {
     }
 
     /** Run ffmpeg or return null when no binary is available. */
-    fun run(ctx: Context, args: List<String>, timeoutMs: Long = TIMEOUT_MS): FfmpegResult? {
+    fun run(
+        ctx: Context,
+        args: List<String>,
+        timeoutMs: Long = TIMEOUT_MS,
+        cancelled: () -> Boolean = { false },
+    ): FfmpegResult? {
         val bin = binary(ctx) ?: return null
         val process = try {
             ProcessBuilder(buildCommand(bin, args))
@@ -72,12 +77,32 @@ object FfmpegEngine {
             }
         }
         reader.start()
-        val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
-        if (!finished) process.destroyForcibly()
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var cancelledFlag = false
+        while (process.isAlive && System.currentTimeMillis() < deadline) {
+            if (cancelled()) {
+                cancelledFlag = true
+                process.destroyForcibly()
+                break
+            }
+            try {
+                process.waitFor(150, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                process.destroyForcibly()
+                break
+            }
+        }
+        val finished = if (cancelledFlag) false else process.waitFor(2, TimeUnit.SECONDS)
+        if (!finished && process.isAlive) process.destroyForcibly()
         reader.join(2000)
         return FfmpegResult(
-            if (finished) process.exitValue() else -1,
-            output.toString() + if (finished) "" else "\nffmpeg timed out after ${timeoutMs / 1000}s",
+            if (finished && !cancelledFlag) process.exitValue() else -1,
+            output.toString() + when {
+                cancelledFlag -> "\nffmpeg cancelled"
+                !finished -> "\nffmpeg timed out after ${timeoutMs / 1000}s"
+                else -> ""
+            },
         )
     }
 }

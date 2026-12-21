@@ -47,6 +47,16 @@ object AudioDecoder {
         }
     }
 
+    /** Decode an already-saved audio/video file to 16 kHz mono PCM floats. */
+    fun decodeFileToPcmFloats(file: File): FloatArray {
+        if (!file.isFile || file.length() == 0L) {
+            lastError = "empty or missing file"
+            return FloatArray(0)
+        }
+        lastError = ""
+        return decodeFileWithMediaCodec(file)
+    }
+
     private fun isWavFormat(bytes: ByteArray): Boolean {
         if (bytes.size < 12) return false
         val riff = String(bytes, 0, 4)

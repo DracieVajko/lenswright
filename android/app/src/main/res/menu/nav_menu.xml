@@ -4,6 +4,7 @@
         <item android:id="@+id/nav_overview" android:icon="@drawable/ic_tab_overview" android:title="@string/tab_server" />
         <item android:id="@+id/nav_generate" android:icon="@drawable/ic_tab_generate" android:title="@string/tab_generate" />
         <item android:id="@+id/nav_transcribe" android:icon="@drawable/ic_tab_transcribe" android:title="@string/tab_transcribe" />
+        <item android:id="@+id/nav_video" android:icon="@drawable/ic_output_video" android:title="Video" />
         <item android:id="@+id/nav_upscale" android:icon="@drawable/ic_tab_upscale" android:title="@string/tab_upscale" />
         <item android:id="@+id/nav_caption" android:icon="@drawable/ic_tab_caption" android:title="@string/tab_caption" />
         <item android:id="@+id/nav_inpaint" android:icon="@drawable/ic_tab_edit" android:title="@string/tab_inpaint" />
