@@ -4,6 +4,7 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class FfmpegEngineTest {
@@ -23,6 +24,10 @@ class FfmpegEngineTest {
     fun `executable check rejects missing files`() {
         val tmp = File.createTempFile("ffmpeg", ".bin")
         tmp.deleteOnExit()
+        // createTempFile makes a non-executable file on POSIX; set the bit so
+        // the check is real on Linux CI instead of passing by accident on Windows.
+        tmp.setExecutable(true)
+        assumeTrue("filesystem does not honour the execute bit", tmp.canExecute())
         assertTrue(FfmpegEngine.isExecutableFile(tmp))
         assertFalse(FfmpegEngine.isExecutableFile(File(tmp.parentFile, "does-not-exist-bin")))
         assertFalse(FfmpegEngine.isExecutableFile(null))
