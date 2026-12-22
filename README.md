@@ -29,6 +29,13 @@ python shared/tools/parity_check.py --pc <lenswright-pc> --android .
 Declared PC-only routes answer an honest `503` with the shared reason (see
 `shared/protocol/API-CONTRACT.md`); undeclared drift fails the check.
 
+## Blender / 3D on Android
+
+Blender is a desktop application, so the Android server cannot run it. When a
+PC server is configured, `/v1/blender/*` and `/v1/3d/formats` are forwarded to
+it; otherwise they answer an honest `503` with that reason. The shared
+`skills/3d-cad` skill documents the CAD/3D workflow and supported formats.
+
 ## Install footprint
 
 Release builds are bare: no model weights and (with `-PlwCleanBase=true`) no

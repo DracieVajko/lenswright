@@ -23,6 +23,7 @@ import io.ktor.websocket.readText
 import io.ktor.server.request.receive
 import io.ktor.server.request.contentType
 import io.ktor.server.request.path
+import io.ktor.server.request.uri
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.request.receiveText
@@ -1294,6 +1295,23 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 } catch (e: Exception) {
                     call.respond(HttpStatusCode.BadGateway, jsonOf("error" to "runtime download failed: ${e.message}"))
                 }
+            }
+            // Blender runs on the PC: forward when a PC server is set, else 503.
+            get("/v1/blender/status") { call.forwardBlender("GET", call.request.uri) }
+            get("/v1/blender/scene") { call.forwardBlender("GET", call.request.uri) }
+            get("/v1/blender/objects") { call.forwardBlender("GET", call.request.uri) }
+            get("/v1/3d/formats") { call.forwardBlender("GET", call.request.uri) }
+            post("/v1/blender/execute") {
+                call.forwardBlender("POST", "/v1/blender/execute", call.receiveText())
+            }
+            post("/v1/blender/screenshot") {
+                call.forwardBlender("POST", "/v1/blender/screenshot", call.receiveText())
+            }
+            post("/v1/blender/import") {
+                call.forwardBlender("POST", "/v1/blender/import", call.receiveText())
+            }
+            post("/v1/blender/export") {
+                call.forwardBlender("POST", "/v1/blender/export", call.receiveText())
             }
             get("/v1/models/find") {
                 val q = call.request.queryParameters["q"] ?: ""
@@ -3170,6 +3188,31 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
             }
         }
+    }
+
+    private suspend fun io.ktor.server.application.ApplicationCall.forwardBlender(
+        method: String,
+        path: String,
+        body: String? = null,
+        timeoutMs: Int = 120_000,
+    ) {
+        val base = AppConfig.activeBaseUrl()
+        val pc = BlenderProxy.target(base)
+        if (pc == null) {
+            respond(
+                HttpStatusCode.ServiceUnavailable,
+                jsonOf(
+                    "error" to "Blender runs on the PC",
+                    "detail" to "This Android server cannot run Blender. Configure a PC server in Settings, or use the PC Lenswright server.",
+                ))
+            return
+        }
+        val (code, text) = BlenderProxy.forward(pc, method, path, body, timeoutMs)
+        if (code == 0) {
+            respond(HttpStatusCode.BadGateway, jsonOf("error" to "PC server unreachable"))
+            return
+        }
+        respondText(text, status = HttpStatusCode.fromValue(code), contentType = ContentType.Application.Json)
     }
 
     private fun voicesFile() = File(appContext!!.filesDir, "voices.json")
