@@ -68,4 +68,6 @@
     <string name="title_clone_voice">Klonuj głos</string>
     <string name="clone_hint">Używa krótkiego nagrania referencyjnego. Klonowanie wymaga środowiska zero-shot TTS; ta wersja ma tylko głosy systemowe.</string>
     <string name="btn_clone_voice">Wybierz nagranie i klonuj</string>
+    <string name="nav_more">Więcej</string>
+    <string name="nav_all_screens">Wszystkie ekrany</string>
 </resources>

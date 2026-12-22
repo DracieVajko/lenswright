@@ -63,4 +63,6 @@
     <string name="title_clone_voice">Stimme klonen</string>
     <string name="clone_hint">Nutzt eine kurze Referenzaufnahme. Klonen braucht eine Zero-Shot-TTS-Laufzeit; dieser Build hat nur Systemstimmen.</string>
     <string name="btn_clone_voice">Referenz wählen und klonen</string>
+    <string name="nav_more">Mehr</string>
+    <string name="nav_all_screens">Alle Bildschirme</string>
 </resources>

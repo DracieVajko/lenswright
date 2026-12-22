@@ -68,4 +68,6 @@
     <string name="title_clone_voice">Cloner la voix</string>
     <string name="clone_hint">Utilise un court enregistrement de référence. Le clonage exige un runtime TTS zero-shot ; cette version n’a que les voix système.</string>
     <string name="btn_clone_voice">Choisir une référence et cloner</string>
+    <string name="nav_more">Plus</string>
+    <string name="nav_all_screens">Tous les écrans</string>
 </resources>

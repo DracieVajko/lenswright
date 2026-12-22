@@ -2614,7 +2614,19 @@
         </androidx.core.widget.NestedScrollView>
     </FrameLayout>
 
-    <!-- Bottom Nav (kept for tab state; navigation is the sidebar drawer) -->
+    <!-- Primary navigation: five destinations, the rest live in the More sheet. -->
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/lenswright_panel"
+        app:itemIconTint="@color/bottom_nav_item"
+        app:itemTextColor="@color/bottom_nav_item"
+        app:itemRippleColor="@color/lenswright_chip_bg"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav" />
+
+    <!-- Legacy tab strip: kept hidden for tab-state compatibility. -->
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

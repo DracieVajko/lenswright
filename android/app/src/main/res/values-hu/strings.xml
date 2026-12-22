@@ -68,4 +68,6 @@
     <string name="title_clone_voice">Hang klónozása</string>
     <string name="clone_hint">Rövid referenciafelvételt használ. A klónozáshoz zero-shot TTS futtatókörnyezet kell; ez a build csak rendszerhangokat tartalmaz.</string>
     <string name="btn_clone_voice">Referencia kiválasztása és klónozás</string>
+    <string name="nav_more">Több</string>
+    <string name="nav_all_screens">Minden képernyő</string>
 </resources>

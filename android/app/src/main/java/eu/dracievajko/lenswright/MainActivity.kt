@@ -133,6 +133,8 @@ class MainActivity : AppCompatActivity() {
     private var pendingLiveStart: Boolean = false
     // navigation + screen refs
     private lateinit var tabBar: android.widget.LinearLayout
+    private lateinit var bottomNav: com.google.android.material.bottomnavigation.BottomNavigationView
+    private var syncingBottomNav = false
     private lateinit var drawer: androidx.drawerlayout.widget.DrawerLayout
     private lateinit var navView: com.google.android.material.navigation.NavigationView
     private lateinit var btnMenu: MaterialButton
@@ -496,12 +498,27 @@ class MainActivity : AppCompatActivity() {
         liveTailDevice = findViewById(R.id.liveTailDevice)
         btnLiveOutputs = findViewById(R.id.btnLiveOutputs)
         tabBar = findViewById(R.id.tabBar)
+        bottomNav = findViewById(R.id.bottomNav)
         drawer = findViewById(R.id.drawerRoot)
         navView = findViewById(R.id.navView)
+        // The 13-item drawer is retired in favour of the five-item bottom bar
+        // plus the More sheet; keep the view for state compatibility only.
+        drawer.setDrawerLockMode(androidx.drawerlayout.widget.DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
         btnMenu = findViewById(R.id.btnMenu)
         btnMenu.setOnClickListener {
-            drawer.openDrawer(androidx.core.view.GravityCompat.START)
-            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_menu", "opened navigation drawer")
+            showNavSheet()
+            ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_menu", "opened the More sheet")
+        }
+        bottomNav.setOnItemSelectedListener { item ->
+            if (syncingBottomNav) return@setOnItemSelectedListener true
+            val target = NavModel.screenFor(item.itemId)
+            if (target == null) {
+                showNavSheet()
+                false
+            } else {
+                selectTab(target)
+                true
+            }
         }
         findViewById<MaterialButton>(R.id.btnRefresh).setOnClickListener {
             ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_refresh", "clicked")
@@ -4290,6 +4307,12 @@ class MainActivity : AppCompatActivity() {
         }
         if (next === screenTasks) refreshTasks()
         if (next === screenOutputs) refreshOutputsNative()
+        val navItem = NavModel.bottomItemFor(safe)
+        if (::bottomNav.isInitialized && !syncingBottomNav && bottomNav.selectedItemId != navItem) {
+            syncingBottomNav = true
+            bottomNav.selectedItemId = navItem
+            syncingBottomNav = false
+        }
         for ((i, b) in tabButtons.withIndex()) {
             val selected = i == safe
             val bg = androidx.core.content.ContextCompat.getColor(
@@ -4311,6 +4334,36 @@ class MainActivity : AppCompatActivity() {
                 (tabBar.parent as? android.widget.HorizontalScrollView)?.smoothScrollTo(target, 0)
             }
         }
+    }
+
+    /** Bottom sheet listing every workspace, grouped by nothing but order. */
+    private fun showNavSheet() {
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(8), dp(10), dp(8), dp(18))
+        }
+        container.addView(android.widget.TextView(this).apply {
+            text = getString(R.string.nav_all_screens)
+            setTextColor(getColor(R.color.lenswright_muted))
+            textSize = 12f
+            setPadding(dp(16), dp(4), dp(16), dp(8))
+        })
+        tabLabels.forEachIndexed { index, label ->
+            container.addView(android.widget.TextView(this).apply {
+                text = label
+                textSize = 15f
+                setTextColor(getColor(R.color.lenswright_text))
+                setPadding(dp(16), dp(13), dp(16), dp(13))
+                isClickable = true
+                setOnClickListener {
+                    selectTab(index)
+                    sheet.dismiss()
+                }
+            })
+        }
+        sheet.setContentView(container)
+        sheet.show()
     }
 
     // ---------- log ----------

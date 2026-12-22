@@ -133,4 +133,6 @@
     <string name="title_clone_voice">Clone voice</string>
     <string name="clone_hint">Uses a short reference recording. Cloning needs a zero-shot TTS runtime; this build has system voices only.</string>
     <string name="btn_clone_voice">Choose reference &amp; clone</string>
+    <string name="nav_more">More</string>
+    <string name="nav_all_screens">All screens</string>
 </resources>

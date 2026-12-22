@@ -63,4 +63,6 @@
     <string name="title_clone_voice">Klonovať hlas</string>
     <string name="clone_hint">Použije krátku referenčnú nahrávku. Klonovanie potrebuje zero-shot TTS runtime; tento build má len systémové hlasy.</string>
     <string name="btn_clone_voice">Vybrať nahrávku a klonovať</string>
+    <string name="nav_more">Viac</string>
+    <string name="nav_all_screens">Všetky obrazovky</string>
 </resources>

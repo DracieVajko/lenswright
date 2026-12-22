@@ -68,4 +68,6 @@
     <string name="title_clone_voice">Клонувати голос</string>
     <string name="clone_hint">Використовує короткий еталонний запис. Клонування потребує zero-shot TTS середовища; ця збірка має лише системні голоси.</string>
     <string name="btn_clone_voice">Вибрати запис і клонувати</string>
+    <string name="nav_more">Ще</string>
+    <string name="nav_all_screens">Усі екрани</string>
 </resources>

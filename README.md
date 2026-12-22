@@ -14,6 +14,15 @@ and a reason instead of fake output.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+## Navigation and theme
+
+The app uses a five-item bottom bar: **Home, Create, Media, Tools, More**.
+More opens a sheet with all 13 workspaces (Overview, Generate, Transcribe,
+Video, Upscale, Caption, Edit + Inpaint, Tools + 3D, Voice, Outputs, Models,
+Settings, Tasks). The old 13-item drawer and horizontal tab strip are retired
+(kept hidden for state compatibility). The palette is dark-first: ink surfaces,
+amber accent, cyan and green status colors.
+
 ## Shared protocol and parity
 
 `shared/` carries the API/IPC contract, the parity allowlist and the check

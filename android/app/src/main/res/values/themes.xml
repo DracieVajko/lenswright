@@ -7,8 +7,15 @@
         <item name="colorSecondary">@color/lenswright_green</item>
         <item name="android:statusBarColor">@color/lenswright_chrome</item>
         <item name="android:navigationBarColor">@color/lenswright_chrome</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowBackground">@color/lenswright_bg</item>
         <item name="android:colorControlNormal">@color/lenswright_text</item>
+        <item name="colorOnPrimary">@color/lenswright_accent_on</item>
+        <item name="colorSurface">@color/lenswright_panel</item>
+        <item name="colorOnSurface">@color/lenswright_text</item>
+        <item name="colorOnSecondary">@color/lenswright_accent_on</item>
         <item name="materialButtonStyle">@style/LenswrightButton</item>
         <item name="materialCardViewStyle">@style/LenswrightCard</item>
         <item name="android:fontFamily">sans-serif</item>
