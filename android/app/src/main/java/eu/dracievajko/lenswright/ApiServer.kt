@@ -493,15 +493,15 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
     }
 
     fun start(wait: Boolean = false): CIOApplicationEngine {
-// Explicit 0.0.0.0: the default bind may be IPv6-only ([::]), which adb forward
-// (IPv4 127.0.0.1) cannot reach — requests then hang/500.
+// Loopback unless a bearer token is configured (ApiBind): an open API on
+        // 0.0.0.0 would let any LAN device run inference or code surfaces.
         val interrupted = jobStore?.markInterrupted() ?: 0
         if (interrupted > 0) {
             ConsoleLogger.log(
                 ConsoleLogger.Level.WARN, "jobs",
                 "$interrupted running job(s) marked interrupted after restart")
         }
-        val eng = embeddedServer(CIO, host = "0.0.0.0", port = SERVER_PORT) { module() }
+        val eng = embeddedServer(CIO, host = ApiBind.hostFor(AppConfig.authToken), port = SERVER_PORT) { module() }
         engine = eng
         eng.start(wait = wait)
         return eng
