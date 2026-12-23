@@ -222,3 +222,11 @@ models. No device claim is made without an actual run.
 ## Licence
 
 MIT. Model weights and third-party runtimes keep their own licences.
+
+## Showcase
+
+![Lenswright Android showcase](docs/showcase/showcase-android.gif)
+
+The phone frames are the OpenDesign preview of the Android UI; a live device
+screenshot was not possible while the connected phone was `unauthorized`.
+Every surface is documented in [docs/UI.md](docs/UI.md).
