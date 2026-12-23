@@ -633,8 +633,8 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             if (token.isNotEmpty()) {
                 val path = call.request.path()
                 if (path != "/health" && path != "/healthz") {
-                    val auth = call.request.headers["Authorization"] ?: ""
-                    val ok = auth == "Bearer $token"
+                    val auth = call.request.headers["Authorization"]
+                    val ok = AuthCheck.matches(auth, token)
                     if (!ok) {
                         call.respond(HttpStatusCode.Unauthorized, jsonOf("error" to "unauthorized"))
                         finish()
