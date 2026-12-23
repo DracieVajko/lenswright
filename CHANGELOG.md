@@ -56,7 +56,7 @@
   package no longer matches the app id, `adb` component paths in `tests/` and
   `tools/` now spell the full class name
   (`eu.odysseus.diffusion/eu.dracievajko.lenswright.MainActivity`).
-- **GitHub:** repository is now `DracieVajko/lenswright`.
+- **GitHub:** repository is now `DracieVajko/lenswright-android`.
 
 ## 0.7.0 (2026-10-27) — Lenswright
 

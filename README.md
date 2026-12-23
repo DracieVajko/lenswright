@@ -8,9 +8,11 @@ The app runs fully on the device (offline after models are downloaded), never
 bundles model weights, and answers unsupported features with an honest `503`
 and a reason instead of fake output.
 
-> **PC edition:** the PC server and WebUI were split out into the standalone
-> public repository [DracieVajko/lenswright-pc](https://github.com/DracieVajko/lenswright-pc).
-> This repository now focuses on the Android app.
+**Repository:** `DracieVajko/lenswright-android` · **PC edition:**
+[DracieVajko/lenswright-pc](https://github.com/DracieVajko/lenswright-pc).
+
+> This repository is the Android app only. The PC server, native desktop app
+> and WebUI live in the separate `lenswright-pc` repository.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -94,7 +96,7 @@ downloaded on demand from the runtime catalog / model catalogue. See
 ### Prebuilt APK (recommended)
 
 Download the latest signed APK from
-[GitHub Releases](https://github.com/DracieVajko/lenswright/releases):
+[GitHub Releases](https://github.com/DracieVajko/lenswright-android/releases):
 
 ```text
 Lenswright-0.9.2-android.apk

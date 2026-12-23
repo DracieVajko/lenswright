@@ -18,7 +18,7 @@
       "files": [
         {
           "name": "libsd.so",
-          "url": "https://github.com/DracieVajko/lenswright/releases/download/runtime-v1/libsd.so",
+          "url": "https://github.com/DracieVajko/lenswright-android/releases/download/runtime-v1/libsd.so",
           "sha256": "f25b78f0e700633f546d9d4145f9b1726a14b6d902cfc39ef692ef96f08818f1",
           "size_bytes": 51470120
         }
@@ -38,7 +38,7 @@
       "files": [
         {
           "name": "libffmpeg.so",
-          "url": "https://github.com/DracieVajko/lenswright/releases/download/runtime-v1/libffmpeg.so",
+          "url": "https://github.com/DracieVajko/lenswright-android/releases/download/runtime-v1/libffmpeg.so",
           "sha256": "480defd776199b5434008565974de5bf99822371c3cd9c1f130fda2c57de6439",
           "size_bytes": 15520320
         }
@@ -59,13 +59,13 @@
       "files": [
         {
           "name": "libllamomni.so",
-          "url": "https://github.com/DracieVajko/lenswright/releases/download/runtime-v1/libllamomni.so",
+          "url": "https://github.com/DracieVajko/lenswright-android/releases/download/runtime-v1/libllamomni.so",
           "sha256": "77c1458c9108848740be5c8dd52f7a4cc4aa4069f720d5cdd04b8615ba848ad7",
           "size_bytes": 7345320
         },
         {
           "name": "liblwllama.so",
-          "url": "https://github.com/DracieVajko/lenswright/releases/download/runtime-v1/liblwllama.so",
+          "url": "https://github.com/DracieVajko/lenswright-android/releases/download/runtime-v1/liblwllama.so",
           "sha256": "473ead9d12539758ee247cd238fde5c40fb65ac545ccc125e6f809e3cc5bdb47",
           "size_bytes": 7605072
         }
@@ -85,7 +85,7 @@
       "files": [
         {
           "name": "liblw_native.so",
-          "url": "https://github.com/DracieVajko/lenswright/releases/download/runtime-v1/liblw_native.so",
+          "url": "https://github.com/DracieVajko/lenswright-android/releases/download/runtime-v1/liblw_native.so",
           "sha256": "a0e82a8833b198ee3c4f22c0af3167d291689a52ca560cec7c96348888b2f764",
           "size_bytes": 2081680
         }
