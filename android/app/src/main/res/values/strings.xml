@@ -27,7 +27,7 @@
     <string name="btn_upscale">Upscale</string>
     <string name="btn_colorize">Colorize (DeOldify)</string>
     <string name="btn_caption">Caption</string>
-    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="btn_ocr">OCR (choose model)</string>
     <string name="btn_inpaint">Inpaint masked area</string>
     <string name="btn_save_image">Save image</string>
     <string name="btn_save_transcript">Save transcript</string>
@@ -129,9 +129,10 @@
     <string name="title_voice">Voice</string>
     <string name="label_text_to_speak">Text to speak</string>
     <string name="label_emotion">Emotion</string>
+    <string name="label_voice">Voice</string>
     <string name="btn_generate_speech">Generate speech</string>
     <string name="title_clone_voice">Clone voice</string>
-    <string name="clone_hint">Uses a short reference recording. Cloning needs a zero-shot TTS runtime; this build has system voices only.</string>
+    <string name="clone_hint">Clone a voice from a short English reference clip. Install the ZipVoice clone model (Models → Text-to-speech) first; the reference is transcribed automatically.</string>
     <string name="btn_clone_voice">Choose reference &amp; clone</string>
     <string name="nav_more">More</string>
     <string name="nav_all_screens">All screens</string>

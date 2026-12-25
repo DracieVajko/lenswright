@@ -33,8 +33,8 @@ data class EmotionPreset(val id: String, val label: String, val applies: String)
 
 /**
  * Voice profiles and emotion presets. Reference audio is local user data and
- * is never logged or exported. Cloning itself needs a bundled runtime; until
- * then the API answers honestly instead of returning fixed-voice audio.
+ * is never logged or exported. Cloning needs the ZipVoice model; without it
+ * the API answers honestly instead of returning fixed-voice audio.
  */
 object VoiceProfiles {
     val emotions = listOf(
@@ -47,6 +47,34 @@ object VoiceProfiles {
         EmotionPreset("angry", "Angry", "speed_pitch"),
         EmotionPreset("whisper", "Whisper", "unsupported"),
     )
+
+    /** Speech-rate multiplier of an emotion preset; 1 when it has none. */
+    fun speedFactor(emotion: String): Float = when (emotion.trim().lowercase()) {
+        "warm" -> 0.96f
+        "cheerful" -> 1.10f
+        "calm" -> 0.90f
+        "serious" -> 0.95f
+        "sad" -> 0.86f
+        "angry" -> 1.12f
+        else -> 1.0f
+    }
+
+    /** Pitch multiplier of an emotion preset (system voice only). */
+    fun pitchFactor(emotion: String): Float = when (emotion.trim().lowercase()) {
+        "warm" -> 0.97f
+        "cheerful" -> 1.08f
+        "calm" -> 0.93f
+        "serious" -> 0.93f
+        "sad" -> 0.88f
+        "angry" -> 1.06f
+        else -> 1.0f
+    }
+
+    /** Whether the requested emotion changes the speech; false for unknown ones. */
+    fun isApplied(emotion: String): Boolean {
+        val wanted = emotion.trim().lowercase()
+        return emotions.any { it.id == wanted && it.applies != "unsupported" }
+    }
 
     fun valid(name: String, language: String, consent: Boolean): Boolean =
         name.isNotBlank() && language.isNotBlank() && consent

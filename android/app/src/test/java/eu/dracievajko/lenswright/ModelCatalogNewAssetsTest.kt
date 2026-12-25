@@ -38,6 +38,19 @@ class ModelCatalogNewAssetsTest {
     }
 
     @Test
+    fun ocrSpeechAndUpscaylFilesCannotChangeUpstreamUnnoticed() {
+        val upscaylCommit = Regex("raw\\.githubusercontent\\.com/upscayl/upscayl/[0-9a-f]{40}/")
+        val assets = ModelCatalog.assets.filter {
+            it.id.startsWith("pp-ocrv5") || it.id.startsWith("upscayl-") || it.kind == "tts"
+        }
+        assertEquals(12, assets.size)
+        for (file in assets.flatMap { it.files }) {
+            val pinned = file.sha256.length == 64 || upscaylCommit.containsMatchIn(file.url)
+            assertTrue("${file.url} is not pinned", pinned)
+        }
+    }
+
+    @Test
     fun liquidFusionHasTwoFilesAndNoRuntimeClaim() {
         val asset = ModelCatalog.find("liquid-fusion-vl-2b")!!
         assertEquals(2, asset.files.size)

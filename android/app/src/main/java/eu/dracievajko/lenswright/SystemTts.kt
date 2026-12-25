@@ -22,6 +22,7 @@ object SystemTts {
         text: String,
         localeCode: String = "sk",
         speed: Float = 1.0f,
+        pitch: Float = 1.0f,
         timeoutSeconds: Long = 120L,
     ): ByteArray? {
         lastError = ""
@@ -50,6 +51,7 @@ object SystemTts {
             }
             tts.language = locale
             tts.setSpeechRate(speed.coerceIn(0.5f, 2.0f))
+            try { tts.setPitch(pitch.coerceIn(0.5f, 2.0f)) } catch (_: Exception) { /* cleanup */ }
             val outFile = File(ctx.cacheDir, "lenswright_tts_${System.nanoTime()}.wav")
             val synthLatch = CountDownLatch(1)
             var synthOk = false

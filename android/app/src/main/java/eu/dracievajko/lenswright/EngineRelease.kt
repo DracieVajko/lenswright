@@ -29,6 +29,8 @@ object EngineRelease {
 
     fun releaseColorize() = NativeLock.withLock { ColorizeEngine.release() }
 
+    fun releaseTts() = NativeLock.withLock { SherpaTtsEngine.release() }
+
     /** Release every loaded engine. Used by watchdog/idle unload and settings reset. */
     fun releaseAll() {
         releaseLcm()
@@ -36,6 +38,7 @@ object EngineRelease {
         releaseVlm()
         releaseWhisper()
         releaseColorize()
+        releaseTts()
     }
 
     /** Release engines for a specific kind, keeping others loaded. */
@@ -45,6 +48,7 @@ object EngineRelease {
             "audio" -> releaseWhisper()
             "vlm" -> releaseVlm()
             "colorize" -> releaseColorize()
+            "tts" -> releaseTts()
             else -> { /* no-op */ }
         }
     }

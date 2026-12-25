@@ -66,7 +66,7 @@ downloaded on demand from the runtime catalog / model catalogue. See
   delete-source-after-success.
 - **Recording:** AAC quality presets (spare / standard / high) with a safe
   fallback.
-- **OCR:** Xiaomi-OCR-0 (LiteRT-LM), PP-OCRv6 Tiny/Small and PP-OCRv3/v4 Medium (ncnn), Surya OCR, EasyOCR, Google ML Kit and Tesseract 5 - pick the size that fits the phone.
+- **OCR:** Xiaomi-OCR-0 (LiteRT-LM), Baidu PP-OCRv5 Latin, Cyrillic and Chinese (ONNX Runtime) - pick the size that fits the phone.
 - **Caption / chat:** SmolVLM2 through the bundled llama.cpp VLM runtime when the
   model is installed.
 - **Realtime and live capture:** OpenAI transcription WebSocket, microphone and
@@ -134,6 +134,7 @@ Native sources, when missing:
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/fetch_third_party.ps1
 powershell -ExecutionPolicy Bypass -File tools/fetch_ncnn.ps1
+powershell -ExecutionPolicy Bypass -File tools/fetch_sherpa_onnx.ps1
 ```
 
 ## First run

@@ -127,6 +127,9 @@ class TaskWorker(
             return RunOutcome("error: model '${task.modelId}' is not installed")
         }
         val asset = downloader.findAsset(task.modelId)
+        if (asset?.runsOnDevice == false) {
+            return RunOutcome("error: model '${task.modelId}' cannot run on this phone yet")
+        }
         val dir = downloader.modelDir(task.modelId)
         val weights = dir.walkTopDown().firstOrNull { f ->
             f.isFile && SD_WEIGHT_EXTENSIONS.any { f.name.endsWith(it, ignoreCase = true) }

@@ -16,6 +16,17 @@ class VoiceProfileTest {
     }
 
     @Test
+    fun `an emotion counts as applied only when it changes the speech`() {
+        for (preset in VoiceProfiles.emotions.filter { it.applies == "speed_pitch" }) {
+            assertTrue(preset.id, VoiceProfiles.isApplied(preset.id))
+            assertTrue(preset.id, VoiceProfiles.speedFactor(preset.id) != 1f)
+            assertTrue(preset.id, VoiceProfiles.pitchFactor(preset.id) != 1f)
+        }
+        assertEquals(false, VoiceProfiles.isApplied("whisper"))
+        assertEquals(false, VoiceProfiles.isApplied("no-such-emotion"))
+    }
+
+    @Test
     fun `emotion presets say what is actually applied`() {
         val byId = VoiceProfiles.emotions.associateBy { it.id }
         assertEquals("backend", byId["neutral"]!!.applies)

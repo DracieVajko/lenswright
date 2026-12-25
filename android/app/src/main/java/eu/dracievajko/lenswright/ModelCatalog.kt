@@ -56,6 +56,10 @@ data class ModelAsset(
 }
 
 object ModelCatalog {
+    private const val Z_IMAGE_NOTE =
+        "runtime_pending: these are the diffusion weights only. Z-Image also needs the Qwen3-4B " +
+            "text encoder and the FLUX VAE, so it cannot generate images on the phone yet."
+
     private const val WHISPER = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main"
 
     private fun ggml(name: String, sizeMb: Long, sha: String = ""): ModelFile =
@@ -159,35 +163,14 @@ object ModelCatalog {
     )
 
     /**
-* LCM-Dreamshaper v7 INT8 ONNX (the repo is a directory, hence the explicit
-* file list). The UNet graph is small; weights live in an external .data file —
-* both must be downloaded.
+     * LCM-Dreamshaper v7 ONNX (full precision — the community INT8 quantisation
+     * of the UNet produced garbage images, so it was removed from the catalog).
+     * Verified on device: 4 steps generate a correct image.
      */
     private val image: List<ModelAsset> = listOf(
-        ModelAsset(
-            id = "lcm-dreamshaper-int8-onnx", kind = "image", engine = "onnxruntime",
-            label = "LCM-Dreamshaper v7 INT8 ONNX — 1.6 GB, 4 steps",
-            files = listOf(
-                ModelFile("unet/model.onnx",
-                    "https://huggingface.co/latentdivergence/lcm-dreamshaper-int8-onnx/resolve/main/unet/model.onnx", 3, "2a7bcf42bd6a53afe44566aa6be59b7ce104d46dfdb5a49e3bc5b5be70f62b1c"),
-                ModelFile("unet/model_int8.onnx.data",
-                    "https://huggingface.co/latentdivergence/lcm-dreamshaper-int8-onnx/resolve/main/unet/model_int8.onnx.data", 821, "5e254ceb35b79da4ec472c282456110073e7af31a8224691af870b8f0134e4c1"),
-                ModelFile("text_encoder/model.onnx",
-                    "https://huggingface.co/latentdivergence/lcm-dreamshaper-int8-onnx/resolve/main/text_encoder/model.onnx", 470, "fefe95eab6542e5fb7642b3f592489176836cc3fd49196b924a63760602c8c4a"),
-                ModelFile("vae_decoder/model.onnx",
-                    "https://huggingface.co/latentdivergence/lcm-dreamshaper-int8-onnx/resolve/main/vae_decoder/model.onnx", 189, "ec5298d7bfa592d492d36b42d17f794fcdb9175e2aac366956d40f3f38d13ca1"),
-                ModelFile("vae_encoder/model.onnx",
-                    "https://huggingface.co/latentdivergence/lcm-dreamshaper-int8-onnx/resolve/main/vae_encoder/model.onnx", 130, "268d4398021d7bc91e91c94e4835cc5ffa471155db1b722d0a43f6d1a4f822fd"),
-                ModelFile("tokenizer/vocab.json",
-                    "https://huggingface.co/latentdivergence/lcm-dreamshaper-int8-onnx/resolve/main/tokenizer/vocab.json", 1),
-                ModelFile("tokenizer/merges.txt",
-                    "https://huggingface.co/latentdivergence/lcm-dreamshaper-int8-onnx/resolve/main/tokenizer/merges.txt", 1),
-            ),
-            note = "INT8 UNet with external weights; 4 steps on the mobile ONNX path.",
-        ),
                 ModelAsset(
             id = "lcm-sd15-onnx", kind = "image", engine = "onnxruntime",
-            label = "LCM-SD 1.5 ONNX - 3.9 GB, 4 steps, full precision",
+            label = "LCM Dreamshaper v7 ONNX — 3.9 GB, 4 steps (full precision, verified)",
             files = listOf(
                 ModelFile("unet/model.onnx",
                     "https://huggingface.co/SimianLuo/LCM_Dreamshaper_v7/resolve/main/unet/model.onnx", 2, "01c5869bc7cbf3fef1ec4a40415b1798860bb4bff4798bbef3c53e2f681471dd"),
@@ -197,35 +180,144 @@ object ModelCatalog {
                     "https://huggingface.co/SimianLuo/LCM_Dreamshaper_v7/resolve/main/text_encoder/model.onnx", 470, "767d3fad6f9d5c0067f420f7227cb2b9816b6237216d35dcad006bcad9a1f65c"),
                 ModelFile("vae_decoder/model.onnx",
                     "https://huggingface.co/SimianLuo/LCM_Dreamshaper_v7/resolve/main/vae_decoder/model.onnx", 189, "0ea3df9f76ff9de5cea29106f246bf9b71297d418b013404f91dae5a0ddba98e"),
+                ModelFile("vae_encoder/model.onnx",
+                    "https://huggingface.co/SimianLuo/LCM_Dreamshaper_v7/resolve/main/vae_encoder/model.onnx", 130, "f90150f8c77f4d7087939b1cbb74cc0fbcc2997b02559e750776cec0e210be52"),
                 ModelFile("tokenizer/vocab.json",
                     "https://huggingface.co/SimianLuo/LCM_Dreamshaper_v7/resolve/main/tokenizer/vocab.json", 1),
                 ModelFile("tokenizer/merges.txt",
                     "https://huggingface.co/SimianLuo/LCM_Dreamshaper_v7/resolve/main/tokenizer/merges.txt", 1),
             ),
-            note = "LCM distilled SD 1.5, full precision ONNX. Better quality than INT8, 4 steps, ~3.9 GB.",
+            note = "LCM distilled SD 1.5, full-precision ONNX (by Tim Luo SimianLuo). Verified: generates a correct image in 4 steps.",
+        ),
+        // Z-Image Turbo (Tongyi-MAI) GGUF — runtime pending: stable-diffusion.cpp
+        // also needs the Qwen3-4B text encoder and the FLUX VAE, which are not wired yet.
+        // Real files from unsloth/Z-Image-Turbo-GGUF. Very large: expect long load and high RAM use.
+        ModelAsset(
+            id = "z-image-turbo-q2-k", kind = "image", engine = "sd.cpp", runtimeAvailable = false,
+            label = "Z-Image Turbo Q2_K — 2.3 GB, generative image / refine (sd.cpp)",
+            files = listOf(
+                ModelFile("z-image-turbo-Q2_K.gguf",
+                    "https://huggingface.co/unsloth/Z-Image-Turbo-GGUF/resolve/b40f712c569ecfff42f2307dcc43399ae1d71318/z-image-turbo-Q2_K.gguf", 2205, "84e9fc7512a783b07b86fa7f096ed0a27d33b1649e3da352bf5303775e6571b3"),
+            ),
+            note = Z_IMAGE_NOTE,
+        ),
+        ModelAsset(
+            id = "z-image-turbo-q4-k-m", kind = "image", engine = "sd.cpp", runtimeAvailable = false,
+            label = "Z-Image Turbo Q4_K_M — 3.7 GB, better quality (sd.cpp)",
+            files = listOf(
+                ModelFile("z-image-turbo-Q4_K_M.gguf",
+                    "https://huggingface.co/unsloth/Z-Image-Turbo-GGUF/resolve/b40f712c569ecfff42f2307dcc43399ae1d71318/z-image-turbo-Q4_K_M.gguf", 3672, "4ab6bceb1f0b82c9e725f123848018eac662a6fc1d467c019e13e701afb7b55c"),
+            ),
+            note = Z_IMAGE_NOTE,
+        ),
+        ModelAsset(
+            id = "z-image-turbo-q8-0", kind = "image", engine = "sd.cpp", runtimeAvailable = false,
+            label = "Z-Image Turbo Q8_0 — 6.9 GB, near-lossless (sd.cpp)",
+            files = listOf(
+                ModelFile("z-image-turbo-Q8_0.gguf",
+                    "https://huggingface.co/unsloth/Z-Image-Turbo-GGUF/resolve/b40f712c569ecfff42f2307dcc43399ae1d71318/z-image-turbo-Q8_0.gguf", 6890, "f163d60b0eb427469510b8226243d196574a18139a2e40c017409cfbda95ecfe"),
+            ),
+            note = Z_IMAGE_NOTE,
         ),
             )
 
     private val upscale: List<ModelAsset> = listOf(
         ModelAsset(
             id = "realesrgan-x4plus-ncnn", kind = "upscale", engine = "vulkan-ncnn",
-            label = "Real-ESRGAN x4plus NCNN — 45 MB",
+            label = "Real-ESRGAN x4plus NCNN — 45 MB, general photos",
             files = listOf(
                 ModelFile("realesrgan-x4plus-ncnn.zip",
                     "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip", 45, "e5aa6eb131234b87c0c51f82b89390f5e3e642b7b70f2b9bbe95b6a285a40c96"),
             ),
-            note = "Zip contains .param/.bin weights; auto-extracted.",
+            note = "Best all-rounder for photos, scans, screenshots. Zip auto-extracted.",
         ),
         ModelAsset(
             id = "realesrgan-x4plus-anime-6b", kind = "upscale", engine = "vulkan-ncnn",
-            label = "Real-ESRGAN x4plus Anime (NCNN) - 45 MB",
+            label = "Real-ESRGAN x4plus Anime (NCNN) — 45 MB, illustration/anime",
             files = listOf(
-                ModelFile("realesrgan-x4plus-anime-6b-ncnn.zip",
+                ModelFile("realesrgan-x4plus-anime-6b.zip",
                     "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip", 45, "e5aa6eb131234b87c0c51f82b89390f5e3e642b7b70f2b9bbe95b6a285a40c96"),
             ),
-            note = "Uses the anime weights inside the official NCNN release zip.",
+            note = "Same official zip; pickWeights prefers the anime .param/.bin pair.",
         ),
-        // realesrgan-x4plus-anime-6b removed: keep single best upscale model (x4plus general).
+        // ---------- Upscayl ncnn models (raw files from the official upscayl repo) ----------
+        ModelAsset(
+            id = "upscayl-standard-4x", kind = "upscale", engine = "vulkan-ncnn",
+            label = "Upscayl Standard 4x — 32 MB, general photos",
+            files = listOf(
+                ModelFile("upscayl-standard-4x.param",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/upscayl-standard-4x.param", 1, "35330ececcea33b6c397a72548e788d5d53becee4734c50b7fada36e89f10a86"),
+                ModelFile("upscayl-standard-4x.bin",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/upscayl-standard-4x.bin", 32),
+            ),
+            note = "Upscayl's standard 4x Real-ESRGAN model. Good default for photos and screenshots.",
+        ),
+        ModelAsset(
+            id = "upscayl-lite-4x", kind = "upscale", engine = "vulkan-ncnn",
+            label = "Upscayl Lite 4x — 3 MB, fastest / low RAM",
+            files = listOf(
+                ModelFile("upscayl-lite-4x.param",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/upscayl-lite-4x.param", 1, "22174924330297357434ad21ed0af7f4b820008d2a502b492754d130d4142714"),
+                ModelFile("upscayl-lite-4x.bin",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/upscayl-lite-4x.bin", 3),
+            ),
+            note = "Ultra-light Upscayl 4x model: lowest memory and fastest; good for weak phones.",
+        ),
+        ModelAsset(
+            id = "upscayl-high-fidelity-4x", kind = "upscale", engine = "vulkan-ncnn",
+            label = "Upscayl High Fidelity 4x — 32 MB, realistic detail",
+            files = listOf(
+                ModelFile("high-fidelity-4x.param",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/high-fidelity-4x.param", 1, "4576ed5c2fc5fa250d3c3d585ef02248f26abdfc1867088078f501fe71e5d61e"),
+                ModelFile("high-fidelity-4x.bin",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/high-fidelity-4x.bin", 32),
+            ),
+            note = "Upscayl High Fidelity — keeps natural texture, avoids over-sharpening.",
+        ),
+        ModelAsset(
+            id = "upscayl-remacri-4x", kind = "upscale", engine = "vulkan-ncnn",
+            label = "Upscayl Remacri 4x — 32 MB, faces / illustrations",
+            files = listOf(
+                ModelFile("remacri-4x.param",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/remacri-4x.param", 1, "859ecba5b3592ecf3e76c93bed65e9f627b5236dd696aae5a84ecf8c93ab65ce"),
+                ModelFile("remacri-4x.bin",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/remacri-4x.bin", 32),
+            ),
+            note = "Upscayl Remacri — optimized for faces, anime and illustrations.",
+        ),
+        ModelAsset(
+            id = "upscayl-ultramix-balanced-4x", kind = "upscale", engine = "vulkan-ncnn",
+            label = "Upscayl Ultramix Balanced 4x — 32 MB, all-rounder",
+            files = listOf(
+                ModelFile("ultramix-balanced-4x.param",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/ultramix-balanced-4x.param", 1, "859ecba5b3592ecf3e76c93bed65e9f627b5236dd696aae5a84ecf8c93ab65ce"),
+                ModelFile("ultramix-balanced-4x.bin",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/ultramix-balanced-4x.bin", 32),
+            ),
+            note = "Upscayl Ultramix Balanced — good all-rounder for mixed content.",
+        ),
+        ModelAsset(
+            id = "upscayl-ultrasharp-4x", kind = "upscale", engine = "vulkan-ncnn",
+            label = "Upscayl Ultrasharp 4x — 32 MB, maximum sharpness",
+            files = listOf(
+                ModelFile("ultrasharp-4x.param",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/ultrasharp-4x.param", 1, "0136ca83686809a8f17f7111f11b951e8db93610e24b7f4137c9ffe4dbc4a806"),
+                ModelFile("ultrasharp-4x.bin",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/ultrasharp-4x.bin", 32),
+            ),
+            note = "Upscayl Ultrasharp — maximum detail and sharpness; can add slight artifacts on soft images.",
+        ),
+        ModelAsset(
+            id = "upscayl-digital-art-4x", kind = "upscale", engine = "vulkan-ncnn",
+            label = "Upscayl Digital Art 4x — 9 MB, drawings / manga",
+            files = listOf(
+                ModelFile("digital-art-4x.param",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/digital-art-4x.param", 1, "2b8fb6e0ae4d2d85704ca08c119a2f5ea40add4f2ecd512eb7f4cd44b6127ed4"),
+                ModelFile("digital-art-4x.bin",
+                    "https://raw.githubusercontent.com/upscayl/upscayl/e1aeaf1217b6061b4212b87c9fd421984f73e437/resources/models/digital-art-4x.bin", 9),
+            ),
+            note = "Upscayl Digital Art — designed for drawings, manga and flat-color illustrations.",
+        ),
     )
 
 /**
@@ -440,105 +532,49 @@ private val ocr: List<ModelAsset> = listOf(
                "Runs on CPU: ~10-60 s per page, peak RAM ~3-4 GB — the server " +
                "refuses OCR with an honest 503 when memory is short.",
     ),
+    // ---------- Baidu PaddleOCR PP-OCRv5 (ONNX: det + rec + dictionary) ----------
+    // Real files: det from webnn/PP-OCRv5-ONNX, recognition from PaddlePaddle
+    // *_PP-OCRv5_mobile_rec_onnx, keys from qefro/pp-OCRv5-6-ncnn. Runs through
+    // the bundled onnxruntime (PpOcrOnnxEngine), so no extra native library is needed.
     ModelAsset(
-        id = "pp-ocrv6-tiny", kind = "ocr", engine = "ncnn",
-        label = "PP-OCRv6 Tiny — 0.02 GB, 49 languages",
+        id = "pp-ocrv5-latin", kind = "ocr", engine = "onnxruntime",
+        label = "Baidu PaddleOCR PP-OCRv5 Latin — 14 MB, Slovak/Czech/English",
         files = listOf(
-            ModelFile("ppocrv6_tiny.ncnn.param",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/2.9/inference/lite/ppocr_v6_tiny_infer.ncnn.param", 20),
-            ModelFile("ppocrv6_tiny.ncnn.bin",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/2.9/inference/lite/ppocr_v6_tiny_infer.ncnn.bin", 22),
+            ModelFile("det.onnx",
+                "https://huggingface.co/webnn/PP-OCRv5-ONNX/resolve/006b4419a415072fbb16a1d7d0d8548f789a8fae/ch_PP-OCRv5_det.onnx", 5, "d7fe3ea74652890722c0f4d02458b7261d9f5ae6c92904d05707c9eb155c7924"),
+            ModelFile("rec.onnx",
+                "https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx/resolve/89d3a50e2c27e2e7cceeab0e944c25c807d5db4f/inference.onnx", 8, "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498"),
+            ModelFile("dict.txt",
+                "https://huggingface.co/qefro/pp-OCRv5-6-ncnn/resolve/aa770c1e01b22010522bfaebe3f9bc4d239984fc/ppocr_keys_latin.txt", 1, "c7677f6a3e7ed4ba3f7104fd5304421d3c659e3569e732994dc0efadd529278d"),
         ),
-        note = "Lightweight printed text OCR designed for edge devices. " +
-               "Best for Slovak/Czech/Latin on 4GB+ phones.",
+        note = "Baidu PaddleOCR PP-OCRv5 detection + Latin recognition (Slovak, Czech, English, German, ...). " +
+               "Tiny footprint: runs on any phone with ~1 GB free RAM, fast (~1-3 s per page).",
     ),
     ModelAsset(
-        id = "pp-ocrv6-small", kind = "ocr", engine = "ncnn",
-        label = "PP-OCRv6 Small — 0.04 GB, 50 languages",
+        id = "pp-ocrv5-cyrillic", kind = "ocr", engine = "onnxruntime",
+        label = "Baidu PaddleOCR PP-OCRv5 Cyrillic — 14 MB, Russian/Ukrainian/Serbian",
         files = listOf(
-            ModelFile("ppocrv6_small.ncnn.param",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/2.9/inference/lite/ppocr_v6_small_infer.ncnn.param", 40),
-            ModelFile("ppocrv6_small.ncnn.bin",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/2.9/inference/lite/ppocr_v6_small_infer.ncnn.bin", 37),
+            ModelFile("det.onnx",
+                "https://huggingface.co/webnn/PP-OCRv5-ONNX/resolve/006b4419a415072fbb16a1d7d0d8548f789a8fae/ch_PP-OCRv5_det.onnx", 5, "d7fe3ea74652890722c0f4d02458b7261d9f5ae6c92904d05707c9eb155c7924"),
+            ModelFile("rec.onnx",
+                "https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/2cef88145434beb8afa9dd82d77d799eb1ad7b29/inference.onnx", 8, "5371ee1ddaa7983cc62d0818d99e982b6804638c85e4f960d59a574094e172e5"),
+            ModelFile("dict.txt",
+                "https://huggingface.co/qefro/pp-OCRv5-6-ncnn/resolve/aa770c1e01b22010522bfaebe3f9bc4d239984fc/ppocr_keys_cyrillic.txt", 1, "b8892b531f290101a815387ec072ac5ddaa4cd355cc55d2d07979934a75dd06e"),
         ),
-        note = "Better accuracy than Tiny for fine print. 50 languages documented.",
+        note = "Baidu PaddleOCR PP-OCRv5 detection + Cyrillic recognition. Lightweight (~14 MB), CPU-friendly.",
     ),
     ModelAsset(
-        id = "pp-ocrv3-medium", kind = "ocr", engine = "ncnn",
-        label = "PP-OCRv3 Medium — ~0.15 GB, detection + recognition",
+        id = "pp-ocrv5-ch", kind = "ocr", engine = "onnxruntime",
+        label = "Baidu PaddleOCR PP-OCRv5 Chinese — 22 MB, Chinese + Latin/digits",
         files = listOf(
-            ModelFile("ch_ppocr_mobile_v3.0_det_infer.ncnn.param",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v3.0/inference/lite/ch_ppocr_mobile_v3.0_det_infer.ncnn.param", 50),
-            ModelFile("ch_ppocr_mobile_v3.0_det_infer.ncnn.bin",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v3.0/inference/lite/ch_ppocr_mobile_v3.0_det_infer.ncnn.bin", 55),
-            ModelFile("ch_ppocr_mobile_v3.0_rec_infer.ncnn.param",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v3.0/inference/lite/ch_ppocr_mobile_v3.0_rec_infer.ncnn.param", 25),
-            ModelFile("ch_ppocr_mobile_v3.0_rec_infer.ncnn.bin",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v3.0/inference/lite/ch_ppocr_mobile_v3.0_rec_infer.ncnn.bin", 20),
+            ModelFile("det.onnx",
+                "https://huggingface.co/webnn/PP-OCRv5-ONNX/resolve/006b4419a415072fbb16a1d7d0d8548f789a8fae/ch_PP-OCRv5_det.onnx", 5, "d7fe3ea74652890722c0f4d02458b7261d9f5ae6c92904d05707c9eb155c7924"),
+            ModelFile("rec.onnx",
+                "https://huggingface.co/webnn/PP-OCRv5-ONNX/resolve/006b4419a415072fbb16a1d7d0d8548f789a8fae/ch_PP-OCRv5_rec.onnx", 16, "bf66820f48fa99f779974c4df78e5274a9d8e0458c4137e8c5357e40e2c3faf2"),
+            ModelFile("dict.txt",
+                "https://huggingface.co/webnn/PP-OCRv5-ONNX/resolve/006b4419a415072fbb16a1d7d0d8548f789a8fae/ch_PP-OCRv5_dict.txt", 1, "d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b"),
         ),
-        note = "Medium PaddleOCR model for Android. Better accuracy than v6 Tiny/Small. " +
-               "Detection + recognition pair. Suitable for 6–8 GB phones.",
-    ),
-    ModelAsset(
-        id = "pp-ocrv4-medium", kind = "ocr", engine = "ncnn",
-        label = "PP-OCRv4 Medium — ~0.25 GB, detection + recognition",
-        files = listOf(
-            ModelFile("ppocr_v4.0_det_infer.ncnn.param",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v4.0/inference/lite/ppocr_v4.0_det_infer.ncnn.param", 80),
-            ModelFile("ppocr_v4.0_det_infer.ncnn.bin",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v4.0/inference/lite/ppocr_v4.0_det_infer.ncnn.bin", 90),
-            ModelFile("ppocr_v4.0_rec_infer.ncnn.param",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v4.0/inference/lite/ppocr_v4.0_rec_infer.ncnn.param", 40),
-            ModelFile("ppocr_v4.0_rec_infer.ncnn.bin",
-                "https://github.com/PaddlePaddle/PaddleOCR/raw/release/v4.0/inference/lite/ppocr_v4.0_rec_infer.ncnn.bin", 40),
-        ),
-        note = "Larger PaddleOCRv4 model for Android. Best accuracy for printed text. " +
-               "Detection + recognition pair. Needs 8 GB+ RAM.",
-    ),
-    ModelAsset(
-        id = "surya-ocr", kind = "ocr", engine = "litertlm",
-        label = "Surya OCR — ~0.3 GB, multilingual transformer",
-        files = listOf(
-            ModelFile("surya_detection_int8.onnx",
-                "https://huggingface.co/NirDhan/surya/resolve/main/models/detection/model_int8.onnx", 150),
-            ModelFile("surya_recognition_int8.onnx",
-                "https://huggingface.co/NirDhan/surya/resolve/main/models/recognition/model_int8.onnx", 150),
-        ),
-        note = "Modern transformer-based OCR (Vision Encoder-Decoder). " +
-               "Strong on handwritten and non-Latin scripts. " +
-               "Peak RAM ~2–3 GB on device.",
-    ),
-    ModelAsset(
-        id = "easyocr-en", kind = "ocr", engine = "onnxruntime",
-        label = "EasyOCR English — ~0.1 GB, CRAFT + CRNN",
-        files = listOf(
-            ModelFile("craft_mlt_25k.onnx",
-                "https://github.com/JaidedAI/EasyOCR/raw/master/model/craft_mlt_25k.onnx", 58),
-            ModelFile("english_g2.onnx",
-                "https://github.com/JaidedAI/EasyOCR/raw/master/model/english_g2.onnx", 44),
-        ),
-        note = "Popular Python OCR (CRAFT detection + CRNN recognition). " +
-               "Good for natural scene text, signs, photos.",
-    ),
-    ModelAsset(
-        id = "mlkit-text-recognition", kind = "ocr", engine = "mlkit",
-        label = "Google ML Kit Text Recognition — 0.02 GB, Latin + scripts",
-        files = listOf(
-            ModelFile("mlkit_text_recognition.aar",
-                "https://developers.google.com/ml-kit/vision/text-recognition", 20),
-        ),
-        note = "Native Android SDK; bundled or Play Services model delivery. " +
-               "Most practical OCR integration for common scripts.",
-    ),
-    ModelAsset(
-        id = "tesseract-5", kind = "ocr", engine = "tesseract",
-        label = "Tesseract 5 + traineddata — 0.05 GB, offline",
-        files = listOf(
-            ModelFile("tesseract_5.android_wrapper",
-                "https://github.com/tesseract-ocr/tesseract", 50),
-        ),
-        note = "Fully offline CPU fallback; download only required language packs. " +
-               "Lower scene accuracy than newer models but dependable.",
+        note = "Baidu PaddleOCR PP-OCRv5 Chinese recognition (18k characters, includes Latin/digits). ~22 MB.",
     ),
     )
 
@@ -582,6 +618,42 @@ private val ocr: List<ModelAsset> = listOf(
     )
 
     /**
+     * Neural text-to-speech voices and zero-shot voice cloning (sherpa-onnx,
+     * bundled AAR). Supertonic 3 speaks 31 languages including Slovak/Czech;
+     * ZipVoice clones a voice from a short reference clip (English/Chinese).
+     */
+    private val tts: List<ModelAsset> = listOf(
+        ModelAsset(
+            id = "supertonic-3-tts", kind = "tts", engine = "sherpa-onnx-tts",
+            label = "Supertonic 3 TTS int8 — 148 MB, 10 voices, 31 languages (incl. Slovak)",
+            files = listOf(
+                ModelFile("sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+                    "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+                    123, "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427"),
+            ),
+            note = "Neural multilingual TTS with 10 voices (5 female, 5 male). Speaks Slovak, Czech, " +
+                   "English, German and 27 more languages. Runs on CPU in ~1 s per sentence.",
+        ),
+        ModelAsset(
+            id = "zipvoice-clone-en", kind = "tts", engine = "sherpa-onnx-tts",
+            label = "ZipVoice Distill int8 — 163 MB, voice cloning (EN/ZH)",
+            files = listOf(
+                ModelFile("sherpa-onnx-zipvoice-distill-int8-zh-en-emilia.tar.bz2",
+                    "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-zipvoice-distill-int8-zh-en-emilia.tar.bz2",
+                    105, "77219c8b40f4ee8d73a7f902305ff6c1128ef9b54461c41b4ca6ed890b6c2803"),
+                ModelFile("vocos_24khz.onnx",
+                    "https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos_24khz.onnx",
+                    52, "bcb3b970e384161c4d634f0bb9e999ff1c471b34c9bc0b1049a5014065ed3cc0"),
+                ModelFile("lexicon-en-us.txt",
+                    "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt",
+                    6, "8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a"),
+            ),
+            note = "Zero-shot voice cloning: record or pick a short reference clip, then synthesize " +
+                   "English (or Chinese) speech in that voice. A reference transcript gives the best similarity.",
+        ),
+    )
+
+    /**
      * Quantization/format confirmed from the asset itself. Anything not listed
      * stays `unknown` rather than guessing from a filename.
      */
@@ -604,24 +676,38 @@ private val ocr: List<ModelAsset> = listOf(
         "smolvlm2-2.2b-gguf" to ("Q4_K_M" to "gguf"),
         "gemma4-e2b-gguf" to ("Q4_0" to "gguf"),
         "xiaomi-ocr-0" to ("INT8" to "litertlm"),
-        "lcm-dreamshaper-int8-onnx" to ("INT8" to "onnx"),
-        "lcm-sd15-onnx" to ("unknown" to "onnx"),
+        "lcm-sd15-onnx" to ("FP32" to "onnx"),
         "realesrgan-x4plus-ncnn" to ("unknown" to "ncnn"),
         "realesrgan-x4plus-anime-6b" to ("unknown" to "ncnn"),
+        "upscayl-standard-4x" to ("unknown" to "ncnn"),
+        "upscayl-lite-4x" to ("unknown" to "ncnn"),
+        "upscayl-high-fidelity-4x" to ("unknown" to "ncnn"),
+        "upscayl-remacri-4x" to ("unknown" to "ncnn"),
+        "upscayl-ultramix-balanced-4x" to ("unknown" to "ncnn"),
+        "upscayl-ultrasharp-4x" to ("unknown" to "ncnn"),
+        "upscayl-digital-art-4x" to ("unknown" to "ncnn"),
+        "z-image-turbo-q2-k" to ("Q2_K" to "gguf"),
+        "z-image-turbo-q4-k-m" to ("Q4_K_M" to "gguf"),
+        "z-image-turbo-q8-0" to ("Q8_0" to "gguf"),
+        "pp-ocrv5-latin" to ("FP32" to "onnx"),
+        "pp-ocrv5-cyrillic" to ("FP32" to "onnx"),
+        "pp-ocrv5-ch" to ("FP32" to "onnx"),
         "deoldify-artistic" to ("unknown" to "onnx"),
         "ddcolor-full" to ("unknown" to "onnx"),
         "ddcolor-artistic" to ("unknown" to "onnx"),
+        "supertonic-3-tts" to ("INT8" to "sherpa"),
+        "zipvoice-clone-en" to ("INT8" to "sherpa"),
     )
 
     val assets: List<ModelAsset> =
-        (audio + image + upscale + vlm + les + ocr + colorize).map { asset ->
+        (audio + image + upscale + vlm + les + ocr + colorize + tts).map { asset ->
             presentation[asset.id]?.let { (quant, format) ->
                 asset.copy(quant = quant, format = format)
             } ?: asset
         }
 
     val kinds: List<String> = listOf(
-        "audio", "image", "upscale", "vlm", "les", "ocr", "colorize", "custom",
+        "audio", "image", "upscale", "vlm", "les", "ocr", "colorize", "tts", "custom",
     )
 
     fun kindLabel(kind: String): String = when (kind) {
@@ -632,6 +718,7 @@ private val ocr: List<ModelAsset> = listOf(
         "les" -> "LLM / VLM (llama.cpp-omni)"
         "ocr" -> "OCR / Text Recognition"
         "colorize" -> "Colorization"
+        "tts" -> "Text-to-speech (neural voices)"
         "custom" -> "Custom (own URL)"
         else -> kind
     }

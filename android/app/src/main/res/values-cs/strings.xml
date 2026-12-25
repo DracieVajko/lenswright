@@ -39,7 +39,7 @@
     <string name="tasks_empty">Zatím žádné úlohy. Přidej úlohu pro automatický přepis složky nahrávek.</string>
     <string name="action_add_task">+ Přidat úlohu</string>
     <string name="btn_colorize">Kolorovat (DeOldify)</string>
-    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="btn_ocr">OCR (vybrat model)</string>
     <string name="label_recording_quality">Kvalita nahrávání</string>
     <string name="label_model_installed">Model (jen nainstalované)</string>
     <string name="label_language">Jazyk</string>
@@ -59,6 +59,7 @@
     <string name="title_voice">Hlas</string>
     <string name="label_text_to_speak">Text k přečtení</string>
     <string name="label_emotion">Emoce</string>
+    <string name="label_voice">Hlas</string>
     <string name="btn_generate_speech">Vytvořit řeč</string>
     <string name="title_clone_voice">Klonovat hlas</string>
     <string name="clone_hint">Použije krátkou referenční nahrávku. Klonování potřebuje zero-shot TTS runtime; tento build má jen systémové hlasy.</string>

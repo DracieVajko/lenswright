@@ -17,6 +17,9 @@ output/
 # C++ third-party sources (cloned by android/tools/fetch_third_party.ps1)
 android/app/src/main/cpp/third_party/
 
+# Prebuilt libraries (fetched by android/tools/fetch_sherpa_onnx.ps1)
+android/app/libs/
+
 # OS / editors
 Thumbs.db
 Desktop.ini

@@ -59,6 +59,14 @@ jobs:
           mkdir -p android/app/src/main/cpp/third_party/ncnn-jni/arm64-v8a
           cp "android/app/src/main/cpp/third_party/ncnn-shared/ncnn-$NCNN_VER-android-vulkan-shared/arm64-v8a/lib/libncnn.so" \
              android/app/src/main/cpp/third_party/ncnn-jni/arm64-v8a/
+
+          # Same file and hash as android/tools/fetch_sherpa_onnx.ps1.
+          SHERPA_VER=2.0.4
+          SHERPA_AAR="android/app/libs/sherpa-onnx-$SHERPA_VER.aar"
+          mkdir -p android/app/libs
+          curl -fsSL --retry 3 -o "$SHERPA_AAR" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$SHERPA_VER/sherpa-onnx-static-link-onnxruntime-$SHERPA_VER.aar"
+          echo "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087  $SHERPA_AAR" | sha256sum -c -
       - name: Test and assemble debug APK
         working-directory: android
         run: |

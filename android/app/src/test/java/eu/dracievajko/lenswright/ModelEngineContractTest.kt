@@ -9,7 +9,7 @@ class ModelEngineContractTest {
 
     private val known = setOf(
         "whisper.cpp", "onnxruntime", "vulkan-ncnn", "llama.cpp", "litertlm",
-        "llama.cpp-omni", "ncnn", "mlkit", "tesseract")
+        "llama.cpp-omni", "sd.cpp", "sherpa-onnx-tts")
 
     @Test
     fun everyAssetHasAKnownEngine() {
@@ -37,6 +37,7 @@ class ModelEngineContractTest {
         assertTrue(ModelCatalog.find("smolvlm2-500m-gguf")!!.runsOnDevice)
         assertFalse(ModelCatalog.find("liquid-fusion-vl-2b")!!.runsOnDevice)
         assertFalse(ModelCatalog.find("gemma4-e2b-gguf")!!.runsOnDevice)
+        assertFalse(ModelCatalog.find("z-image-turbo-q2-k")!!.runsOnDevice)
     }
 
     @Test

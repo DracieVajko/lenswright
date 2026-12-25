@@ -118,6 +118,9 @@ android {
         // so native libraries must be extracted instead of loaded from the APK.
         jniLibs {
             useLegacyPackaging = true
+            // The static sherpa-onnx AAR also carries x86 onnxruntime copies;
+            // this app ships arm64-v8a only, so drop the other ABIs.
+            excludes += setOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**")
             // Clean base APK: do not bundle engines fetched/built into the
             // developer's local jniLibs. They are optional RuntimePackManager
             // downloads selected by the runtime catalog instead.
@@ -189,6 +192,10 @@ implementation("io.ktor:ktor-server-websockets:$ktor")
     implementation("androidx.documentfile:documentfile:1.0.1")
 
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    // Neural TTS + voice cloning (sherpa-onnx static runtime; no libonnxruntime conflict).
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
+    // tar.bz2 extraction for sherpa-onnx TTS model archives.
+    implementation("org.apache.commons:commons-compress:1.27.1")
     // SmolVLM native runtime (llama.cpp + libmtmd) in its own CMake project
     implementation(project(":smolvlm"))
     // OCR: Xiaomi-OCR-0 through LiteRT-LM (Kotlin API + liblitertlm_jni.so,

@@ -27,7 +27,7 @@
     <string name="btn_upscale">Escalar</string>
     <string name="btn_colorize">Colorear (DeOldify)</string>
     <string name="btn_caption">Describir</string>
-    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="btn_ocr">OCR</string>
     <string name="btn_inpaint">Inpaint del área enmascarada</string>
     <string name="btn_save_image">Guardar imagen</string>
     <string name="btn_save_transcript">Guardar transcripción</string>
@@ -70,4 +70,5 @@
     <string name="btn_clone_voice">Elegir referencia y clonar</string>
     <string name="nav_more">Más</string>
     <string name="nav_all_screens">Todas las pantallas</string>
+    <string name="label_voice">Voz</string>
 </resources>

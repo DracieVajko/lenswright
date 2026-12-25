@@ -27,7 +27,7 @@
     <string name="btn_upscale">Felnagyítás</string>
     <string name="btn_colorize">Színezés (DeOldify)</string>
     <string name="btn_caption">Leírás</string>
-    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="btn_ocr">OCR</string>
     <string name="btn_inpaint">Kijelölt terület inpaint</string>
     <string name="btn_save_image">Kép mentése</string>
     <string name="btn_save_transcript">Átírás mentése</string>
@@ -70,4 +70,5 @@
     <string name="btn_clone_voice">Referencia kiválasztása és klónozás</string>
     <string name="nav_more">Több</string>
     <string name="nav_all_screens">Minden képernyő</string>
+    <string name="label_voice">Hang</string>
 </resources>

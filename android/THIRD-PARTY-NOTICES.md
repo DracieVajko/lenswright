@@ -22,6 +22,8 @@
 | llama.cpp (mtmd) | MIT, https://github.com/ggml-org/llama.cpp |
 | ONNX Runtime | MIT, https://github.com/microsoft/onnxruntime |
 | ncnn | BSD-3-Clause, https://github.com/Tencent/ncnn |
+| sherpa-onnx (neural TTS, voice cloning) | Apache-2.0, https://github.com/k2-fsa/sherpa-onnx |
+| Apache Commons Compress | Apache-2.0, https://commons.apache.org/proper/commons-compress/ |
 | LiteRT-LM | Google terms, https://ai.google.dev/edge/litert |
 | LAME (optional MP3 JNI) | LGPL, https://lame.sourceforge.io |
 

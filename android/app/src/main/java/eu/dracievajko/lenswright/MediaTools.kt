@@ -123,6 +123,26 @@ object MediaTools {
 
     // ------------------------------------------------------------------- info
     fun info(path: File): Map<String, Any> {
+        val ext = path.extension.lowercase()
+        if (ext in setOf("png", "jpg", "jpeg", "webp", "bmp", "gif")) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path.absolutePath, bounds)
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                return linkedMapOf(
+                    "duration_s" to 0.0,
+                    "bitrate" to 0L,
+                    "size_bytes" to path.length(),
+                    "format_name" to ext,
+                    "streams" to listOf(linkedMapOf(
+                        "index" to 0,
+                        "codec_type" to "image",
+                        "codec_name" to ext,
+                        "width" to bounds.outWidth,
+                        "height" to bounds.outHeight,
+                    )),
+                )
+            }
+        }
         val retriever = MediaMetadataRetriever()
         val out = linkedMapOf<String, Any>()
         try {

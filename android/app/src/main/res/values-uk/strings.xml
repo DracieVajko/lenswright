@@ -27,7 +27,7 @@
     <string name="btn_upscale">Збільшити</string>
     <string name="btn_colorize">Колоризувати (DeOldify)</string>
     <string name="btn_caption">Описати</string>
-    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="btn_ocr">OCR</string>
     <string name="btn_inpaint">Inpaint виділеної області</string>
     <string name="btn_save_image">Зберегти зображення</string>
     <string name="btn_save_transcript">Зберегти транскрипцію</string>
@@ -70,4 +70,5 @@
     <string name="btn_clone_voice">Вибрати запис і клонувати</string>
     <string name="nav_more">Ще</string>
     <string name="nav_all_screens">Усі екрани</string>
+    <string name="label_voice">Голос</string>
 </resources>

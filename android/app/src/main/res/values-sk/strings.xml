@@ -39,7 +39,7 @@
     <string name="tasks_empty">Zatiaľ žiadne úlohy. Pridaj úlohu na automatický prepis zložky nahrávok.</string>
     <string name="action_add_task">+ Pridať úlohu</string>
     <string name="btn_colorize">Kolorovať (DeOldify)</string>
-    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="btn_ocr">OCR (vybrať model)</string>
     <string name="label_recording_quality">Kvalita nahrávania</string>
     <string name="label_model_installed">Model (len nainštalované)</string>
     <string name="label_language">Jazyk</string>
@@ -59,9 +59,10 @@
     <string name="title_voice">Hlas</string>
     <string name="label_text_to_speak">Text na prečítanie</string>
     <string name="label_emotion">Emócia</string>
+    <string name="label_voice">Hlas</string>
     <string name="btn_generate_speech">Vytvoriť reč</string>
     <string name="title_clone_voice">Klonovať hlas</string>
-    <string name="clone_hint">Použije krátku referenčnú nahrávku. Klonovanie potrebuje zero-shot TTS runtime; tento build má len systémové hlasy.</string>
+    <string name="clone_hint">Klonuje hlas z krátkej anglickej referenčnej nahrávky. Najprv nainštaluj ZipVoice clone model (Models → Text-to-speech); referenčná nahrávka sa prepíše automaticky.</string>
     <string name="btn_clone_voice">Vybrať nahrávku a klonovať</string>
     <string name="nav_more">Viac</string>
     <string name="nav_all_screens">Všetky obrazovky</string>

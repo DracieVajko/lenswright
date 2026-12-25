@@ -39,7 +39,7 @@
     <string name="tasks_empty">Noch keine Aufgaben. Füge eine Aufgabe für die automatische Transkription eines Aufnahmeordners hinzu.</string>
     <string name="action_add_task">+ Aufgabe hinzufügen</string>
     <string name="btn_colorize">Kolorieren (DeOldify)</string>
-    <string name="btn_ocr">OCR (Xiaomi-OCR-0)</string>
+    <string name="btn_ocr">OCR</string>
     <string name="label_recording_quality">Aufnahmequalität</string>
     <string name="label_model_installed">Modell (nur installiert)</string>
     <string name="label_language">Sprache</string>
@@ -65,4 +65,5 @@
     <string name="btn_clone_voice">Referenz wählen und klonen</string>
     <string name="nav_more">Mehr</string>
     <string name="nav_all_screens">Alle Bildschirme</string>
+    <string name="label_voice">Stimme</string>
 </resources>

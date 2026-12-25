@@ -4,7 +4,12 @@
     <style name="Theme.Odysseus" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/lenswright_accent</item>
         <item name="colorPrimaryVariant">@color/lenswright_accent</item>
-        <item name="colorSecondary">@color/lenswright_green</item>
+        <item name="colorSecondary">@color/lenswright_accent2</item>
+        <item name="colorSecondaryVariant">@color/lenswright_accent2</item>
+        <item name="colorSecondaryContainer">@color/lenswright_accent_soft</item>
+        <item name="colorOnSecondary">@color/lenswright_bg</item>
+        <item name="colorSurface">@color/lenswright_panel</item>
+        <item name="colorOnSurface">@color/lenswright_text</item>
         <item name="android:statusBarColor">@color/lenswright_chrome</item>
         <item name="android:navigationBarColor">@color/lenswright_chrome</item>
         <item name="android:windowLightStatusBar">false</item>
@@ -13,9 +18,6 @@
         <item name="android:windowBackground">@color/lenswright_bg</item>
         <item name="android:colorControlNormal">@color/lenswright_text</item>
         <item name="colorOnPrimary">@color/lenswright_accent_on</item>
-        <item name="colorSurface">@color/lenswright_panel</item>
-        <item name="colorOnSurface">@color/lenswright_text</item>
-        <item name="colorOnSecondary">@color/lenswright_accent_on</item>
         <item name="materialButtonStyle">@style/LenswrightButton</item>
         <item name="materialCardViewStyle">@style/LenswrightCard</item>
         <item name="android:fontFamily">sans-serif</item>
@@ -110,7 +112,7 @@
 
     <style name="LenswrightCard" parent="Widget.MaterialComponents.CardView">
         <item name="cardBackgroundColor">@color/lenswright_panel</item>
-        <item name="cardCornerRadius">12dp</item>
+        <item name="cardCornerRadius">16dp</item>
         <item name="cardElevation">0dp</item>
         <item name="strokeColor">@color/lenswright_border</item>
         <item name="strokeWidth">1dp</item>

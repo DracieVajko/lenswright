@@ -24,7 +24,7 @@ heavy non-live requests to a PC server.
 | Subtitles | SRT/VTT, transcript + subtitles, JSON/verbose segments |
 | Recording | AAC quality presets: spare / standard / high |
 | Source deletion | Optional, only after confirmed output |
-| OCR | Xiaomi-OCR-0 (LiteRT-LM), PP-OCRv6 Tiny/Small + PP-OCRv3/v4 Medium (ncnn), Surya, EasyOCR, ML Kit, Tesseract 5 |
+| OCR | Xiaomi-OCR-0 (LiteRT-LM), Baidu PP-OCRv5 Latin, Cyrillic and Chinese (ONNX Runtime) |
 | Caption / chat | SmolVLM2 via bundled llama.cpp VLM runtime when model is installed |
 | Realtime | OpenAI transcription WebSocket `/v1/realtime` |
 | Live capture | Microphone + device playback capture, separate transcript files |
@@ -63,6 +63,7 @@ If the native sources are missing:
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/fetch_third_party.ps1
 powershell -ExecutionPolicy Bypass -File tools/fetch_ncnn.ps1
+powershell -ExecutionPolicy Bypass -File tools/fetch_sherpa_onnx.ps1
 ```
 
 ## First run

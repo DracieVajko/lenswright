@@ -18,11 +18,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
-import java.util.zip.ZipInputStream
 
 /**
 // ---------- custom models (own URL) ----------
@@ -450,7 +448,7 @@ class ModelDownloader(private val ctx: Context) {
         target.parentFile?.mkdirs()
         val part = File(target.parentFile, target.name + ".part")
         val expected = file.sizeMb * 1024L * 1024L
-        var existing = if (part.exists()) part.length() else 0L
+        val existing = if (part.exists()) part.length() else 0L
 
         if (expected > 0 && existing == expected) {
             replace(target, part)
@@ -458,58 +456,9 @@ class ModelDownloader(private val ctx: Context) {
             return
         }
 
-        val conn = (URL(file.url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20_000
-            readTimeout = 60_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Odysseus/1.0 (Android)")
-            // Gated HuggingFace repos need a bearer token; empty = anonymous.
-            val hfToken = AppConfig.hfToken.trim()
-            if (hfToken.isNotEmpty() && file.url.contains("huggingface.co")) {
-                setRequestProperty("Authorization", "Bearer $hfToken")
-            }
-            if (existing > 0) setRequestProperty("Range", "bytes=$existing-")
-        }
-
-        try {
-            val code = conn.responseCode
-            if (code == 401 || code == 403) {
-                throw IOException(
-                    "HTTP $code: access denied for ${file.path}. Add a HuggingFace " +
-                        "token in Settings, accept the model licence, or choose an ungated model.")
-            }
-            if (code == 404) {
-                throw IOException(
-                    "HTTP 404: ${file.path} is missing at ${file.url}. " +
-                        "The catalogue entry is stale.")
-            }
-            if (code !in 200..299) throw IOException("HTTP $code for ${file.url}")
-
-            val append = code == 206 && existing > 0
-            if (!append) existing = 0L
-            val total = conn.contentLengthLong + existing
-            if (total > 0) onTotal(total)
-            val buffer = ByteArray(256 * 1024)
-            var done = existing
-
-            conn.inputStream.use { input ->
-                FileOutputStream(part, append).use { out ->
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        out.write(buffer, 0, n)
-                        done += n
-                        onProgress(done)
-                    }
-                }
-            }
-            Log.i(TAG, "downloaded ${file.path}: ${done / 1048576} MB / ${if (total > 0) total / 1048576 else '?'} MB")
-        } finally {
-            conn.disconnect()
-        }
-
-        if (part.length() <= 0) throw IOException("empty file ${file.path}")
+        ResumableDownload.fetch(
+            file, part, AppConfig.hfToken.trim(), onProgress = onProgress, onTotal = onTotal)
+        Log.i(TAG, "downloaded ${file.path}: ${part.length() / 1048576} MB")
         replace(target, part)
         verifySha(file, target)
     }
@@ -583,10 +532,10 @@ class ModelDownloader(private val ctx: Context) {
 
     private fun writeManifest(asset: ModelAsset, dir: File) {
         // Archives are extracted first: the manifest must describe the files the
-        // engine will load. Recording the .zip path (deleted by unzipArchives)
+        // engine will load. Recording the .zip path (deleted after extraction)
         // made isReady() false forever, so upscale answered 503 "not downloaded"
         // even though the download had finished.
-        unzipArchives(dir)
+        ModelArchives.extractAll(dir)
         val shaByName = asset.files.associate { f ->
             val sha = if (f.sha256.isNotBlank() && !f.sha256.startsWith("TODO")) {
                 f.sha256
@@ -669,6 +618,14 @@ class ModelDownloader(private val ctx: Context) {
             return null
         }
 
+        if (asset.kind == "tts") {
+            if (!has("onnx")) return "no .onnx TTS files after extraction"
+            if (files.none { it.name == "tokens.txt" || it.name == "tts.json" }) {
+                return "no tokens.txt / tts.json after extraction"
+            }
+            return null
+        }
+
         // Require the runtime format the catalog promised. Derived from the
         // declared file list, not from the kind, so a LoRA-only asset is fine.
         val declaredExts = asset.files.map { it.path.substringAfterLast('.', "").lowercase() }
@@ -681,33 +638,6 @@ class ModelDownloader(private val ctx: Context) {
             return "no .gguf file in the model"
         }
         return null
-    }
-
-    private fun unzipArchives(dir: File) {
-        val zips = dir.listFiles { f -> f.isFile && f.extension.equals("zip", true) } ?: return
-        for (zipFile in zips) {
-            try {
-                ZipInputStream(zipFile.inputStream().buffered()).use { zip ->
-                    var entry = zip.nextEntry
-                    while (entry != null) {
-                        val out = File(dir, entry.name)
-                        if (!out.canonicalPath.startsWith(dir.canonicalPath)) {
-                            Log.w(TAG, "zip slip skipped: ${entry.name}")
-                        } else if (entry.isDirectory) {
-                            out.mkdirs()
-                        } else {
-                            out.parentFile?.mkdirs()
-                            FileOutputStream(out).use { zip.copyTo(it) }
-                        }
-                        zip.closeEntry()
-                        entry = zip.nextEntry
-                    }
-                }
-                zipFile.delete()
-            } catch (e: Exception) {
-                Log.w(TAG, "unzip failed for ${zipFile.name}: ${e.message}")
-            }
-        }
     }
 
     companion object {

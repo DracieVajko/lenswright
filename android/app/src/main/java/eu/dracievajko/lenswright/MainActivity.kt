@@ -147,6 +147,7 @@ class MainActivity : AppCompatActivity() {
     // tabs
     private lateinit var screenList: List<View>
     private lateinit var tabLabels: List<String>
+    private var tabIcons: List<Int> = emptyList()
     private val tabButtons = mutableListOf<MaterialButton>()
     private var currentTab = 0
 
@@ -156,6 +157,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var voiceText: EditText
     private lateinit var spinnerEmotion: android.widget.Spinner
     private lateinit var spinnerVoiceLang: android.widget.Spinner
+    private lateinit var spinnerVoice: android.widget.Spinner
+    private data class VoiceChoice(val id: String, val label: String, val kind: String)
+    private var voiceChoices: List<VoiceChoice> = emptyList()
     private lateinit var btnVoiceGenerate: MaterialButton
     private lateinit var voiceStatus: TextView
     private lateinit var btnCloneVoice: MaterialButton
@@ -499,6 +503,7 @@ class MainActivity : AppCompatActivity() {
         btnLiveOutputs = findViewById(R.id.btnLiveOutputs)
         tabBar = findViewById(R.id.tabBar)
         bottomNav = findViewById(R.id.bottomNav)
+        NavModel.load(getSharedPreferences("settings", MODE_PRIVATE).getString(NavModel.PREF_KEY, null))
         drawer = findViewById(R.id.drawerRoot)
         navView = findViewById(R.id.navView)
         // The 13-item drawer is retired in favour of the five-item bottom bar
@@ -559,6 +564,7 @@ class MainActivity : AppCompatActivity() {
         voiceText = findViewById(R.id.voiceText)
         spinnerEmotion = findViewById(R.id.spinnerEmotion)
         spinnerVoiceLang = findViewById(R.id.spinnerVoiceLang)
+        spinnerVoice = findViewById(R.id.spinnerVoice)
         btnVoiceGenerate = findViewById(R.id.btnVoiceGenerate)
         voiceStatus = findViewById(R.id.voiceStatus)
         btnCloneVoice = findViewById(R.id.btnCloneVoice)
@@ -648,7 +654,7 @@ class MainActivity : AppCompatActivity() {
             screenUpscale, screenCaption, screenInpaint, screenTools, screenVoice,
             screenOutputs, screenModels, screenSettings, screenTasks,
         )
-        val tabIcons = listOf(
+        tabIcons = listOf(
             R.drawable.ic_tab_overview, R.drawable.ic_tab_generate,
             R.drawable.ic_tab_transcribe, R.drawable.ic_output_video,
             R.drawable.ic_tab_upscale, R.drawable.ic_tab_caption, R.drawable.ic_tab_edit,
@@ -682,6 +688,7 @@ class MainActivity : AppCompatActivity() {
             tabBar.addView(btn)
             tabButtons.add(btn)
         }
+        applyBottomNav()
         selectTab(0)
         // Headless start for tests / automation:
         //   adb shell am start -n eu.odysseus.diffusion/eu.dracievajko.lenswright.MainActivity --ez start_server true
@@ -1422,7 +1429,7 @@ class MainActivity : AppCompatActivity() {
             modelsContainer.addView(header)
             modelsContainer.addView(body)
 
-            for (asset in group) {
+            fun addAssetRow(asset: ModelAsset) {
                 val row = layoutInflater.inflate(R.layout.item_model, body, false)
                 val name = row.findViewById<TextView>(R.id.modelName)
                 val meta = row.findViewById<TextView>(R.id.modelMeta)
@@ -1442,6 +1449,28 @@ class MainActivity : AppCompatActivity() {
                 renderModelRow(asset)
             }
 
+            fun addSubHeader(text: String) {
+                body.addView(TextView(this).apply {
+                    this.text = text
+                    textSize = 11f
+                    setTextColor(getColor(R.color.lenswright_muted))
+                    setPadding(dp(12), dp(8), dp(12), dp(2))
+                })
+            }
+
+            // Split each section into Installed / Available when both exist,
+            // so installed models are easy to find at the top.
+            val installedGroup = group.filter { downloader.isReady(it.id) }
+            val availableGroup = group.filter { !downloader.isReady(it.id) }
+            if (installedGroup.isNotEmpty() && availableGroup.isNotEmpty()) {
+                addSubHeader("INSTALLED")
+                installedGroup.forEach { addAssetRow(it) }
+                addSubHeader("AVAILABLE")
+                availableGroup.forEach { addAssetRow(it) }
+            } else {
+                group.forEach { addAssetRow(it) }
+            }
+
             for (model in catGroup) {
                 val row = layoutInflater.inflate(R.layout.item_model, body, false)
                 val name = row.findViewById<TextView>(R.id.modelName)
@@ -1449,9 +1478,9 @@ class MainActivity : AppCompatActivity() {
                 val action = row.findViewById<MaterialButton>(R.id.modelAction)
                 val progress = row.findViewById<ProgressBar>(R.id.modelProgress)
 
-                name.text = "${model.tier} ? ${model.name}"
-                val size = model.downloadGb?.let { "? ${it} GB" } ?: "? size unknown"
-                val ram = model.freeRamTargetGb?.let { " ? $it GB target" } ?: ""
+                name.text = "${model.tier} · ${model.name}"
+                val size = model.downloadGb?.let { "$it GB" } ?: "size unknown"
+                val ram = model.freeRamTargetGb?.let { " · $it GB target" } ?: ""
                 val licence = model.license.lowercase()
                 val licenceWarning = licence.isEmpty() ||
                     listOf("non-commercial", "research", "community", "bria",
@@ -1460,13 +1489,19 @@ class MainActivity : AppCompatActivity() {
                 val fit = profile?.let { Compatibility.evaluate(model, it) }
                 val status = fit?.get("status") as? String ?: "UNKNOWN_REQUIREMENTS"
                 meta.text =
-                    "${if (licenceWarning) "? " else ""}$status ? $size$ram ? " +
-                    "${model.category.replace('_', ' ')} ? ${model.license} ? ${model.runtime}"
-                action.text = "Source"
-                action.setOnClickListener {
-                    if (model.downloadUrl.isNotBlank()) {
-                        startActivity(Intent(Intent.ACTION_VIEW,
-                            android.net.Uri.parse(model.downloadUrl)))
+                    "${if (licenceWarning) "⚠ " else ""}$status · $size$ram · " +
+                    "${model.category.replace('_', ' ')} · ${model.license} · ${model.runtime}"
+                val androidAsset = downloader.findAsset(model.id)
+                if (androidAsset != null && androidAsset.hasSource) {
+                    action.text = "Download"
+                    action.setOnClickListener { startDownload(androidAsset) }
+                } else {
+                    action.text = "Source"
+                    action.setOnClickListener {
+                        if (model.downloadUrl.isNotBlank()) {
+                            startActivity(Intent(Intent.ACTION_VIEW,
+                                android.net.Uri.parse(model.downloadUrl)))
+                        }
                     }
                 }
                 progress.visibility = View.GONE
@@ -1570,9 +1605,9 @@ class MainActivity : AppCompatActivity() {
 
             for (model in group) {
                 val row = layoutInflater.inflate(R.layout.item_model, subBody, false)
-                row.findViewById<TextView>(R.id.modelName).text = "${model.tier} ? ${model.name}"
+                row.findViewById<TextView>(R.id.modelName).text = "${model.tier} · ${model.name}"
                 val size = model.downloadGb?.let { "$it GB" } ?: "size unknown"
-                val ram = model.freeRamTargetGb?.let { " ? $it GB target" } ?: ""
+                val ram = model.freeRamTargetGb?.let { " · $it GB target" } ?: ""
                 val fit = profile?.let { Compatibility.evaluate(model, it) }
                 val status = fit?.get("status") as? String ?: "UNKNOWN_REQUIREMENTS"
                 val licence = model.license.lowercase()
@@ -1581,16 +1616,22 @@ class MainActivity : AppCompatActivity() {
                         "gemma terms", "check", "verify").any { it in licence }
                 val meta = row.findViewById<TextView>(R.id.modelMeta)
                 meta.text =
-                    "${if (licenceWarning) "? " else ""}$status ? " +
-                    "${model.category.replace('_', ' ')} ? $size$ram ? " +
-                    "${model.license} ? ${model.runtime}"
+                    "${if (licenceWarning) "⚠ " else ""}$status · " +
+                    "${model.category.replace('_', ' ')} · $size$ram · " +
+                    "${model.license} · ${model.runtime}"
                 val action = row.findViewById<MaterialButton>(R.id.modelAction)
                 val progress = row.findViewById<ProgressBar>(R.id.modelProgress)
-                action.text = "Source"
-                action.setOnClickListener {
-                    if (model.downloadUrl.isNotBlank()) {
-                        startActivity(Intent(Intent.ACTION_VIEW,
-                            android.net.Uri.parse(model.downloadUrl)))
+                val androidAsset = downloader.findAsset(model.id)
+                if (androidAsset != null && androidAsset.hasSource) {
+                    action.text = "Download"
+                    action.setOnClickListener { startDownload(androidAsset) }
+                } else {
+                    action.text = "Source"
+                    action.setOnClickListener {
+                        if (model.downloadUrl.isNotBlank()) {
+                            startActivity(Intent(Intent.ACTION_VIEW,
+                                android.net.Uri.parse(model.downloadUrl)))
+                        }
                     }
                 }
                 progress.visibility = View.GONE
@@ -1750,8 +1791,36 @@ class MainActivity : AppCompatActivity() {
                 action.setOnClickListener { startDownload(asset) }
                 progress.visibility = ProgressBar.GONE
                 val badge = if (asset.runsOnDevice) asset.engine else asset.engine + " (experimental)"
-                meta.text = "${asset.sizeMb} MB · $badge"
+                val warn = modelDeviceWarning(asset)
+                meta.text = "${asset.sizeMb} MB · $badge" + (if (warn.isNotEmpty()) "\n$warn" else "")
             }
+        }
+    }
+
+    /**
+     * Honest size warning for large models on this phone. The Download button
+     * stays enabled: the user may still install and try the model, it just
+     * warns that it is tight for the device's RAM.
+     */
+    private fun modelDeviceWarning(asset: ModelAsset): String {
+        val sizeMb = asset.sizeMb
+        if (sizeMb <= 0) return ""
+        val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
+        val totalMb = mi.totalMem / 1048576L
+        if (totalMb <= 0) return if (sizeMb > 4096) "⚠ large download (${sizeMb / 1024} GB)" else ""
+        val totalGb = totalMb / 1024.0
+        val sizeGb = sizeMb / 1024.0
+        return when {
+            sizeMb >= totalMb -> String.format(
+                java.util.Locale.US,
+                "⚠ too tight: %.1f GB model vs %.1f GB RAM — may fail to load, download still works",
+                sizeGb, totalGb)
+            sizeMb >= totalMb * 0.5 -> String.format(
+                java.util.Locale.US,
+                "⚠ large for this phone: %.1f GB model, %.1f GB RAM", sizeGb, totalGb)
+            sizeMb > 4096 -> "⚠ large download (${(sizeGb + 0.5).toInt()} GB)"
+            else -> ""
         }
     }
 
@@ -2552,6 +2621,10 @@ class MainActivity : AppCompatActivity() {
         spinnerVoiceLang.adapter = android.widget.ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, voiceLangList)
         spinnerVoiceLang.setSelection(voiceLangList.indexOf("sk").coerceAtLeast(0))
+        spinnerVoice.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("System voice (device)"))
+        refreshVoices()
         btnVoiceGenerate.setOnClickListener {
             ConsoleLogger.log(ConsoleLogger.Level.BTN, "btn_voice_generate", "clicked")
             runVoiceGenerate()
@@ -3427,18 +3500,68 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Load neural + cloned voice profiles from the local server into the Voice spinner. */
+    private fun refreshVoices() {
+        if (!::spinnerVoice.isInitialized) return
+        Thread {
+            val json = httpGet("${activeBaseUrl()}/v1/audio/voices")
+            val items = mutableListOf(VoiceChoice("system", "System voice (device)", "system"))
+            if (json != null) {
+                try {
+                    val arr = org.json.JSONObject(json).optJSONArray("voices")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val o = arr.optJSONObject(i) ?: continue
+                            val id = o.optString("id")
+                            if (id.isBlank()) continue
+                            val src = o.optString("source")
+                            val kind = when (src) {
+                                "neural" -> "neural"
+                                "cloned" -> "cloned"
+                                else -> "preset"
+                            }
+                            val prefix = when (kind) {
+                                "neural" -> "Neural · "
+                                "cloned" -> "Cloned · "
+                                else -> ""
+                            }
+                            val name = o.optString("name", id)
+                            items.add(VoiceChoice(id, prefix + name, kind))
+                        }
+                    }
+                } catch (_: Exception) { /* keep system voice only */ }
+            }
+            handler.post {
+                val prev = voiceChoices.getOrNull(spinnerVoice.selectedItemPosition)?.id
+                voiceChoices = items
+                spinnerVoice.adapter = android.widget.ArrayAdapter(
+                    this, android.R.layout.simple_spinner_dropdown_item,
+                    items.map { it.label })
+                val keep = items.indexOfFirst { it.id == prev }
+                if (keep >= 0) spinnerVoice.setSelection(keep)
+            }
+        }.start()
+    }
+
     private fun runVoiceGenerate() {
         val text = voiceText.text.toString().trim()
         if (text.isEmpty()) { toast("Enter text first"); return }
         val emotion = VoiceProfiles.emotions
             .getOrNull(spinnerEmotion.selectedItemPosition)?.id ?: "neutral"
         val lang = voiceLangList.getOrNull(spinnerVoiceLang.selectedItemPosition) ?: "sk"
+        val choice = voiceChoices.getOrNull(spinnerVoice.selectedItemPosition)
         btnVoiceGenerate.isEnabled = false
         voiceStatus.text = "generating…"
         Thread {
             val payload = org.json.JSONObject()
-                .put("input", text).put("emotion", emotion).put("language", lang).toString()
-            val bytes = httpPostBytes("${activeBaseUrl()}/v1/audio/speech", payload)
+                .put("input", text).put("emotion", emotion).put("language", lang)
+            when (choice?.kind) {
+                "neural" -> payload.put("voice", choice.id)
+                "cloned" -> payload.put("voice_id", choice.id)
+                "system" -> payload.put("model", "system")
+                else -> {}
+            }
+            val bytes = httpPostBytes("${activeBaseUrl()}/v1/audio/speech", payload.toString())
             handler.post {
                 btnVoiceGenerate.isEnabled = true
                 if (bytes == null || bytes.isEmpty()) {
@@ -3449,10 +3572,12 @@ class MainActivity : AppCompatActivity() {
                 file.writeBytes(bytes)
                 val meta = OutputStore.store(this, "audio", ".wav", bytes, "voice")
                 val preset = VoiceProfiles.emotion(emotion)
+                val usingSystem = choice == null || choice.kind == "system"
                 voiceStatus.text = "generated ${bytes.size / 1024} KB · " +
                     "${meta?.get("path") ?: file.name}" +
-                    (if (preset != null && preset.applies != "backend")
-                        "\nEmotion '$emotion' is not applied by the system engine (${preset.applies})."
+                    (if (choice != null && !usingSystem) " · ${choice.label}" else "") +
+                    (if (preset != null && !VoiceProfiles.isApplied(emotion))
+                        "\nEmotion '$emotion' is not supported by this voice."
                     else "")
                 playTts(file)
             }
@@ -3522,6 +3647,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun uploadVoiceRef(uri: android.net.Uri) {
         cloneStatus.text = "uploading reference…"
+        val lang = spinnerVoiceLang.selectedItem?.toString() ?: "sk"
         Thread {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes == null) {
@@ -3533,12 +3659,29 @@ class MainActivity : AppCompatActivity() {
                 "${activeBaseUrl()}/v1/audio/voices/clone",
                 mapOf(
                     "name" to "Voice ${System.currentTimeMillis()}",
-                    "language" to "sk",
+                    "language" to lang,
                     "consent" to "true",
                 ),
                 "file", name, "audio/*", bytes,
             )
-            handler.post { cloneStatus.text = resp?.take(400) ?: "error: no response" }
+            handler.post {
+                if (resp == null) {
+                    cloneStatus.text = "error: no response"
+                    return@post
+                }
+                val j = try { org.json.JSONObject(resp) } catch (_: Exception) { null }
+                if (j != null && j.optString("source") == "cloned") {
+                    val src = j.optString("reference_text_source", "")
+                    cloneStatus.text = "saved: ${j.optString("name")} · transcript: $src\nPick it in the Voice list above."
+                    toast("Cloned voice saved — pick it in the Voice list")
+                    refreshVoices()
+                } else {
+                    val msg = j?.optString("reason").orEmpty().ifBlank {
+                        j?.optString("error").orEmpty().ifBlank { resp.take(400) }
+                    }
+                    cloneStatus.text = msg.take(400)
+                }
+            }
         }.start()
     }
 
@@ -3708,9 +3851,37 @@ class MainActivity : AppCompatActivity() {
     /** OCR on the picked image through our own /v1/images/ocr endpoint.
      * Honest errors: 503 shows the reason (model not downloaded, low RAM,
      * will-not-load); first run pays engine build (~15-20 s, then cached). */
+    private var lastOcrModel: String = "xiaomi-ocr-0"
+
     private fun runOcr() {
         val uri = imageUri ?: run { toast("Pick an image first"); return }
-        ocrOut.text = "ocr: reading page… first run can take 15-60 s"
+        val ocrAssets = downloader.allAssets().filter { it.kind == "ocr" }
+        if (ocrAssets.isEmpty()) {
+            toast("No OCR models available. Install one from Models → OCR / Text Recognition.")
+            return
+        }
+        // Show model picker dialog (installed first, then downloadable).
+        val installed = ocrAssets.filter { downloader.isReady(it.id) }
+        val notInstalled = ocrAssets.filter { !downloader.isReady(it.id) }
+        val items = (installed.map { it.id to "${it.title} · installed" } +
+            notInstalled.map { it.id to "${it.title} · ${it.sizeMb} MB" }).toTypedArray()
+        val selected = ArrayList<String>()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Choose OCR model")
+            .setSingleChoiceItems(items.map { it.second }.toTypedArray(), 0) { _, which ->
+                selected.add(items[which].first)
+            }
+            .setPositiveButton("OK") { _, _ ->
+                val modelId = selected.firstOrNull() ?: items[0].first
+                lastOcrModel = modelId
+                runOcrWithModel(uri, modelId)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun runOcrWithModel(uri: android.net.Uri, modelId: String) {
+        ocrOut.text = "ocr: reading page with $modelId… first run can take 15-60 s"
         btnOcr.isEnabled = false
         btnCaption.isEnabled = false
         Thread {
@@ -3734,7 +3905,7 @@ class MainActivity : AppCompatActivity() {
                 val body = org.json.JSONObject()
                     .put("image", b64)
                     .put("language", "auto")
-                    .put("model", "xiaomi-ocr-0")
+                    .put("model", modelId)
                     .toString()
                 resp = httpPostJson("http://127.0.0.1:8101/v1/images/ocr", body)
             } catch (e: Exception) {
@@ -4251,7 +4422,9 @@ class MainActivity : AppCompatActivity() {
         val safe = index.coerceIn(0, screenList.lastIndex)
         val old = screenList.getOrNull(currentTab)
         val next = screenList[safe]
-        val forward = safe > currentTab
+        // Direction follows the bottom-bar order (Home, OCR, Upscale, ..., More),
+        // not the raw screen index — that made the slide come from the wrong side.
+        val forward = NavModel.transitionOrder(safe) >= NavModel.transitionOrder(currentTab)
 
         if (animate && old != null && old !== next) {
             val width = screenHost.width.coerceAtLeast(1).toFloat()
@@ -4306,6 +4479,7 @@ class MainActivity : AppCompatActivity() {
             else -> ""
         }
         if (next === screenTasks) refreshTasks()
+        if (next === screenVoice) refreshVoices()
         if (next === screenOutputs) refreshOutputsNative()
         val navItem = NavModel.bottomItemFor(safe)
         if (::bottomNav.isInitialized && !syncingBottomNav && bottomNav.selectedItemId != navItem) {
@@ -4337,32 +4511,173 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Bottom sheet listing every workspace, grouped by nothing but order. */
+    /** Short label for the bottom bar (the page title can stay long). */
+    private fun navLabel(index: Int): String = when (index) {
+        0 -> "Home"
+        5 -> "OCR"
+        10 -> "Models"
+        else -> tabLabels.getOrElse(index) { "" }
+    }
+
+    /** Rebuild the bottom bar from NavModel.slots (customizable order/pins). */
+    private fun applyBottomNav() {
+        if (!::bottomNav.isInitialized || tabLabels.isEmpty() || tabIcons.isEmpty()) return
+        syncingBottomNav = true
+        try {
+            val menu = bottomNav.menu
+            menu.clear()
+            NavModel.slots.forEach { screen ->
+                if (screen !in tabLabels.indices) return@forEach
+                val item = menu.add(0, NavModel.itemIdFor(screen), 0, navLabel(screen))
+                item.setIcon(tabIcons.getOrElse(screen) { R.drawable.ic_menu })
+            }
+            val more = menu.add(0, NavModel.MORE_ID, 1, "More")
+            more.setIcon(R.drawable.ic_menu)
+            val wanted = NavModel.bottomItemFor(currentTab)
+            val fallback = if (menu.size() > 0) menu.getItem(0).itemId else 0
+            bottomNav.selectedItemId = if (menu.findItem(wanted) != null) wanted else fallback
+        } finally {
+            syncingBottomNav = false
+        }
+    }
+
+    /** Pin/unpin a screen in the bottom bar. Returns true when the bar changed. */
+    private fun togglePinAndRefresh(screen: Int): Boolean {
+        val label = tabLabels.getOrElse(screen) { "" }
+        when (NavModel.togglePin(screen)) {
+            NavModel.PinResult.PINNED -> toast("$label pinned to the bottom bar")
+            NavModel.PinResult.UNPINNED -> toast("$label removed from the bottom bar")
+            NavModel.PinResult.FULL -> {
+                toast("Bottom bar is full (${NavModel.MAX_SLOTS}) — unpin one first")
+                return false
+            }
+            NavModel.PinResult.KEEP_ONE -> {
+                toast("Keep at least one screen in the bottom bar")
+                return false
+            }
+        }
+        getSharedPreferences("settings", MODE_PRIVATE).edit()
+            .putString(NavModel.PREF_KEY, NavModel.encode()).apply()
+        applyBottomNav()
+        return true
+    }
+
+    /** Clean 2-column grid of all screens; each tile can be pinned to the bar. */
     private fun showNavSheet() {
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-        val container = android.widget.LinearLayout(this).apply {
+        val root = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(8), dp(10), dp(8), dp(18))
+            background = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_sheet)
         }
-        container.addView(android.widget.TextView(this).apply {
-            text = getString(R.string.nav_all_screens)
-            setTextColor(getColor(R.color.lenswright_muted))
-            textSize = 12f
-            setPadding(dp(16), dp(4), dp(16), dp(8))
-        })
-        tabLabels.forEachIndexed { index, label ->
-            container.addView(android.widget.TextView(this).apply {
-                text = label
-                textSize = 15f
+
+        lateinit var refresh: () -> Unit
+        refresh = {
+            root.removeAllViews()
+            root.setPadding(dp(16), dp(16), dp(16), dp(20))
+            root.addView(android.widget.TextView(this).apply {
+                text = "All screens"
                 setTextColor(getColor(R.color.lenswright_text))
-                setPadding(dp(16), dp(13), dp(16), dp(13))
-                isClickable = true
+                textSize = 19f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            root.addView(android.widget.TextView(this).apply {
+                text = "Tap a tile to open it · tap ☆/★ to pin up to ${NavModel.MAX_SLOTS} screens to the bottom bar"
+                setTextColor(getColor(R.color.lenswright_muted))
+                textSize = 12f
+                setPadding(0, dp(4), 0, dp(12))
+            })
+
+            fun buildTile(index: Int): android.view.View {
+                val pinned = NavModel.isPinned(index)
+                val active = index == currentTab
+                val card = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(dp(10), dp(11), dp(4), dp(11))
+                    background = androidx.core.content.ContextCompat.getDrawable(
+                        this@MainActivity,
+                        if (active) R.drawable.bg_sheet_tile_active else R.drawable.bg_sheet_tile,
+                    )
+                    layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginStart = dp(4)
+                        marginEnd = dp(4)
+                        bottomMargin = dp(8)
+                    }
+                    setOnClickListener {
+                        selectTab(index)
+                        sheet.dismiss()
+                    }
+                }
+                card.addView(android.widget.ImageView(this).apply {
+                    setImageResource(tabIcons.getOrElse(index) { R.drawable.ic_menu })
+                    setColorFilter(getColor(if (active) R.color.lenswright_accent else R.color.lenswright_accent2))
+                    layoutParams = android.widget.LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) }
+                })
+                card.addView(android.widget.TextView(this).apply {
+                    text = tabLabels.getOrElse(index) { "" }
+                    textSize = 12.5f
+                    setTextColor(getColor(if (active) R.color.lenswright_accent else R.color.lenswright_text))
+                    maxLines = 2
+                    layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                card.addView(android.widget.TextView(this).apply {
+                    text = if (pinned) "★" else "☆"
+                    textSize = 17f
+                    setTextColor(getColor(if (pinned) R.color.lenswright_accent else R.color.lenswright_muted))
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(dp(7), dp(5), dp(7), dp(5))
+                    contentDescription = if (pinned) "Unpin from bottom bar" else "Pin to bottom bar"
+                    setOnClickListener {
+                        if (togglePinAndRefresh(index)) refresh()
+                    }
+                })
+                return card
+            }
+
+            val scroll = android.widget.ScrollView(this)
+            val grid = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dp(2), 0, dp(2), 0)
+            }
+            var i = 0
+            while (i < tabLabels.size) {
+                val row = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                }
+                row.addView(buildTile(i))
+                if (i + 1 < tabLabels.size) {
+                    row.addView(buildTile(i + 1))
+                } else {
+                    row.addView(android.view.View(this), android.widget.LinearLayout.LayoutParams(0, 1, 1f).apply {
+                        marginStart = dp(4); marginEnd = dp(4)
+                    })
+                }
+                grid.addView(row)
+                i += 2
+            }
+            scroll.addView(grid)
+            root.addView(scroll)
+            root.addView(android.widget.TextView(this).apply {
+                text = "Reset bar to default"
+                textSize = 12.5f
+                setTextColor(getColor(R.color.lenswright_accent2))
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(8), dp(10), dp(8), dp(4))
                 setOnClickListener {
-                    selectTab(index)
-                    sheet.dismiss()
+                    NavModel.reset()
+                    getSharedPreferences("settings", MODE_PRIVATE).edit()
+                        .putString(NavModel.PREF_KEY, NavModel.encode()).apply()
+                    applyBottomNav()
+                    refresh()
+                    toast("Bottom bar reset to default")
                 }
             })
         }
-        sheet.setContentView(container)
+
+        refresh()
+        sheet.setContentView(root)
+        sheet.behavior.peekHeight = (resources.displayMetrics.heightPixels * 0.78f).toInt()
+        sheet.behavior.skipCollapsed = true
         sheet.show()
     }
 

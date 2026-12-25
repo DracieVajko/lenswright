@@ -49,6 +49,8 @@ object RealEsrganNcnnEngine {
                 ?: params.firstOrNull { it.name.contains("x4plus", true) && !it.name.contains("anime", true) }
                 ?: params.firstOrNull { it.name.contains("x4plus", true) }
                 ?: params.firstOrNull { it.name.contains("x4", true) }
+                ?: params.firstOrNull { it.name.contains("4x", true) }
+                ?: params.first()
         }
         if (param == null) {
             lastError = "no 4x Real-ESRGAN .param in ${dir.absolutePath}"

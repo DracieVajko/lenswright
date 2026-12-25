@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Android speech:** neural voices (Supertonic 3, 31 languages including
+  Slovak) and voice cloning with ZipVoice, both optional downloads.
+- **Android models:** PP-OCRv5 OCR (Latin, Cyrillic, Chinese) replaces OCR
+  entries that never had a working engine; seven Upscayl models; the broken INT8
+  DreamShaper build is gone. Z-Image Turbo is listed as `runtime_pending`.
+- **Android navigation:** the bottom bar holds up to four screens you choose.
+- **Fixes:** an interrupted model download no longer corrupts the file when it
+  resumes; a damaged archive fails the install instead of counting as ready; the
+  HuggingFace token is sent only to huggingface.co; parallel OCR requests no
+  longer close each other's engine; the speech model is unloaded with the others.
+
 - **Transcription:** transcript/Markdown/SRT/VTT/JSON output, “transcript +
   subtitles”, guarded source deletion, folder-batch runner with progress JSONL,
   and PC/Android progress + console coverage.

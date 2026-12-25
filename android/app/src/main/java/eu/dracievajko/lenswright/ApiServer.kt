@@ -58,6 +58,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import android.graphics.BitmapFactory
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -78,6 +79,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Collections
 import java.util.Locale
+
 
 // ---------------------------------------------------------------------------
 // Contract: same paths + same 503 shapes as docs/ODYSSEUS-CONTRACT.md.
@@ -396,7 +398,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         try {
             when (type) {
                 "generate" -> {
-                    val modelId = job.getOrElse("model") { "lcm-dreamshaper-int8-onnx" }
+                    val modelId = job.getOrElse("model") { "lcm-sd15-onnx" }
                     if (!downloader.isReady(modelId)) throw ModelWillNotLoadError("model $modelId not downloaded", -1, -1)
                     switchTo("image", modelId)
                     if (!LcmOnnxEngine.isReady()) {
@@ -428,21 +430,24 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 "upscale" -> {
                     val src = decodeB64Image(job.getOrElse("image") { "" })
                         ?: throw ModelWillNotLoadError("bad image base64", -1, -1)
-                    switchTo("upscale", job.getOrElse("model") { "realesrgan-x4plus-ncnn" })
-                    requireModelReady("realesrgan-x4plus-ncnn")
+                    val batchModelId = job.getOrElse("model") { "realesrgan-x4plus-ncnn" }
+                        .ifBlank { "realesrgan-x4plus-ncnn" }
+                    switchTo("upscale", batchModelId)
+                    requireModelReady(batchModelId)
                     val scale = (job.getOrElse("scale") { "2" }).toIntOrNull() ?: 2
                     if (src.width * scale > 1536 || src.height * scale > 1536) {
                         src.recycle()
                         throw ModelWillNotLoadError("upscaled side exceeds the mobile cap 1536", -1, -1)
                     }
                     val out = withContext(heavyDispatcher) {
-                        if (!RealEsrganNcnnEngine.isReady()) {
-                            manager.setLoading("realesrgan-x4plus-ncnn", true)
+                        val batchWeights = downloader.modelDir(batchModelId)
+                        if (!RealEsrganNcnnEngine.isReadyFor(batchWeights)) {
+                            manager.setLoading(batchModelId, true)
                             try {
-                                if (!RealEsrganNcnnEngine.init(ctx, downloader.modelDir("realesrgan-x4plus-ncnn"))) {
+                                if (!RealEsrganNcnnEngine.init(ctx, batchWeights)) {
                                     throw ModelWillNotLoadError("ncnn init failed: " + RealEsrganNcnnEngine.lastError, -1, -1)
                                 }
-                            } finally { manager.setLoading("realesrgan-x4plus-ncnn", false) }
+                            } finally { manager.setLoading(batchModelId, false) }
                         }
                         RealEsrganNcnnEngine.upscale(src, scale)
                     }
@@ -454,7 +459,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     out.recycle()
                     val meta = OutputStore.store(ctx, "image", ".png", bytes, bid)
                     bs.results.add(mapOf("index" to index, "type" to "upscale", "ok" to true,
-                        "size" to "${out.width}x${out.height}", "engine" to "realesrgan-ncnn",
+                        "size" to "${out.width}x${out.height}", "engine" to "ncnn-upscale",
                         "outputs" to listOf(meta)))
                 }
                 else -> throw IllegalArgumentException("unknown job type: $type")
@@ -1662,7 +1667,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         "port" to SERVER_PORT,
                         "whisper_url" to "local (JNI libwhisper_jni.so)",
                         "models_dir" to downloader.modelsDir().absolutePath,
-                        "default_image_model" to "lcm-dreamshaper-int8-onnx",
+                        "default_image_model" to "lcm-sd15-onnx",
                         "audio_models" to downloader.allAssets().filter { it.kind == "audio" }.map { it.id },
                         "device_tier" to (appContext?.let { HardwareProfile.deviceTier(it) } ?: "unknown"),
                         "thermal_status" to (appContext?.let { HardwareProfile.thermalStatus(it) } ?: 0),
@@ -2006,9 +2011,13 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 }
                 val rid = req.request_id.ifEmpty { UUID.randomUUID().toString() }
                 val steps = mobileSteps(req.quality, req.steps).coerceIn(1, 8)
-                val modelId = req.model.ifEmpty { "lcm-dreamshaper-int8-onnx" }
+                val modelId = req.model.ifEmpty { "lcm-sd15-onnx" }
                 if (!downloader.isReady(modelId)) {
                     throw ModelWillNotLoadError("model $modelId not downloaded (see ModelDownloader)", -1, -1)
+                }
+                if (downloader.findAsset(modelId)?.runsOnDevice == false) {
+                    throw ModelWillNotLoadError(
+                        "$modelId cannot run on this phone yet; choose lcm-sd15-onnx", -1, -1)
                 }
                 val ctx = appContext
                 if (ctx == null) {
@@ -2451,16 +2460,10 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "scale must be 2..4"))
                     return@post
                 }
-                switchTo("upscale", req.model)
+                val modelId = req.model.ifBlank { "realesrgan-x4plus-ncnn" }
+                switchTo("upscale", modelId)
                 lastHeavyUse = System.currentTimeMillis()
-                val modelId = req.model
-                // The anime asset in ModelCatalog.kt is an NCNN zip, not ONNX.
-                val ncnnModelId = if (modelId == "realesrgan-x4plus-anime-6b") {
-                    "realesrgan-x4plus-anime-6b"
-                } else {
-                    "realesrgan-x4plus-ncnn"
-                }
-                this@ApiServer.requireModelReady(ncnnModelId)
+                this@ApiServer.requireModelReady(modelId)
                 val rid = req.request_id.ifEmpty { UUID.randomUUID().toString() }
                 val src = decodeB64Image(req.image)
                 if (src == null) {
@@ -2482,17 +2485,17 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     return@post
                 }
                 val t0 = System.currentTimeMillis()
-                val weightsDir = downloader.modelDir(ncnnModelId)
+                val weightsDir = downloader.modelDir(modelId)
                 val out = withContext(heavyDispatcher) {
                     if (!RealEsrganNcnnEngine.isReadyFor(weightsDir)) {
                         requireMemory(400, "the Real-ESRGAN engine")
-                        manager.setLoading(ncnnModelId, true)
+                        manager.setLoading(modelId, true)
                         try {
                             if (!RealEsrganNcnnEngine.init(ctx, weightsDir)) {
                                 throw ModelWillNotLoadError("Real-ESRGAN NCNN init failed: " + RealEsrganNcnnEngine.lastError, -1, -1)
                             }
                         } finally {
-                            manager.setLoading(ncnnModelId, false)
+                            manager.setLoading(modelId, false)
                         }
                     }
                     RealEsrganNcnnEngine.upscale(src, req.scale)
@@ -2508,10 +2511,9 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     "image" to b64,
                     "elapsed" to elapsed,
                     "request_id" to rid,
-                    "engine" to if (ncnnModelId == "realesrgan-x4plus-anime-6b")
-                        "realesrgan-anime-ncnn" else "realesrgan-ncnn",
+                    "engine" to if (modelId.startsWith("upscayl")) "upscayl-ncnn" else "realesrgan-ncnn",
                     "outputs" to outputList(storeB64("image", ".png", b64, rid,
-                        mapOf("elapsed" to elapsed, "model" to ncnnModelId))),
+                        mapOf("elapsed" to elapsed, "model" to modelId))),
                 ))
             }
             post("/v1/videos/upscale") {
@@ -2677,16 +2679,6 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "missing file"))
                     return@post
                 }
-                if (modelParam.isNotBlank() && modelParam != XiaomiOcrEngine.MODEL_ID) {
-                    call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
-                        "error" to "model not available on Android",
-                        "detail" to "$modelParam is PC-only. Android OCR provides " +
-                            "${XiaomiOcrEngine.MODEL_ID}; the PC server has qwen3-vl-2b, " +
-                            "granite-docling-258m, ovis-ocr2, paddleocr-vl-1.6, " +
-                            "glm-ocr, firered-ocr and qianfan-ocr.",
-                    ))
-                    return@post
-                }
                 if (task.lowercase() == "describe") {
                     call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
                         "error" to "task=describe is not an OCR task",
@@ -2696,13 +2688,31 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     return@post
                 }
                 val rid = requestId.ifEmpty { UUID.randomUUID().toString() }
-                requireModelReady(XiaomiOcrEngine.MODEL_ID)
-                // OCR needs ~3-4 GB with nothing else resident (measured CPU
-                // peaks: 3.3-4.3 GB); drop the other heavy engines first. The
-                // OCR engine itself is built and released per request, and the
-                // memory check + prep + read run on the single heavy dispatcher
-                // so no other engine can load between the check and the run.
+
+                /** Which engine family handles this model. */
+                fun engineFor(model: String): String = when {
+                    model == XiaomiOcrEngine.MODEL_ID -> "litertlm"
+                    model.startsWith("pp-ocrv") -> "paddleocr-onnx"
+                    else -> "unknown"
+                }
+
+                val engine = engineFor(modelParam)
+                if (engine == "unknown") {
+                    call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
+                        "error" to "model not available on Android",
+                        "detail" to "$modelParam is not wired into the Android OCR engine list. " +
+                            "Available: ${XiaomiOcrEngine.MODEL_ID}, pp-ocrv5-latin, " +
+                            "pp-ocrv5-cyrillic, pp-ocrv5-ch.",
+                    ))
+                    return@post
+                }
+
+                // Require the model files to be downloaded before we try to run.
+                requireModelReady(modelParam)
+
+                // Release other heavy engines so this OCR run has RAM.
                 releaseResidentForOcr()
+
                 val ctx = appContext ?: run {
                     call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
                     return@post
@@ -2711,28 +2721,53 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val text: String? = try {
                     withContext(heavyDispatcher) {
                         requireThermal(ctx)
-                        // Adaptive OCR memory threshold: if the device has less
-                        // than NEEDED_MB free, still attempt with MIN_NEEDED_MB
-                        // so low-RAM phones can run OCR (honest 503 only when
-                        // critically starved).
-                        val png = XiaomiOcrEngine.prep(bytes)
-                        if (png == null) null
-                        else {
-                            // The engine lives in :native; its memory is not this
-                            // process's heap and a native abort only kills the worker.
-                            val pngFile = File(ctx.cacheDir, "ocr_${System.nanoTime()}.png")
-                            pngFile.writeBytes(png)
-                            try {
-                                val reply = NativeWorkerClient.ocr(
-                                    ctx, pngFile, downloader.modelDir(XiaomiOcrEngine.MODEL_ID),
-                                    XiaomiOcrEngine.prompt(language),
-                                    XiaomiOcrEngine.DEFAULT_MAX_OUTPUT_TOKENS,
-                                )
-                                if (!reply.ok) throw ModelWillNotLoadError(
-                                    "OCR worker failed: ${reply.error}", -1, -1)
-                                reply.text
-                            } finally {
-                                pngFile.delete()
+                        when (engine) {
+                            "litertlm" -> {
+                                // Xiaomi-OCR-0 via LiteRT-LM (1.25 GB, 3–4 GB peak RAM).
+                                val png = XiaomiOcrEngine.prep(bytes)
+                                if (png == null) null
+                                else {
+                                    val pngFile = File(ctx.cacheDir, "ocr_${System.nanoTime()}.png")
+                                    pngFile.writeBytes(png)
+                                    try {
+                                        val reply = NativeWorkerClient.ocr(
+                                            ctx, pngFile, downloader.modelDir(XiaomiOcrEngine.MODEL_ID),
+                                            XiaomiOcrEngine.prompt(language),
+                                            XiaomiOcrEngine.DEFAULT_MAX_OUTPUT_TOKENS,
+                                        )
+                                        if (!reply.ok) throw ModelWillNotLoadError(
+                                            "OCR worker failed: ${reply.error}", -1, -1)
+                                        reply.text
+                                    } finally {
+                                        pngFile.delete()
+                                    }
+                                }
+                            }
+                            "paddleocr-onnx" -> {
+                                // Baidu PaddleOCR PP-OCRv5 via ONNX Runtime (det + rec + dict, ~14 MB).
+                                // Load, read and release inside the serialized heavy section: a
+                                // second request must neither reuse this model's session nor
+                                // have its own closed underneath it.
+                                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                if (bmp == null) null
+                                else {
+                                    try {
+                                        if (!PpOcrOnnxEngine.init(ctx, downloader.modelDir(modelParam))) {
+                                            throw ModelWillNotLoadError(
+                                                "PP-OCR ONNX init failed: ${PpOcrOnnxEngine.lastError}", -1, -1)
+                                        }
+                                        PpOcrOnnxEngine.ocr(bmp) ?: throw ModelWillNotLoadError(
+                                            "PP-OCR failed: ${PpOcrOnnxEngine.lastError}", -1, -1)
+                                    } finally {
+                                        PpOcrOnnxEngine.release()
+                                        bmp.recycle()
+                                    }
+                                }
+                            }
+                            else -> {
+                                throw ModelWillNotLoadError(
+                                    "$modelParam engine ($engine) is not bundled on Android yet. " +
+                                        "Install ${XiaomiOcrEngine.MODEL_ID} or a pp-ocrv5-* model instead.", -1, -1)
                             }
                         }
                     }
@@ -2750,10 +2785,10 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     "model" to modelParam,
                     "language" to language,
                     "outputs" to outputList(storeText(text, rid, ".md",
-                        mapOf("elapsed" to elapsed, "engine" to "litertlm-xiaomi-ocr-0"))),
+                        mapOf("elapsed" to elapsed, "engine" to engine))),
                     "elapsed" to elapsed,
                     "request_id" to rid,
-                    "engine" to "litertlm-xiaomi-ocr-0",
+                    "engine" to engine,
                 ))
             }
             post("/v1/documents/extract") {
@@ -3121,33 +3156,48 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     "server" to server.name))
             }
             get("/v1/audio/voices") {
+                val neural = neuralTtsVoices()
+                val cloned = loadVoices().map {
+                    mapOf("id" to it.id, "name" to it.name,
+                        "language" to it.language, "source" to it.source)
+                }
+                val ttsInstalled = installedTtsModels().map { it.first.id }
+                val zipReady = findTtsModel("zipvoice-clone-en") != null
                 call.respond(jsonOf(
-                    "voices" to loadVoices().map {
-                        mapOf("id" to it.id, "name" to it.name,
-                            "language" to it.language, "source" to it.source)
-                    },
+                    "voices" to (neural + cloned),
                     "emotions" to VoiceProfiles.emotions.map {
                         mapOf("id" to it.id, "label" to it.label, "applies" to it.applies)
                     },
-                    "engine" to "android-system-tts",
+                    "engine" to if (neural.isNotEmpty()) "sherpa-onnx + android-system-tts" else "android-system-tts",
+                    "system_tts" to true,
+                    "neural_tts_installed" to ttsInstalled,
                     "installed" to true,
-                    "supports_clone" to false,
+                    "supports_clone" to zipReady,
+                    "clone_model" to if (zipReady) "zipvoice-clone-en" else "",
                 ))
             }
             post("/v1/audio/voices/clone") {
                 var name = ""
                 var language = ""
                 var consent = false
+                var refText = ""
+                var fileBytes: ByteArray? = null
                 call.receiveMultipart().forEachPart { part ->
-                    if (part is PartData.FormItem) {
-                        when (part.name) {
+                    when (part) {
+                        is PartData.FormItem -> when (part.name) {
                             "name" -> name = part.value
                             "language" -> language = part.value
                             "consent" -> consent = part.value.lowercase() in setOf("true", "1", "yes", "on")
+                            "reference_text", "transcript", "text" -> refText = part.value
+                            else -> {}
                         }
+                        is PartData.FileItem -> {
+                            if (part.name == "file" || part.name == "audio" || part.name == "reference") {
+                                fileBytes = part.provider().readBytes()
+                            }
+                        }
+                        else -> {}
                     }
-                    // The reference audio is read and dropped: no runtime exists,
-                    // and keeping user voice samples without one would be wrong.
                     part.dispose()
                 }
                 if (!VoiceProfiles.valid(name, language, consent)) {
@@ -3156,20 +3206,100 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                         jsonOf("error" to "name, language and consent are required"))
                     return@post
                 }
-                call.respond(
-                    HttpStatusCode.ServiceUnavailable,
-                    jsonOf(
-                        "error" to "voice_cloning_requires_runtime",
-                        "reason" to "No on-device zero-shot TTS runtime is bundled. " +
-                            "Use a system voice, or a PC server with a cloning backend.",
-                        "supports_clone" to false,
+                val zip = findTtsModel("zipvoice-clone-en")
+                if (zip == null) {
+                    call.respond(
+                        HttpStatusCode.ServiceUnavailable,
+                        jsonOf(
+                            "error" to "voice_cloning_requires_runtime",
+                            "reason" to "Install the ZipVoice clone model (Models → Text-to-speech) " +
+                                "to clone a voice on this phone. The system voice still works.",
+                            "supports_clone" to false,
+                            "model" to "zipvoice-clone-en",
+                        ))
+                    return@post
+                }
+                val ctx = appContext ?: run {
+                    call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
+                    return@post
+                }
+                val audio = fileBytes
+                if (audio == null || audio.isEmpty()) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "missing reference audio file (form field: file)"))
+                    return@post
+                }
+                val samples = withContext(Dispatchers.IO) {
+                    runCatching { AudioDecoder.decodeToPcmFloats(audio, ctx.cacheDir) }.getOrNull()
+                }
+                if (samples == null || samples.isEmpty()) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "cannot decode the reference audio"))
+                    return@post
+                }
+                if (samples.size < 16000) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf(
+                        "error" to "reference audio too short (need at least ~1 s)",
+                        "duration_s" to samples.size / 16000.0))
+                    return@post
+                }
+                var transcript = refText.trim()
+                var transcriptSource = if (transcript.isNotEmpty()) "provided" else ""
+                if (transcript.isEmpty()) {
+                    // Auto-transcribe with an installed Whisper model (same runtime as /v1/audio/transcriptions).
+                    val asrAsset = ModelCatalog.forKind("audio")
+                        .firstOrNull { downloader.isReady(it.id) && it.id.startsWith("whisper") }
+                    val asrFile = asrAsset?.let { downloader.getModelFile(it.id) }
+                    if (asrFile != null) {
+                        val t = withContext(Dispatchers.Default) {
+                            WhisperLib.transcribe(asrFile, samples, "auto")
+                        }
+                        if (t.isNotBlank() && !t.startsWith("[error]") && !t.startsWith("[stub]")) {
+                            transcript = t.trim()
+                            transcriptSource = "whisper:${asrAsset.id}"
+                        }
+                    }
+                }
+                if (transcript.isEmpty()) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf(
+                        "error" to "reference_text is required when no Whisper model is installed",
+                        "detail" to "Pass the form field reference_text with the clip transcript, " +
+                            "or install a Whisper transcription model for automatic transcription.",
                     ))
+                    return@post
+                }
+                val id = "voice-" + java.lang.Long.toString(System.currentTimeMillis(), 36) +
+                    "-" + java.util.UUID.randomUUID().toString().take(4)
+                val dir = voicesDir()
+                val wavName = "$id.wav"
+                File(dir, wavName).writeBytes(PcmWav.wav16k(samples))
+                File(dir, "$id.txt").writeText(transcript)
+                val profile = VoiceProfile(
+                    id = id, name = name.trim(), language = language.trim().lowercase().take(2),
+                    source = "cloned", referenceFile = wavName, consent = true,
+                )
+                val voices = loadVoices().filterNot { it.id == id } + profile
+                saveVoices(voices)
+                call.respond(HttpStatusCode.OK, jsonOf(
+                    "id" to id,
+                    "name" to profile.name,
+                    "language" to profile.language,
+                    "source" to "cloned",
+                    "supports_clone" to true,
+                    "model" to "zipvoice-clone-en",
+                    "reference_text" to transcript,
+                    "reference_text_source" to transcriptSource,
+                    "duration_s" to samples.size / 16000.0,
+                ))
             }
             delete("/v1/audio/voices/{id}") {
                 val id = call.parameters["id"] ?: ""
                 val profiles = loadVoices()
+                val removed = profiles.firstOrNull { it.id == id }
                 val kept = profiles.filterNot { it.id == id }
                 saveVoices(kept)
+                if (removed != null && removed.source == "cloned" && appContext != null) {
+                    runCatching { cloneAudioFile(removed)?.delete() }
+                    runCatching { cloneTextFile(removed)?.delete() }
+                }
                 call.respond(jsonOf("id" to id, "removed" to (kept.size != profiles.size)))
             }
 
@@ -3238,6 +3368,51 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         appContext?.let { mcpFile().writeText(McpServers.encode(servers)) }
     }
 
+    // ---------- neural TTS (sherpa-onnx: Supertonic 3 / ZipVoice clone) ----------
+
+    private fun installedTtsModels(): List<Pair<ModelAsset, File>> =
+        ModelCatalog.forKind("tts")
+            .filter { downloader.isReady(it.id) }
+            .map { it to downloader.modelDir(it.id) }
+
+    private fun findTtsModel(id: String): Pair<ModelAsset, File>? =
+        ModelCatalog.forKind("tts").firstOrNull { it.id == id }
+            ?.takeIf { downloader.isReady(it.id) }
+            ?.let { it to downloader.modelDir(it.id) }
+
+    private fun neuralTtsVoices(): List<Map<String, Any?>> {
+        val out = ArrayList<Map<String, Any?>>()
+        for ((asset, dir) in installedTtsModels()) {
+            if (SherpaTtsEngine.modelKind(dir) == "supertonic") {
+                SherpaTtsEngine.SUPERTONIC_VOICE_NAMES.forEachIndexed { sid, name ->
+                    out.add(mapOf(
+                        "id" to "${asset.id}:$sid",
+                        "name" to "Supertonic · $name",
+                        "language" to "multi",
+                        "source" to "neural",
+                        "model" to asset.id,
+                        "sid" to sid,
+                    ))
+                }
+            }
+        }
+        return out
+    }
+
+    private fun voicesDir(): File = File(appContext!!.filesDir, "voices").apply { mkdirs() }
+
+    private fun cloneAudioFile(profile: VoiceProfile): File? {
+        val safe = profile.referenceFile.substringAfterLast('/')
+        if (safe.isBlank() || safe.contains("..")) return null
+        return File(voicesDir(), safe).takeIf { it.isFile }
+    }
+
+    private fun cloneTextFile(profile: VoiceProfile): File? {
+        val base = profile.referenceFile.substringAfterLast('/').substringBeforeLast('.')
+        if (base.isBlank()) return null
+        return File(voicesDir(), "$base.txt").takeIf { it.isFile }
+    }
+
     private suspend fun handleSpeech(call: io.ktor.server.application.ApplicationCall) {
         val raw = call.receiveText()
         val json = try { com.google.gson.JsonParser.parseString(raw).asJsonObject } catch (_: Exception) { com.google.gson.JsonObject() }
@@ -3248,36 +3423,153 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         }
         val voice = json.get("voice")?.asString ?: ""
         val lang = json.get("language")?.asString
-        val speed = json.get("speed")?.asFloat ?: 1.0f
+        val speedIn = json.get("speed")?.asFloat ?: 1.0f
         val voiceId = json.get("voice_id")?.asString ?: ""
         val emotion = json.get("emotion")?.asString ?: ""
-        val profile = loadVoices().firstOrNull { it.id == voiceId }
-        if (profile != null && profile.source == "cloned") {
-            call.respond(
-                HttpStatusCode.ServiceUnavailable,
-                jsonOf(
-                    "error" to "voice_cloning_requires_runtime",
-                    "reason" to "Cloned voices need a zero-shot TTS runtime that is not bundled. " +
-                        "The system voice still works.",
-                ))
-            return
-        }
-        if (emotion.isNotBlank()) {
-            val preset = VoiceProfiles.emotion(emotion)
-            call.response.headers.append("X-Emotion-Requested", emotion)
-            call.response.headers.append(
-                "X-Emotion-Applied", if (preset?.applies == "backend") "true" else "false")
-        }
+        val modelParam = json.get("model")?.asString ?: ""
+        val sidParam = runCatching {
+            json.get("sid")?.asString?.toIntOrNull() ?: json.get("speaker")?.asString?.toIntOrNull()
+        }.getOrNull()
+
         val ctx = appContext
         if (ctx == null) {
             call.respond(io.ktor.http.HttpStatusCode.ServiceUnavailable, jsonOf("error" to "no application context"))
             return
         }
+
+        val profiles = loadVoices()
+        val profile = profiles.firstOrNull { it.id.isNotBlank() && it.id == voiceId }
+            ?: profiles.firstOrNull { it.id.isNotBlank() && it.id == voice.trim() }
+        val explicitSystem = modelParam.equals("system", true) ||
+            modelParam.equals("android-system-tts", true) ||
+            voice.trim().equals("system", true)
+
+        var neuralId = ""
+        var sid = sidParam ?: 0
+        var language = (lang?.takeIf { it.isNotBlank() } ?: "sk").trim().lowercase().take(2)
+        var clonedProfile: VoiceProfile? = null
+        if (!explicitSystem) {
+            if (modelParam.isNotBlank()) {
+                val m = modelParam.trim()
+                val head = m.substringBefore(":")
+                if (m.contains(":") && ModelCatalog.forKind("tts").any { it.id == head }) {
+                    neuralId = head
+                    sid = m.substringAfter(":").toIntOrNull() ?: sid
+                } else {
+                    neuralId = m
+                }
+                if (voice.trim().toIntOrNull() != null) sid = voice.trim().toInt()
+            } else {
+                val v = voice.trim()
+                val head = v.substringBefore(":")
+                if (v.contains(":") && ModelCatalog.forKind("tts").any { it.id == head }) {
+                    neuralId = head
+                    sid = v.substringAfter(":").toIntOrNull() ?: 0
+                } else if (profile != null && profile.source == "cloned") {
+                    clonedProfile = profile
+                    neuralId = "zipvoice-clone-en"
+                    language = profile.language.ifBlank { "en" }.take(2)
+                } else if (profile != null) {
+                    language = profile.language.ifBlank { language }.take(2)
+                } else if (v.matches(Regex("[a-zA-Z]{2}(-[A-Za-z]{2})?"))) {
+                    language = v.take(2).lowercase()
+                }
+            }
+            // Automatic neural default: Supertonic 3 when installed and the language is supported.
+            if (neuralId.isEmpty() && profile == null) {
+                if (findTtsModel("supertonic-3-tts") != null && language in SherpaTtsEngine.SUPERTONIC_LANGS) {
+                    neuralId = "supertonic-3-tts"
+                }
+            }
+        }
+
+        if (neuralId.isNotBlank()) {
+            val found = findTtsModel(neuralId)
+            if (found == null) {
+                call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
+                    "error" to "tts model not downloaded",
+                    "detail" to "$neuralId is not installed. Open Models → Text-to-speech and download it.",
+                    "model" to neuralId,
+                ))
+                return
+            }
+            val (asset, dir) = found
+            val kind = SherpaTtsEngine.modelKind(dir)
+            var refAudio: FloatArray? = null
+            var refRate = 0
+            var refText: String? = null
+            if (kind == "zipvoice") {
+                val cp = clonedProfile
+                    ?: profiles.firstOrNull { it.id.isNotBlank() && it.source == "cloned" && (it.id == voiceId || it.id == voice.trim()) }
+                if (cp == null) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf(
+                        "error" to "ZipVoice needs a cloned voice",
+                        "detail" to "Create a voice with POST /v1/audio/voices/clone and pass voice_id.",
+                    ))
+                    return
+                }
+                val audioFile = cloneAudioFile(cp)
+                val ready = audioFile?.let { runCatching { PcmWav.decode(it.readBytes()) }.getOrNull() }
+                if (ready == null) {
+                    call.respond(HttpStatusCode.Conflict, jsonOf(
+                        "error" to "cloned voice reference audio is missing", "voice_id" to cp.id))
+                    return
+                }
+                refAudio = ready.first
+                refRate = ready.second
+                refText = cloneTextFile(cp)?.readText(Charsets.UTF_8)?.trim().orEmpty()
+                if (refText.isBlank()) {
+                    call.respond(HttpStatusCode.Conflict, jsonOf(
+                        "error" to "cloned voice has no reference transcript", "voice_id" to cp.id))
+                    return
+                }
+                language = cp.language.ifBlank { "en" }.take(2)
+            }
+            if (emotion.isNotBlank()) {
+                call.response.headers.append("X-Emotion-Requested", emotion)
+                call.response.headers.append(
+                    "X-Emotion-Applied", VoiceProfiles.isApplied(emotion).toString())
+            }
+            val effSpeed = (speedIn * VoiceProfiles.speedFactor(emotion)).coerceIn(0.5f, 2.0f)
+            val bytes = withContext(Dispatchers.IO) {
+                if (!SherpaTtsEngine.isReadyFor(asset.id, dir)) {
+                    SherpaTtsEngine.init(ctx, asset.id, dir)
+                }
+                if (!SherpaTtsEngine.isReadyFor(asset.id, dir)) null
+                else SherpaTtsEngine.synthesize(
+                    modelId = asset.id, dir = dir, text = input,
+                    sid = sid, speed = effSpeed, language = language,
+                    referenceAudio = refAudio, referenceSampleRate = refRate, referenceText = refText,
+                )
+            }
+            if (bytes == null) {
+                call.respond(HttpStatusCode.ServiceUnavailable, jsonOf(
+                    "error" to "neural TTS failed",
+                    "model" to asset.id,
+                    "detail" to SherpaTtsEngine.lastError,
+                ))
+                return
+            }
+            call.response.headers.append("X-TTS-Engine", asset.id)
+            call.response.headers.append("X-TTS-Kind", kind)
+            if (sid != 0) call.response.headers.append("X-TTS-Voice", sid.toString())
+            call.respond(io.ktor.http.content.ByteArrayContent(bytes, io.ktor.http.ContentType.parse("audio/wav")))
+            return
+        }
+
+        // ---- system TTS path (device TextToSpeech) ----
+        if (emotion.isNotBlank()) {
+            call.response.headers.append("X-Emotion-Requested", emotion)
+            call.response.headers.append(
+                "X-Emotion-Applied", VoiceProfiles.isApplied(emotion).toString())
+        }
         // An explicit voice code wins; otherwise honour language, then Slovak.
         val localeCode = if (voice.matches(Regex("[a-zA-Z]{2}(-[A-Za-z]{2})?"))) voice
-        else (lang?.takeIf { it.isNotBlank() } ?: voice.ifBlank { "sk" })
+        else (profile?.language?.takeIf { it.isNotBlank() } ?: (lang?.takeIf { it.isNotBlank() } ?: voice.ifBlank { "sk" }))
+        val speed = (speedIn * VoiceProfiles.speedFactor(emotion)).coerceIn(0.5f, 2.0f)
+        val pitch = VoiceProfiles.pitchFactor(emotion)
         val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            SystemTts.synthesize(ctx, input, localeCode, speed)
+            SystemTts.synthesize(ctx, input, localeCode, speed, pitch)
         }
 
         if (bytes == null) {
@@ -4450,18 +4742,14 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
     }
 
     /**
-     * First installed image model that can actually initialize. The raw INT8
-     * DreamShaper UNet contains ConvInteger, which ORT Android does not
-     * implement, so it is only chosen when a QDQ-converted graph exists.
+     * First installed image model. The broken community INT8 DreamShaper entry
+     * was removed from the catalog; lcm-sd15-onnx (full precision) is verified.
      */
     private fun defaultImageModel(): String {
-        val installed = ModelCatalog.forKind("image").filter { downloader.isReady(it.id) }
-        val usable = installed.filter { asset ->
-            asset.id != "lcm-dreamshaper-int8-onnx" ||
-                File(downloader.modelDir(asset.id), "unet/model_qdq_inline.onnx").isFile
-        }
-        return (usable.firstOrNull() ?: installed.firstOrNull())?.id
-            ?: "lcm-dreamshaper-int8-onnx"
+        val installed = ModelCatalog.forKind("image")
+            .filter { it.runsOnDevice && downloader.isReady(it.id) }
+        return (installed.firstOrNull { it.id == "lcm-sd15-onnx" } ?: installed.firstOrNull())?.id
+            ?: "lcm-sd15-onnx"
     }
 
     private fun requireModelReady(assetId: String) {

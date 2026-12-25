@@ -1,6 +1,7 @@
 package eu.dracievajko.lenswright
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PcmWavTest {
@@ -26,6 +27,25 @@ class PcmWavTest {
         assertEquals(32767, le16(44 + 6))
         // -32767 as an unsigned 16-bit value.
         assertEquals(32769, le16(44 + 8))
+    }
+
+    @Test
+    fun decode_returns_what_encode_wrote() {
+        val (samples, rate) = PcmWav.decode(PcmWav.encode(floatArrayOf(0f, 0.5f, -0.5f), 24000))!!
+        assertEquals(24000, rate)
+        assertEquals(3, samples.size)
+        assertEquals(0.5f, samples[1], 0.001f)
+        assertEquals(-0.5f, samples[2], 0.001f)
+    }
+
+    @Test(timeout = 2000)
+    fun decode_refuses_damaged_files() {
+        assertNull(PcmWav.decode(ByteArray(10)))
+        assertNull(PcmWav.decode(PcmWav.wav16k(FloatArray(0))))
+        // A negative chunk size must end the scan, not move it backwards.
+        val wav = PcmWav.wav16k(FloatArray(4))
+        for (i in 16..19) wav[i] = 0xF8.toByte()
+        assertNull(PcmWav.decode(wav))
     }
 
     @Test
