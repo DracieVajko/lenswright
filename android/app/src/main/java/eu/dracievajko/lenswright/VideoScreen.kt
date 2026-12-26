@@ -40,7 +40,7 @@ class VideoScreen(app: MainActivity, root: View) : Screen(app, root) {
     }
 
     init {
-        language.options(Format.languages(app, listOf("sk", "cs", "en", "de", "auto")), "sk")
+        language.options(Format.languages(app, listOf("sk", "cs", "en", "de", "fr", "es", "it", "pl", "uk", "hu", "auto")), Appearance.speechLanguage(app))
         id<View>(R.id.btnPickVideo).setOnClickListener { app.launchPicker(pick, arrayOf("video/*")) }
         start.setOnClickListener { analyze() }
         cancel.setOnClickListener {

@@ -30,7 +30,7 @@ class VoiceScreen(app: MainActivity, root: View) : Screen(app, root) {
 
     init {
         voice.options(listOf(SpinnerItem(SYSTEM, s(R.string.voice_system))))
-        language.options(Format.languages(app, listOf("sk", "en", "cs", "de", "pl", "hu", "uk", "es", "fr", "it")))
+        language.options(Format.languages(app, listOf("sk", "en", "cs", "de", "pl", "hu", "uk", "es", "fr", "it")), Appearance.speechLanguage(app))
         // Only tones that change the speech are offered.
         tone.options(VoiceProfiles.emotions.filter { it.applies != "unsupported" }.map { SpinnerItem(it.id, toneName(it.id)) })
         id<View>(R.id.btnVoiceGenerate).setOnClickListener { speak(it) }

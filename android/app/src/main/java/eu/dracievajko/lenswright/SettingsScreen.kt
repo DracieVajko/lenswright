@@ -69,7 +69,7 @@ class SettingsScreen(
         val locale = AppCompatDelegate.getApplicationLocales().get(0)?.language.orEmpty()
         choice(R.string.label_language, Appearance.languages,
             // Languages are named in their own language, so anybody can find the way back.
-            listOf(s(R.string.language_system), "English", "Slovenčina"),
+            Appearance.languageNames.values.map { it.ifEmpty { s(R.string.language_system) } },
             locale.takeIf { it in Appearance.languages } ?: "") { value ->
             AppCompatDelegate.setApplicationLocales(
                 if (value.isEmpty()) LocaleListCompat.getEmptyLocaleList()

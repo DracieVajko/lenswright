@@ -77,8 +77,8 @@ class TranscribeScreen(app: MainActivity, root: View) : Screen(app, root) {
 
     init {
         val codes = listOf("sk", "cs", "en", "de", "fr", "es", "it", "pl", "ru", "uk", "hu", "auto")
-        language.options(Format.languages(app, codes), "sk")
-        liveLanguage.options(Format.languages(app, codes), "sk")
+        language.options(Format.languages(app, codes), Appearance.speechLanguage(app))
+        liveLanguage.options(Format.languages(app, codes), Appearance.speechLanguage(app))
         quality.options(listOf(SpinnerItem("spare", s(R.string.quality_low)),
             SpinnerItem("standard", s(R.string.quality_standard)), SpinnerItem("high", s(R.string.quality_high))), "standard")
         format.options(listOf(

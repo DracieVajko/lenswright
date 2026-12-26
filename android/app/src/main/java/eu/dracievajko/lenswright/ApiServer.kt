@@ -484,6 +484,10 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         bs.message = "job ${index + 1}/${bs.total}"
     }
 
+    /** Used when a request names no language. */
+    private fun defaultLanguage(): String =
+        appContext?.let { Appearance.speechLanguage(it) } ?: Appearance.DEFAULT_LANGUAGE
+
     private fun progressStart(id: String, total: Int = MOBILE_STEPS_MAX) {
         progress[id] = JobProgress(id, JobState.RUNNING, 0, total, 0)
         jobStore?.start(id, "image", total)
@@ -3497,7 +3501,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
 
         var neuralId = ""
         var sid = sidParam ?: 0
-        var language = (lang?.takeIf { it.isNotBlank() } ?: "sk").trim().lowercase().take(2)
+        var language = (lang?.takeIf { it.isNotBlank() } ?: defaultLanguage()).trim().lowercase().take(2)
         var clonedProfile: VoiceProfile? = null
         if (!explicitSystem) {
             if (modelParam.isNotBlank()) {
@@ -3614,9 +3618,9 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             call.response.headers.append(
                 "X-Emotion-Applied", VoiceProfiles.isApplied(emotion).toString())
         }
-        // An explicit voice code wins; otherwise honour language, then Slovak.
+        // An explicit voice code wins; otherwise honour language, then the language of the app.
         val localeCode = if (voice.matches(Regex("[a-zA-Z]{2}(-[A-Za-z]{2})?"))) voice
-        else (profile?.language?.takeIf { it.isNotBlank() } ?: (lang?.takeIf { it.isNotBlank() } ?: voice.ifBlank { "sk" }))
+        else (profile?.language?.takeIf { it.isNotBlank() } ?: (lang?.takeIf { it.isNotBlank() } ?: voice.ifBlank { defaultLanguage() }))
         val speed = (speedIn * VoiceProfiles.speedFactor(emotion)).coerceIn(0.5f, 2.0f)
         val pitch = VoiceProfiles.pitchFactor(emotion)
         val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -3983,7 +3987,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 WhisperLib.transcribeSegments(
                     modelFile = modelFile,
                     samples = chunk,
-                    language = options.language.ifBlank { "sk" },
+                    language = options.language.ifBlank { defaultLanguage() },
                     translate = false,
                     offsetSeconds = offsetSec,
                 )
@@ -4368,7 +4372,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         var bytes = ByteArray(0)
         var model = "whisper-large-v3-turbo"
         var engine = ""
-        var language = "sk"
+        var language = defaultLanguage()
         var autoSplit = true
         var responseFormat = "json"
         var outputFormat = ""
@@ -4561,7 +4565,7 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
                 val raw = WhisperLib.transcribeSegments(
                     modelFile = modelFile,
                     samples = chunk,
-                    language = language.ifEmpty { "sk" },
+                    language = language.ifEmpty { defaultLanguage() },
                     translate = translation,
                     offsetSeconds = chunkOffset,
                 )
@@ -4584,7 +4588,7 @@ switchTo("audio", effectiveModel) // 503 loading while switching image→audio
                 val t = WhisperLib.transcribe(
                     modelFile = modelFile,
                     samples = chunk,
-                    language = language.ifEmpty { "sk" },
+                    language = language.ifEmpty { defaultLanguage() },
                     translate = translation,
                 )
                 if (t.startsWith("[error]") || t.startsWith("[stub]")) {

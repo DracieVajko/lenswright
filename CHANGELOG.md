@@ -6,8 +6,10 @@
 
 - A new look: one style for every screen, light, dark and automatic theme, a new
   icon, short animations that respect the system setting for reduced motion.
-- The whole app in English and Slovak, including the chat and notifications.
-  The language follows the phone or your choice in Settings.
+- The whole app, including the chat and notifications, in ten languages: English,
+  Czech, German, Spanish, French, Hungarian, Italian, Polish, Slovak and
+  Ukrainian. It starts in English; Settings offers the others or the language of
+  the phone. Recordings and voices start in the language of the app.
 - Updates inside the app: Settings shows what is new, downloads the new version
   and checks it before Android installs it. A daily check is available and off
   by default.

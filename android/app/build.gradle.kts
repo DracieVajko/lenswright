@@ -30,7 +30,7 @@ android {
         }
         // Only complete translations are shipped. The other values-xx folders
         // cover a part of the app and would mix two languages on one screen.
-        resourceConfigurations += listOf("en", "sk")
+        resourceConfigurations += listOf("en", "cs", "de", "es", "fr", "hu", "it", "pl", "sk", "uk")
     }
 
     buildFeatures {
@@ -156,7 +156,6 @@ android {
 
     lint {
         abortOnError = true
-        // Partial translations stay in the repository but are not shipped; see resourceConfigurations.
         checkDependencies = false
     }
 

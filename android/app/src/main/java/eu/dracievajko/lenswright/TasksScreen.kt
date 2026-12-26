@@ -106,7 +106,7 @@ class TasksScreen(app: MainActivity, root: View) : Screen(app, root) {
         kind.options(TaskKind.all.map { SpinnerItem(it, kindName(it)) })
         schedule.options(listOf(SpinnerItem("interval", s(R.string.task_repeat)), SpinnerItem("daily", s(R.string.task_once_a_day))))
         size.options(listOf("512x512", "512x768", "768x512", "640x480", "480x640").map { SpinnerItem(it, it.replace("x", " × ")) })
-        language.options(Format.languages(app, listOf("sk", "cs", "en", "auto", "de", "pl", "uk", "hu")), "sk")
+        language.options(Format.languages(app, listOf("sk", "cs", "en", "auto", "de", "fr", "es", "it", "pl", "uk", "hu")), Appearance.speechLanguage(app))
         schedule.onChoice {
             v<View>(R.id.taskIntervalLayout).isVisible = it != "daily"
             timeButton.isVisible = it == "daily"

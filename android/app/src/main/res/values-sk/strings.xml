@@ -224,6 +224,7 @@
     <string name="label_voice">Hlas</string>
     <string name="label_wifi_lock">Nechať Wi-Fi aktívnu</string>
     <string name="language_auto">Rozpoznať automaticky</string>
+    <string name="app_language">sk</string>
     <string name="language_system">Podľa telefónu</string>
     <string name="les_confirm">Tento modul potrebuje veľa pamäte a už raz reštartoval testovací telefón. Najprv si uložte prácu v iných aplikáciách.</string>
     <string name="les_confirm_title">Spustiť experiment?</string>

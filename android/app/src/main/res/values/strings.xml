@@ -225,6 +225,7 @@
     <string name="label_voice">Voice</string>
     <string name="label_wifi_lock">Keep Wi-Fi awake</string>
     <string name="language_auto">Detect automatically</string>
+    <string name="app_language">en</string>
     <string name="language_system">Same as the phone</string>
     <string name="les_confirm">This engine needs a lot of memory and has already restarted a test phone. Save your work in other apps first.</string>
     <string name="les_confirm_title">Run the experiment?</string>

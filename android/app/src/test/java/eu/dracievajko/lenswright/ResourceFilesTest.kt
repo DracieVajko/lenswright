@@ -7,7 +7,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.pow
 
-/** English and Slovak must stay complete, and every colour pair readable. */
+/** Every language must stay complete, and every colour pair readable. */
 class ResourceFilesTest {
     private fun values(file: String, tag: String): Map<String, String> {
         val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$file")).getElementsByTagName(tag)
@@ -17,16 +17,27 @@ class ResourceFilesTest {
         }
     }
 
-    @Test fun slovakIsComplete() {
+    @Test fun everyLanguageIsComplete() {
         val en = values("values/strings.xml", "string").filterKeys { !it.endsWith("!") }
-        val sk = values("values-sk/strings.xml", "string")
-        assertEquals(en.keys, sk.keys)
         val argument = Regex("%(\\d+\\$)?[ds]")
-        for ((key, text) in en) {
-            assertTrue(key, sk.getValue(key).isNotBlank())
-            assertEquals(key, argument.findAll(text).map { it.value }.sorted().toList(),
-                argument.findAll(sk.getValue(key)).map { it.value }.sorted().toList())
+        fun arguments(text: String) = argument.findAll(text).map { it.value }.sorted().toList()
+        for (code in Appearance.languages - "" - "en") {
+            val other = values("values-$code/strings.xml", "string")
+            assertEquals(code, en.keys, other.keys)
+            assertEquals(code, other["app_language"])
+            for ((key, text) in en) {
+                assertTrue("$code $key", other.getValue(key).isNotBlank())
+                assertEquals("$code $key", arguments(text), arguments(other.getValue(key)))
+            }
         }
+    }
+
+    @Test fun everyTranslationIsOffered() {
+        val folders = File("src/main/res").list().orEmpty().filter { File("src/main/res/$it/strings.xml").exists() }
+            .map { it.removePrefix("values").removePrefix("-").ifEmpty { "en" } }.toSet()
+        assertEquals(folders, (Appearance.languages - "").toSet())
+        val config = File("src/main/res/xml/locales_config.xml").readText()
+        assertEquals(folders, Regex("android:name=\"(\\w+)\"").findAll(config).map { it.groupValues[1] }.toSet())
     }
 
     /** freezesText restores the saved words, so a text from resources would keep the old language. */

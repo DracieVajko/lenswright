@@ -86,6 +86,14 @@ class ScreensTest {
     @Test fun englishDark() = check("en-w411dp-h891dp-night-xhdpi", "en-dark")
     @Test fun englishLight() = check("en-w411dp-h891dp-notnight-xhdpi", "en-light")
     @Test fun largeFont() = check("sk-w360dp-h740dp-notnight-xhdpi", "sk-font200", 2f)
+    @Test fun czech() = check("cs-w360dp-h740dp-notnight-xhdpi", "cs")
+    @Test fun german() = check("de-w360dp-h740dp-notnight-xhdpi", "de")
+    @Test fun spanish() = check("es-w360dp-h740dp-notnight-xhdpi", "es")
+    @Test fun french() = check("fr-w360dp-h740dp-notnight-xhdpi", "fr")
+    @Test fun hungarian() = check("hu-w360dp-h740dp-notnight-xhdpi", "hu")
+    @Test fun italian() = check("it-w360dp-h740dp-notnight-xhdpi", "it")
+    @Test fun polish() = check("pl-w360dp-h740dp-notnight-xhdpi", "pl")
+    @Test fun ukrainian() = check("uk-w360dp-h740dp-notnight-xhdpi", "uk")
     @Test fun tabletLandscape() = check("en-w1280dp-h800dp-land-notnight-mdpi", "en-tablet")
 
     @Test fun chatOpens() {

@@ -83,6 +83,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Appearance.applyDefaultLanguage(this)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
         ConsoleLogger.setStore(FileConsoleStore(File(filesDir, "console.jsonl")))
