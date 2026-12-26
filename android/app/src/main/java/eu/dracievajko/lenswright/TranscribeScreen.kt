@@ -266,7 +266,7 @@ class TranscribeScreen(app: MainActivity, root: View) : Screen(app, root) {
         }.getOrDefault(false)
         if (removed) {
             audio = null
-            fileLabel.setText(R.string.no_audio_selected)
+            fileLabel.text = ""  // shows the hint again
         }
         return removed
     }

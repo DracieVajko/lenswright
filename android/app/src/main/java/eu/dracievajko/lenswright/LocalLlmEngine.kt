@@ -310,7 +310,7 @@ object LocalLlmEngine {
         // Never let the idle unload race a generation; restart it afterwards.
         idleUnload?.cancel(false)
         return try {
-            chatOnce(turns, sampling, onToken, onThinking, cancelled)
+            KeepAwake.during { chatOnce(turns, sampling, onToken, onThinking, cancelled) }
         } finally {
             touch()
         }

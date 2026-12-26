@@ -58,6 +58,7 @@
     <style name="LenswrightText.Support">
         <item name="android:textSize">14sp</item>
         <item name="android:textColor">@color/lenswright_muted</item>
+        <item name="android:textColorHint">@color/lenswright_muted</item>
         <item name="android:lineSpacingMultiplier">1.1</item>
     </style>
     <style name="LenswrightText.Label">

@@ -8,6 +8,7 @@ class LenswrightApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppConfig.load(this)
+        KeepAwake.attach(this)
         AppCompatDelegate.setDefaultNightMode(
             Appearance.nightMode(AppConfig.prefs(this).getString(Appearance.KEY_THEME, null)))
     }

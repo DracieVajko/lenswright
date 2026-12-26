@@ -436,7 +436,7 @@ object LiveCapture {
                 Log.w(TAG, "startRecording(${st.source}) failed: ${e.message}")
                 return@launch
             }
-            while (isActive && running) {
+            KeepAwake.during { while (isActive && running) {
                 val n = try {
                     record.read(buf, 0, buf.size)
                 } catch (e: Exception) {
@@ -449,7 +449,7 @@ object LiveCapture {
                 }
                 val now = System.currentTimeMillis()
                 if (now - st.lastCutMs >= COMMIT_MS) cutChunk(st, now)
-            }
+            } }
         }
     }
 

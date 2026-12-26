@@ -45,7 +45,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_s"
-                    android:text="@string/no_image_selected"
+                    android:hint="@string/no_image_selected"
                     android:freezesText="true" />
 
                 <com.google.android.material.button.MaterialButton

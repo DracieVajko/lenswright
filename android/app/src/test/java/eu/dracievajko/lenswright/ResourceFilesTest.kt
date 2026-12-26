@@ -29,6 +29,19 @@ class ResourceFilesTest {
         }
     }
 
+    /** freezesText restores the saved words, so a text from resources would keep the old language. */
+    @Test fun savedTextsDoNotKeepTheOldLanguage() {
+        for (file in File("src/main/res/layout").listFiles().orEmpty()) {
+            val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("*")
+            for (i in 0 until nodes.length) {
+                val e = nodes.item(i) as org.w3c.dom.Element
+                if (e.getAttribute("android:freezesText") == "true")
+                    assertTrue("${file.name} ${e.getAttribute("android:id")}: use android:hint",
+                        !e.getAttribute("android:text").startsWith("@string/"))
+            }
+        }
+    }
+
     private fun luminance(hex: String): Double {
         fun channel(at: Int): Double {
             val v = hex.substring(at, at + 2).toInt(16) / 255.0

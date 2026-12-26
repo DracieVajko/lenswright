@@ -29,6 +29,9 @@
 - An interrupted model download no longer damages the file when it continues; a
   damaged archive fails the install instead of counting as ready.
 - A cancelled model import no longer turns the next chat attachment into a model.
+- Long work stopped while the screen was off on some phones. The app now keeps
+  the phone awake while it works, and only then.
+- Four texts stayed in the previous language after the language was changed.
 - Parallel text recognition requests no longer close each other's engine.
 
 ### Safety

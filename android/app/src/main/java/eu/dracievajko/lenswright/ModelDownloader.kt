@@ -145,7 +145,7 @@ class ModelDownloader(private val ctx: Context) {
         if (asset.files.isEmpty()) throw IOException("model ${asset.id} has no download source")
         if (isDownloading(asset.id)) return
         states[asset.id] = InstallProgress(asset.id, state = InstallState.QUEUED)
-        jobs[asset.id] = scope.launch { runDownload(asset) }
+        jobs[asset.id] = scope.launch { KeepAwake.during { runDownload(asset) } }
     }
 
     fun cancel(assetId: String) {

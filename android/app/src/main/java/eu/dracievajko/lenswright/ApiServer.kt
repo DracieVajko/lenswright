@@ -587,6 +587,10 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             exception<IllegalArgumentException> { call, e ->
                 call.respond(HttpStatusCode.BadRequest, jsonOf("error" to (e.message ?: "bad request")))
             }
+            // A picture or form sent to a JSON route is not readable as text.
+            exception<java.nio.charset.CharacterCodingException> { call, _ ->
+                call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "body must be JSON text in UTF-8"))
+            }
             exception<Throwable> { call, e ->
                 android.util.Log.e("ApiServer", "unhandled: " + e.message, e)
                 call.respond(
@@ -710,10 +714,14 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         intercept(io.ktor.server.application.ApplicationCallPipeline.Monitoring) {
             val path = call.request.path()
             val track = path.startsWith("/v1/images/") || path.startsWith("/v1/audio/")
+            // A POST is work somebody waits for; reading a status is not.
+            val work = path.startsWith("/v1/") && call.request.httpMethod == io.ktor.http.HttpMethod.Post
             if (track) manager.beginRequest()
+            if (work) KeepAwake.begin()
             try {
                 proceed()
             } finally {
+                if (work) KeepAwake.end()
                 if (track) manager.endRequest()
             }
         }
@@ -1282,9 +1290,11 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     jobStore?.start(rid, "video_analyze", 100)
                     started = true
                     videoScope.launch {
-                        videoMutex.withLock {
-                            runVideoJob(ctx, job, videoFile, workDir, options,
-                                transcriptSegments, originalName)
+                        KeepAwake.during {
+                            videoMutex.withLock {
+                                runVideoJob(ctx, job, videoFile, workDir, options,
+                                    transcriptSegments, originalName)
+                            }
                         }
                     }
                     call.respond(HttpStatusCode.Accepted, jsonOf(
