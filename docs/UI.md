@@ -1,42 +1,31 @@
-# Lenswright Android - user interfaces
+# Interface
 
-The Android repository has one user-facing app and one embedded server.
+`MainActivity` hosts 13 screens; each has a layout `res/layout/screen_*.xml` and
+a class `*Screen.kt`. The chat is a separate activity, `LocalLlmActivity`.
 
-| Surface | Where it lives | How to open | What it is for |
-|---|---|---|---|
-| **Android app** | `android/app` (`MainActivity`, `activity_main.xml`) | install the APK / build with Gradle | 13 workspaces: Overview, Generate, Transcribe, Video, Upscale, Caption, Edit + Inpaint, Tools + 3D, Voice, Outputs, Models, Settings, Tasks |
-| **Embedded API server** | `android/app/.../ApiServer.kt` (Ktor) | starts with the app on `:8101` | The same Lenswright API for other devices; loopback-only until a bearer token is configured |
-| **PC forwarding** | `AppConfig.activeBaseUrl()` | Settings -> PC server URL | Sends PC-only work (Blender, 3D/CAD, FFmpeg) to a PC server |
+| Screen | Class |
+|---|---|
+| Home | `HomeScreen` |
+| Create | `GenerateScreen` |
+| Speech to text, video | `TranscribeScreen`, `VideoScreen` |
+| Read, enlarge, edit | `ImageScreens` |
+| Tools, voice | `ToolsScreen`, `VoiceScreen` |
+| Files, models | `OutputsScreen`, `ModelsScreen` |
+| Settings, tasks | `SettingsScreen`, `TasksScreen` |
 
-There is no WebUI on Android - the native UI is the client.
+The bottom bar holds Home, up to three or four screens the user pins, and
+**More**, which lists everything. Back goes to Home, then closes the app.
 
-## Navigation
+## Rules
 
-Five-item bottom bar: Home, Create, Media, Tools, More. More opens a sheet
-with every workspace. The old 13-item drawer and horizontal tab strip are
-retired (kept hidden for state compatibility).
+- Colours only from `values/colors.xml` and `values-night/colors.xml`
+  (`lenswright_*`). `ResourceFilesTest` checks contrast of at least 4.5:1 in both.
+- Spacing and text sizes only from `dimens.xml` and the `Lenswright*` styles.
+- Touch targets of at least 48 dp; every icon button has a description.
+- Animations are short and stop when the system turns animations off.
+- All text comes from resources, in English and Slovak.
 
-## Screenshots
-
-The phone frames below are the OpenDesign preview of the Android UI. A live
-device screenshot was not possible in this run: `adb devices` showed the phone
-as `unauthorized`.
-
-Overview:
-
-![Android UI overview](showcase/android-ui-overview.png)
-
-Tools + 3D:
-
-![Android UI tools](showcase/android-ui-tools.png)
-
-## Showcase animation
-
-![Lenswright Android showcase](showcase/showcase-android.gif)
-
-## Notes
-
-- Models and engine libraries are downloaded on demand; nothing heavy is
-  bundled with the base APK.
-- The design preview shows the intended UI; the actual app uses the same
-  navigation and palette.
+`ScreensTest` draws every screen in light Slovak, dark English, at a font size of
+200 % and on a tablet. Save the pictures with
+`./gradlew :app:testDebugUnitTest -PscreenshotDir=/some/folder`; CI attaches them
+to every run.

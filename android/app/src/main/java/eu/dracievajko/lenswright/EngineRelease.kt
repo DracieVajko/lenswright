@@ -9,10 +9,6 @@ package eu.dracievajko.lenswright
  *
  * Every release runs under [NativeLock], the same gate native inference runs
  * under, so a trim-memory callback can never free a session mid-run.
- *
- * GemmaLib uses a handle-based lifecycle (multiple concurrent model
- * instances) and is intentionally excluded — callers release handles
- * directly via GemmaLib.releaseTextModel(handle).
  */
 object EngineRelease {
 

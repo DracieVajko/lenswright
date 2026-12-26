@@ -1,58 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="10dp"
+    android:layout_marginTop="@dimen/space_s"
     android:clickable="true"
-    android:focusable="true"
-    app:cardBackgroundColor="@color/lenswright_panel"
-    app:cardCornerRadius="14dp"
-    app:cardElevation="0dp"
-    app:strokeColor="@color/lenswright_border"
-    app:strokeWidth="1dp">
-
+    android:focusable="true">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="12dp">
-
-        <ImageView
-            android:id="@+id/sectionChevron"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:layout_marginEnd="8dp"
-            android:contentDescription="toggle"
-            android:src="@drawable/ic_chevron_right" />
-
+        android:minHeight="56dp"
+        android:paddingHorizontal="@dimen/space_l"
+        android:paddingVertical="@dimen/space_m"
+        android:gravity="center_vertical">
         <TextView
             android:id="@+id/sectionTitle"
+            style="@style/LenswrightText.Title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:letterSpacing="0.02"
-            android:text="Section"
-            android:textColor="@color/lenswright_text"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:layout_weight="1" />
 
         <TextView
             android:id="@+id/sectionCount"
+            style="@style/LenswrightText.Support"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_count_chip"
-            android:paddingStart="9dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="9dp"
-            android:paddingBottom="2dp"
-            android:text="0"
-            android:textColor="@color/lenswright_accent2"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:layout_marginStart="@dimen/space_s" />
+
+        <ImageView
+            android:id="@+id/sectionChevron"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="@dimen/space_s"
+            android:src="@drawable/ic_chevron_right"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -61,12 +61,13 @@ class ModelDownloader(private val ctx: Context) {
 
     fun modelsDir(): File = File(ctx.getExternalFilesDir(null), "models").apply { mkdirs() }
 
-    fun modelDir(assetId: String): File = File(modelsDir(), assetId)
+    /** Every id ends up here, including ones from the API: no path separators, no "..". */
+    fun modelDir(assetId: String): File = File(modelsDir(), SafeId.require(assetId))
 
     private fun stagingDir(assetId: String): File =
-        File(modelsDir(), ".staging/$assetId").apply { mkdirs() }
+        File(modelsDir(), ".staging/${SafeId.require(assetId)}").apply { mkdirs() }
 
-    private fun manifest(assetId: String): File = File(modelsDir(), "$assetId.READY")
+    private fun manifest(assetId: String): File = File(modelsDir(), "${SafeId.require(assetId)}.READY")
 
     // ---------- stav ----------
 
@@ -224,7 +225,7 @@ class ModelDownloader(private val ctx: Context) {
     fun addCustom(name: String, kind: String, url: String, label: String = ""): ModelAsset {
         val clean = sanitizeName(name)
         require(clean.isNotBlank()) { "invalid model name" }
-        require(url.startsWith("http://") || url.startsWith("https://")) { "url must be http(s)" }
+        require(ResumableDownload.isAllowedSource(url)) { "url must be https (http is allowed for a LAN address only)" }
         if (findAsset(clean) != null) throw IOException("model '$clean' already exists")
 
         val fileName = safeFileName(

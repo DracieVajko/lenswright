@@ -7,6 +7,11 @@ package eu.dracievajko.lenswright
  */
 object NavModel {
     const val SCREEN_COUNT = 13
+    const val GENERATE = 1
+    const val TRANSCRIBE = 2
+    const val OUTPUTS = 9
+    const val MODELS = 10
+    const val SETTINGS = 11
     const val MAX_SLOTS = 4
     const val EXTRA_ID_BASE = 2000
     const val PREF_KEY = "bottom_nav_slots"

@@ -1,34 +1,40 @@
-# Security Policy
+# Security
 
-## Supported versions
+Only the newest release gets fixes. In the app: **Settings → Updates**.
 
-Lenswright is developed against the latest `main` branch. Older releases are not actively patched; please upgrade to the latest release.
+## Reporting a problem
 
-## Security model
+Open a [GitHub issue](https://github.com/DracieVajko/lenswright-android/issues)
+that says only "security problem, please contact me". Issues are public, so leave
+the details for the private reply: app version, Android version, phone, the steps
+and what happened. Never send access codes or private files. There is no bounty.
 
-**LAN-only by default; optional bearer-token auth.**
+## How the app protects you
 
-- The Android app binds `0.0.0.0:8101` on your local network.
-- By default there is **no auth**. Any device on the same LAN can call any endpoint.
-- An optional bearer token can be enabled in the Android app's Settings dialog. When a token is set, all `/v1/*` routes (including the `/v1/realtime` WebSocket) require `Authorization: Bearer <token>`.
-- The unauthenticated posture applies only when no token is configured.
-- **Do not expose port 8101 to the internet.** Use Tailscale, WireGuard or your LAN firewall to restrict access.
-- Models are downloaded lazily and never bundled; no model weights are shipped with the software.
-- No telemetry, no phone-home, no cloud calls after model download.
+- **Server on port 8101.** Without an access code it listens on `127.0.0.1`, so
+  only the phone reaches it. With a code (minimum length enforced, a random one
+  can be generated) it accepts other devices, and every `/v1/*` call needs
+  `Authorization: Bearer <code>`. `/health` is open and says only that the server runs.
+- **Web pages** are refused by `Origin` and `Host` unless you list their address.
+- **Separate codes.** The phone's code is never sent to the PC, and the PC's code
+  goes only to that PC. The Hugging Face code goes only to huggingface.co.
+- **Updates** come from this repository over HTTPS. The app checks the SHA-256,
+  the package name, that the version is newer and that the certificate equals its
+  own. Android then checks the certificate again.
+- **Models and engines** are checked against a pinned SHA-256 where the source
+  provides a fixed file. Archives cannot write outside their folder.
+- **Only the main screen** can be opened by other apps. Sharing hands over one file.
+- Backup and device transfer are off, because the settings hold access codes. Codes are
+  removed from the diagnostic log.
 
-## Reporting a vulnerability
+## Risks you should know
 
-Please email the maintainer (DracieVajko via GitHub) or open a private issue. Include:
-
-- Lenswright version (`VERSION` file / `GET /v1/settings`)
-- Android version + device
-- Steps to reproduce
-- Expected vs. actual behavior
-
-We do not offer bounties, but we will acknowledge and fix valid reports as quickly as possible.
-
-## What is out of scope
-
-- Exposing Lenswright ports directly to the public internet (against the documented security model)
-- Modifications you make to the source (custom forks, third-party models)
-- Physical access to the device running Lenswright
+- **Other apps in the phone** can use the server without a code, because Android
+  lets every app with internet access reach `127.0.0.1`. Set a code to prevent it.
+- **The connection is not encrypted** (HTTP). Someone on the same network can read
+  the data and the code. Use a home network or a VPN such as Tailscale, and never
+  forward port 8101 to the internet.
+- **Access codes are stored in the app's private storage**, protected by Android but
+  not encrypted separately. A rooted phone can read them.
+- **Models added by your own link** have no known checksum. Add only sources you trust.
+- **An online AI service**, if you set one up, receives the transcripts you choose to edit.

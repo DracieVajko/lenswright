@@ -1,235 +1,148 @@
 # Lenswright for Android
 
-Local-first AI on your phone: image generation and editing, transcription with
-subtitles, OCR, upscaling, colorization, live capture and media tools, with a
-native Android UI and an OpenAI-compatible API on port 8101. Version **0.9.2**.
+AI tools that run in your phone: turn speech into text, read text from pictures,
+create and enlarge images, read text aloud and chat with a model. After you
+download a model, the tools work without the internet.
 
-The app runs fully on the device (offline after models are downloaded), never
-bundles model weights, and answers unsupported features with an honest `503`
-and a reason instead of fake output.
+Version **0.9.3** · [Download](https://github.com/DracieVajko/lenswright-android/releases/latest) ·
+[What changed](CHANGELOG.md) · [Lenswright for PC](https://github.com/DracieVajko/lenswright-pc)
 
-**Repository:** `DracieVajko/lenswright-android` · **PC edition:**
-[DracieVajko/lenswright-pc](https://github.com/DracieVajko/lenswright-pc).
+<p>
+<img src="docs/showcase/home-light.png" width="24%" alt="Home screen, light theme">
+<img src="docs/showcase/create-dark.png" width="24%" alt="Creating an image, dark theme">
+<img src="docs/showcase/transcribe-light.png" width="24%" alt="Speech to text, light theme">
+<img src="docs/showcase/settings-dark.png" width="24%" alt="Settings, dark theme">
+</p>
 
-> This repository is the Android app only. The PC server, native desktop app
-> and WebUI live in the separate `lenswright-pc` repository.
+The pictures are drawn from the app's own code during automated tests, not
+photographed on a phone.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+## What it does
 
-## Navigation and theme
+| Tool | In the phone | Needs a PC |
+|---|---|---|
+| Speech to text and subtitles | yes | |
+| Text from a picture, picture description | yes | |
+| Create, edit, extend and colour pictures | yes, slowly | faster there |
+| Enlarge pictures | yes | |
+| Read text aloud | yes | |
+| Chat with a model and documents | yes | |
+| Convert sound, video and pictures | yes | |
+| 3D models and Blender | | yes |
 
-The app uses a five-item bottom bar: **Home, Create, Media, Tools, More**.
-More opens a sheet with all 13 workspaces (Overview, Generate, Transcribe,
-Video, Upscale, Caption, Edit + Inpaint, Tools + 3D, Voice, Outputs, Models,
-Settings, Tasks). The old 13-item drawer and horizontal tab strip are retired
-(kept hidden for state compatibility). The palette is dark-first: ink surfaces,
-amber accent, cyan and green status colors.
-
-## Shared protocol and parity
-
-`shared/` carries the API/IPC contract, the parity allowlist and the check
-tool shared with the PC repo
-([DracieVajko/lenswright-pc](https://github.com/DracieVajko/lenswright-pc)).
-The allowlist is the single source of truth; Gradle copies it into assets at
-build time. Verify with:
-
-```bash
-python shared/tools/parity_check.py --pc <lenswright-pc> --android .
-```
-
-Declared PC-only routes answer an honest `503` with the shared reason (see
-`shared/protocol/API-CONTRACT.md`); undeclared drift fails the check.
-
-## Blender / 3D on Android
-
-Blender is a desktop application, so the Android server cannot run it. When a
-PC server is configured, `/v1/blender/*` and `/v1/3d/formats` are forwarded to
-it; otherwise they answer an honest `503` with that reason. The shared
-`skills/3d-cad` skill documents the CAD/3D workflow and supported formats.
-
-## Install footprint
-
-Release builds are bare: no model weights and (with `-PlwCleanBase=true`) no
-locally built optional engine libraries. `dist/Lenswright-<ver>-android.apk`
-contains the Kotlin core and platform libraries; engines and models are
-downloaded on demand from the runtime catalog / model catalogue. See
-`android/README.md` for the runtime-pack API.
-
-## Features
-
-- **Image generation and editing:** LCM-Dreamshaper QDQ / LCM-SD 1.5 ONNX,
-  text-to-image, edits, inpaint, harmonize, outpaint, colorize.
-- **Upscaling:** Real-ESRGAN through NCNN/Vulkan or ONNX when weights are
-  installed.
-- **Transcription:** whisper.cpp JNI with 30 s auto-split chunks, transcript /
-  Markdown / SRT / VTT / JSON output, “transcript + subtitles”, optional
-  delete-source-after-success.
-- **Recording:** AAC quality presets (spare / standard / high) with a safe
-  fallback.
-- **OCR:** Xiaomi-OCR-0 (LiteRT-LM), Baidu PP-OCRv5 Latin, Cyrillic and Chinese (ONNX Runtime) - pick the size that fits the phone.
-- **Caption / chat:** SmolVLM2 through the bundled llama.cpp VLM runtime when the
-  model is installed.
-- **Realtime and live capture:** OpenAI transcription WebSocket, microphone and
-  device-audio capture with separate transcript files.
-- **Models:** lazy, resumable, SHA-256-checked where pinned, `.READY` manifests,
-  installed-only pickers, catalogue browser, obsolete-download cleanup.
-- **Tasks:** scheduled SAF-folder transcription through WorkManager.
-- **3D / CAD (PC):** a Tools card sends a prompt to the PC server's
-  `/v1/3d/generate` and shows the returned GLB/STL/STEP/OBJ artifact.
-- **Device roles:** Server / Client / Slave / Acceptor in Settings, plus a
-  PC server URL and optional bearer token.
-- **Modes:** Local / Remote (PC server) / Auto. `/v1/live/*` and `/v1/realtime`
-  always stay local.
-- **Debug console:** app-wide, scrollable, bounded, persisted, mirrored to
-  Logcat, with bearer-token/API-key redaction.
-
-## Requirements
-
-- Android 10 (API 29) or newer, `arm64-v8a`.
-- JDK 17 and Android SDK 34 for building.
-- NDK r27 + CMake 3.22.1 only if you want the native whisper.cpp /
-  Real-ESRGAN engines; without them the app builds and reports an honest 503
-  for those engines.
+The app contains no models. You pick them in **Models**; each shows its size
+before the download. They range from a few megabytes to several gigabytes.
 
 ## Installation
 
-### Prebuilt APK (recommended)
+You need Android 10 or newer and a 64-bit ARM processor (`arm64-v8a`), which
+nearly all phones from recent years have. For creating pictures and for chat,
+8 GB of memory or more is a sensible minimum.
 
-Download the latest signed APK from
-[GitHub Releases](https://github.com/DracieVajko/lenswright-android/releases):
+1. On the phone open the
+   [latest release](https://github.com/DracieVajko/lenswright-android/releases/latest)
+   and download the file ending in `-android.apk`.
+2. Open the file. Android asks whether your browser may install apps; allow it.
+3. Open Lenswright and tap **Choose a model**.
 
-```text
-Lenswright-0.9.2-android.apk
-```
+If you want to check the file, its SHA-256 is in the `.sha256` file next to it.
 
-```powershell
-adb install -r Lenswright-0.9.2-android.apk
-```
+### Update
 
-Or copy the APK to the phone and open it (allow "install unknown apps" for the
-file manager). The APK is signed with the Lenswright release key; updating over
-an older build with a different signature requires uninstalling first (that
-clears app data).
+From version 0.9.3: **Settings → Updates → Check for a new version**. The app
+checks that the file is complete and signed by the same author, and Android asks
+you to confirm.
 
-Model weights are **not** bundled: the app downloads them on first use.
+From 0.9.2 or older: download the new APK and open it as above. Models, files and
+settings stay. If Android reports a conflict with an existing package, the
+installed app was signed with a different key (a test build). Save your files
+first, then uninstall it, because uninstalling deletes the app's data.
 
-### From source
+### Uninstall
 
-## Build
+Hold the icon and choose **Uninstall**. This deletes downloaded models and all
+files kept in the app. Save what you want to keep first: **Files → select →
+Save or Share**.
 
-```powershell
-cd android
-.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --no-daemon
-adb install -r app\build\outputs\apk\debug\app-debug.apk
-```
+## What it asks for
 
-Lint:
-
-```powershell
-.\gradlew.bat :app:lintDebug --no-daemon
-```
-
-Native sources, when missing:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools/fetch_third_party.ps1
-powershell -ExecutionPolicy Bypass -File tools/fetch_ncnn.ps1
-powershell -ExecutionPolicy Bypass -File tools/fetch_sherpa_onnx.ps1
-```
-
-## First run
-
-1. Open **Server** and press **START**.
-2. Open **Models** and install what you need.
-3. Use **Transcribe**, **Generate**, **Upscale**, **Caption** or **Edit & Inpaint**.
-
-Weights are downloaded into app storage and never placed in the APK.
-
-## API
-
-Base: `http://<phone>:8101`.
-
-```text
-GET  /health , /healthz
-GET  /v1/models , /v1/models/catalog
-POST /v1/models/install | uninstall | cancel | add | delete
-GET  /v1/models/progress/{id}
-POST /v1/images/generations | edits | inpaint | outpaint | upscale | caption | ocr | colorize | harmonize | restore
-POST /v1/audio/transcriptions | translations | speech
-POST /v1/chat/completions
-POST /v1/batch
-GET  /v1/ffmpeg/presets , POST /v1/ffmpeg/{op}
-WS   /v1/realtime
-```
-
-The app binds `0.0.0.0:8101` for LAN clients. Authentication is off by default;
-set a token in Settings to require `Authorization: Bearer <token>` on `/v1/*`
-(`/health` stays open). Use a trusted LAN or tailnet and never expose the port to
-the internet.
-
-## Model catalogue
-
-Install assets live in `ModelCatalog.kt`. Curated metadata lives in
-`android/app/src/main/assets/catalogue/`:
-
-- `android_catalogue.json` – 19 supplied records, kept byte-identical;
-- `additions.json` – overlay (Liquid Fusion VL 2B);
-- `aliases.json` – local asset → catalogue links.
-
-Catalogue records are metadata only (`catalogue_only=true`,
-`installable=false`). A download is not a support claim: Liquid Fusion VL 2B is
-installable but `runtime_pending` until llama.cpp LFM3-VL support is bundled.
-
-## Documentation
-
-| Document | Purpose |
+| Permission | When and why |
 |---|---|
-| [`android/README.md`](android/README.md) | Android build, models, UI and API |
-| [`android/docs/ANDROID.md`](android/docs/ANDROID.md) | app structure, API and limits |
-| [`android/docs/ENGINES.md`](android/docs/ENGINES.md) | every inference engine and its status |
-| [`android/docs/MODELS.md`](android/docs/MODELS.md) | every installable model and whether it works |
-| [`android/contract-compat.md`](android/contract-compat.md) | API compatibility checklist |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | architecture (PC sections moved to the PC repo) |
-| [`docs/ANDROID-DOWNLOAD-CATALOGUE.md`](docs/ANDROID-DOWNLOAD-CATALOGUE.md) | download URL verification |
-| [`docs/RUNTIME-CATALOGUE-CHECKLIST.md`](docs/RUNTIME-CATALOGUE-CHECKLIST.md) | runtime/catalogue status |
-| [`docs/ONDEVICE-PLAN.md`](docs/ONDEVICE-PLAN.md) | on-device roadmap |
-| [`docs/REPOSITORY-AUDIT.md`](docs/REPOSITORY-AUDIT.md) | quality/security audit |
+| Microphone | when you start recording |
+| Notifications | progress of long work, a new version |
+| Recording of the screen's sound | only for a transcript of other apps; Android asks every time |
+| Battery without limits | optional, so Android does not stop long work |
+| Installing apps | only when you install an update from the app |
+| Start after the phone turns on | only if you set the server to start by itself; off by default |
 
-## Tests
+It does not ask for your location, contacts, or access to all files. You pick
+each file yourself.
 
-```powershell
-# Android JVM tests + debug build
+## What leaves the phone
+
+Nothing you create, by default. The app connects to the internet for:
+
+- downloading models (Hugging Face and GitHub) when you ask;
+- checking for updates (GitHub) when you ask, or daily if you turn it on;
+- your PC, if you add one;
+- an online AI service that edits transcripts, if you set one up. It then
+  receives the text of the transcripts you choose to edit.
+
+There are no ads, accounts or usage tracking.
+
+## Use with a PC
+
+1. Start Lenswright on the PC and set an access code there.
+2. In the phone open **Settings → Connection to a PC**, add the address (for
+   example `http://192.168.1.20:8101`) and the code, and tap **Test the connection**.
+3. In **Where the work runs** choose the phone, the PC, or automatic.
+
+Both devices must be on the same network. The connection is not encrypted, so
+use it at home or through a VPN such as Tailscale, not on public Wi-Fi.
+
+## Known limits
+
+- Creating one picture in the phone takes from tens of seconds to minutes,
+  depending on the phone and size.
+- A model larger than the free memory does not load. The app says so first.
+- Some brands (Xiaomi, Huawei, Samsung and others) stop apps in the background.
+  For long work allow autostart and turn off battery limits; Settings leads you there.
+- Transcripts, descriptions and answers contain mistakes. Check what matters.
+- A few models are marked as needing an engine the app does not contain yet. They
+  can be downloaded but not used.
+- Version 0.9.3 was tested automatically, not yet on a real phone. The
+  [checklist](docs/PHONE-CHECKLIST.md) lists what still needs one.
+
+## For developers
+
+The app runs a server with an OpenAI-compatible interface on port 8101. Without
+an access code it answers only to the phone itself; with one, other devices send
+`Authorization: Bearer <code>`. See [the API overview](android/README.md) and
+[the security model](.github/SECURITY.md).
+
+```bash
 cd android
-.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --no-daemon
-
-# Espresso smoke test (needs a connected phone or emulator)
-.\gradlew.bat :app:assembleDebugAndroidTest
-.\gradlew.bat :app:connectedDebugAndroidTest
-
-# Signed release APK (release key from keystore.properties)
-.\gradlew.bat :app:assembleRelease
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-On-device suites under `android/tests/` need an attached phone and installed
-models. No device claim is made without an actual run.
+You need JDK 17, Android SDK 34, NDK r27 and the native sources, which
+`android/tools/fetch_third_party.ps1`, `fetch_ncnn.ps1` and
+`fetch_sherpa_onnx.ps1` download.
 
-## Contributing
+| Document | Content |
+|---|---|
+| [android/README.md](android/README.md) | structure, models, API |
+| [android/docs/ENGINES.md](android/docs/ENGINES.md) | engines and their state |
+| [android/docs/MODELS.md](android/docs/MODELS.md) | models and whether they work |
+| [android/docs/RELEASE.md](android/docs/RELEASE.md) | how a release is made |
+| [docs/UI.md](docs/UI.md) | screens, colours, components |
+| [docs/LOCALIZATION.md](docs/LOCALIZATION.md) | translations |
+| [AGENTS.md](AGENTS.md) | rules for contributors |
 
-- English only for code, comments, commit messages, UI strings and logs; Android
-  translations stay in `res/values-sk`, `values-cs`, `values-de`.
-- Never bundle weights in the APK or repository.
-- A feature that cannot run on the phone must stay honest (`503` + reason) and
-  be marked experimental.
-- Update the relevant doc under `docs/` or `android/docs/` after meaningful changes.
+`shared/` holds the API contract used by both editions; check it with
+`python shared/tools/parity_check.py --pc <lenswright-pc> --android .`
 
 ## Licence
 
-MIT. Model weights and third-party runtimes keep their own licences.
-
-## Showcase
-
-![Lenswright Android showcase](docs/showcase/showcase-android.gif)
-
-The phone frames are the OpenDesign preview of the Android UI; a live device
-screenshot was not possible while the connected phone was `unauthorized`.
-Every surface is documented in [docs/UI.md](docs/UI.md).
+[MIT](LICENSE). Models and bundled engines keep their own licences, see
+[THIRD-PARTY-NOTICES](android/THIRD-PARTY-NOTICES.md).

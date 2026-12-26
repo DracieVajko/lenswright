@@ -110,6 +110,19 @@ object ResumableDownload {
         if (part.length() <= 0) throw PermanentDownloadException("empty file ${file.path}")
     }
 
+    private val LAN = Regex("^(127|10|192\\.168|172\\.(1[6-9]|2\\d|3[01]))\\.\\d{1,3}\\.\\d{1,3}(\\.\\d{1,3})?$")
+
+    /** Custom models have no checksum, so plain HTTP is accepted from the LAN only. */
+    fun isAllowedSource(url: String): Boolean {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        return when (uri.scheme?.lowercase()) {
+            "https" -> true
+            "http" -> host == "localhost" || LAN.matches(host)
+            else -> false
+        }
+    }
+
     /**
      * The token may only go to HuggingFace over TLS. Custom model URLs are
      * user input, so a substring match would also hand it to
@@ -128,6 +141,8 @@ object ResumableDownload {
  * model must fail the install instead of being recorded as ready.
  */
 object ModelArchives {
+    private const val MIN_FREE_BYTES = 256L shl 20
+
     fun extractAll(dir: File) {
         val archives = dir.listFiles { f -> f.isFile && (isZip(f) || isTarBz2(f)) } ?: return
         for (archive in archives) {
@@ -191,6 +206,22 @@ object ModelArchives {
             throw IOException("entry escapes the model directory: $name")
         }
         out.parentFile?.mkdirs()
-        FileOutputStream(out).use { input.copyTo(it) }
+        FileOutputStream(out).use { sink ->
+            val buffer = ByteArray(256 * 1024)
+            var sinceCheck = 0L
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                sink.write(buffer, 0, n)
+                sinceCheck += n
+                // A decompression bomb must not fill the phone.
+                if (sinceCheck > 32L shl 20) {
+                    sinceCheck = 0
+                    if (dir.usableSpace in 1 until MIN_FREE_BYTES) {
+                        throw IOException("not enough free space to unpack the archive")
+                    }
+                }
+            }
+        }
     }
 }

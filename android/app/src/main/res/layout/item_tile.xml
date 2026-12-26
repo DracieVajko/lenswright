@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/space_s"
+    android:layout_weight="1"
+    android:layout_marginEnd="@dimen/space_s"
+    android:clickable="true"
+    android:focusable="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:minHeight="64dp"
+        android:paddingStart="@dimen/space_l"
+        android:paddingEnd="0dp"
+        android:paddingVertical="@dimen/space_s"
+        android:gravity="center_vertical">
+        <ImageView
+            android:id="@+id/tileIcon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            app:tint="@color/lenswright_accent_ink"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/tileTitle"
+            style="@style/LenswrightText.Title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_m"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/tilePin"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/pin_hint_short"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            app:tint="@color/lenswright_accent_ink"
+            android:visibility="gone" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

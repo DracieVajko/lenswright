@@ -10,10 +10,8 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * Minimal OpenAI-compatible LLM client for Android post-processing.
- *
- * Supports: OpenAI, Gemini (via OpenAI-compat), Mistral, Ollama, LM Studio,
- * and any custom endpoint that speaks /v1/chat/completions.
+ * Minimal OpenAI-compatible client for cleaning up transcripts with the
+ * provider the user configured. Blocking: never call it on the main thread.
  */
 object LlmClient {
     private const val TAG = "LlmClient"
@@ -22,18 +20,28 @@ object LlmClient {
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
 
-    /**
-     * Generate a completion. Returns null on failure.
-     */
-    fun complete(prompt: String, systemPrompt: String = ""): String? {
-        val baseUrl = AppConfig.llmBaseUrl.trim().trimEnd('/')
+    /** Whether a provider is selected and has everything it needs. */
+    fun isConfigured(): Boolean = endpoint() != null && AppConfig.llmModel.isNotBlank()
+
+    /** Chat-completions URL of the selected provider, or null when it is off or incomplete. */
+    fun endpoint(): String? {
+        val provider = LlmProvider.fromKey(AppConfig.llmProvider)
+        if (provider == LlmProvider.NONE) return null
+        val base = AppConfig.llmBaseUrl.trim().ifBlank { provider.defaultBaseUrl }.trimEnd('/')
+        if (!base.startsWith("https://") && !base.startsWith("http://")) return null
+        return if (base.endsWith("/v1")) "$base/chat/completions" else "$base/v1/chat/completions"
+    }
+
+    /** Characters of input that fit next to the reserved answer (about 3 per token). */
+    fun maxInputChars(): Int =
+        ((AppConfig.llmMaxContextTokens - AppConfig.llmOutputReserve) * 3).coerceAtLeast(500)
+
+    /** Generate a completion. Returns null when no provider is set or the call failed. */
+    fun complete(prompt: String, systemPrompt: String = "", maxTokens: Int = AppConfig.llmOutputReserve): String? {
+        val url = endpoint() ?: return null
         val model = AppConfig.llmModel.trim()
+        if (model.isBlank()) return null
         val apiKey = AppConfig.llmApiKey.trim()
-
-        if (baseUrl.isBlank() || model.isBlank()) return null
-
-        val url = if (baseUrl.endsWith("/v1")) "$baseUrl/chat/completions"
-                  else "$baseUrl/v1/chat/completions"
 
         val messages = JSONArray()
         if (systemPrompt.isNotBlank()) {
@@ -44,7 +52,7 @@ object LlmClient {
         val body = JSONObject()
             .put("model", model)
             .put("messages", messages)
-            .put("max_tokens", 1024)
+            .put("max_tokens", maxTokens.coerceAtLeast(16))
             .put("temperature", 0.3)
             .toString()
 
@@ -55,45 +63,38 @@ object LlmClient {
         }
 
         return try {
-            val resp = client.newCall(reqBuilder.build()).execute()
-            if (!resp.isSuccessful) {
-                Log.w(TAG, "HTTP ${resp.code}: ${resp.body?.string()?.take(200)}")
-                return null
+            client.newCall(reqBuilder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    // The provider's error body may repeat the prompt: log the code only.
+                    Log.w(TAG, "HTTP ${resp.code}")
+                    return null
+                }
+                JSONObject(resp.body!!.string())
+                    .getJSONArray("choices")
+                    .getJSONObject(0)
+                    .getJSONObject("message")
+                    .getString("content")
+                    .trim()
+                    .takeIf { it.isNotBlank() && !it.contains('\uFFFD') }
             }
-            val json = JSONObject(resp.body!!.string())
-            json.getJSONArray("choices")
-                .getJSONObject(0)
-                .getJSONObject("message")
-                .getString("content")
-                .trim()
         } catch (e: Exception) {
-            Log.w(TAG, "complete failed: ${e.message}", e)
+            Log.w(TAG, "complete failed: ${e.message}")
             null
         }
     }
 
-    /**
-     * Chunk text and process each chunk through the LLM.
-     */
-    fun processChunks(text: String, transform: (String) -> String): String {
-        val maxInputChars = (AppConfig.llmMaxContextTokens - AppConfig.llmOutputReserve) * 4 / 5
+    /** Split at sentence ends, then at spaces, so no chunk exceeds [limit] characters. */
+    fun split(text: String, limit: Int = maxInputChars()): List<String> {
         val chunks = mutableListOf<String>()
-        var remaining = text
-        while (remaining.length > maxInputChars) {
-            var cut = remaining.lastIndexOf(". ", maxInputChars.toInt())
-            if (cut < maxInputChars.toInt() / 2) cut = remaining.lastIndexOf(" ", maxInputChars.toInt())
-            if (cut < maxInputChars.toInt() / 2) cut = maxInputChars.toInt()
+        var remaining = text.trim()
+        while (remaining.length > limit) {
+            var cut = remaining.lastIndexOf(". ", limit - 1)
+            if (cut < limit / 2) cut = remaining.lastIndexOf(" ", limit - 1)
+            if (cut < limit / 2) cut = limit - 1
             chunks.add(remaining.substring(0, cut + 1).trim())
             remaining = remaining.substring(cut + 1).trim()
         }
         if (remaining.isNotEmpty()) chunks.add(remaining)
-        if (chunks.isEmpty()) chunks.add(text)
-
-        val results = mutableListOf<String>()
-        for (chunk in chunks) {
-            val result = transform(chunk)
-            results.add(result)
-        }
-        return results.joinToString("\n\n")
+        return chunks
     }
 }

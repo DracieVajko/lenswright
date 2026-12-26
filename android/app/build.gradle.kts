@@ -22,12 +22,15 @@ android {
         applicationId = "eu.odysseus.diffusion"
         minSdk = 29
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.9.2"
+        versionCode = 5
+        versionName = "0.9.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
+        // Only complete translations are shipped. The other values-xx folders
+        // cover a part of the app and would mix two languages on one screen.
+        resourceConfigurations += listOf("en", "sk")
     }
 
     buildFeatures {
@@ -78,7 +81,9 @@ android {
             signingConfig = if (hasReleaseKey) {
                 signingConfigs.getByName("release")
             } else {
-                logger.warn("odysseus: no release keystore, signing release with the debug key")
+                // A published APK must never fall back to the debug key: phones would refuse the update.
+                check(!project.hasProperty("requireReleaseKey")) { "the release keystore is missing" }
+                logger.warn("lenswright: no release keystore, signing release with the debug key")
                 versionNameSuffix = "-dev"
                 signingConfigs.getByName("debug")
             }
@@ -140,6 +145,21 @@ android {
         }
     }
 
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all {
+            it.maxHeapSize = "1536m"
+            // -PscreenshotDir=<folder> saves a picture of every screen.
+            (project.findProperty("screenshotDir") as String?)?.let { dir -> it.systemProperty("screenshotDir", dir) }
+        }
+    }
+
+    lint {
+        abortOnError = true
+        // Partial translations stay in the repository but are not shipped; see resourceConfigurations.
+        checkDependencies = false
+    }
+
     val ndkPresent = findNdkDir() != null
     if (ndkPresent) {
         externalNativeBuild {
@@ -185,6 +205,7 @@ implementation("io.ktor:ktor-server-websockets:$ktor")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
     implementation("com.google.android.material:material:1.12.0")
     // Background scheduling for folder-transcription tasks (15 min floor).
     implementation("androidx.work:work-runtime-ktx:2.9.1")
@@ -215,6 +236,10 @@ implementation("io.ktor:ktor-server-websockets:$ktor")
     // Security constraints: transitive versions with known advisories.
     // Guava arrives through Ktor/coroutines, BouncyCastle through pdfbox-android.
     constraints {
+        implementation("org.apache.commons:commons-lang3") {
+            version { strictly("3.18.0") }
+            because("CVE-2025-48924: uncontrolled recursion")
+        }
         implementation("com.google.guava:guava:33.7.2-android")
         // 1.87: bcutil 1.85 duplicated IANAObjectIdentifiers with bcprov -> dex clash.
         implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
@@ -223,6 +248,8 @@ implementation("io.ktor:ktor-server-websockets:$ktor")
 
     // JVM unit tests (Task 5: LiveCapture.awaitPending drain contract).
     testImplementation("junit:junit:4.13.2")
+    // Runs the real screens on the PC: crash, layout and accessibility checks, and the pictures for the docs.
+    testImplementation("org.robolectric:robolectric:4.13")
 
     // On-device smoke tests (Espresso + ActivityScenario).
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

@@ -18,7 +18,6 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Spinner
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +25,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -69,14 +70,17 @@ class LocalLlmActivity : AppCompatActivity() {
     private lateinit var attachmentRow: TextView
     private lateinit var input: EditText
     private lateinit var sendButton: MaterialButton
+    private lateinit var unloadButton: MaterialButton
     private lateinit var attachButton: MaterialButton
     private var streaming: Bubble? = null
 
     private val openDocument =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            // Reset it even when nothing was picked, or the next attachment would be imported as a model.
+            val forModel = pickingModel
+            pickingModel = false
             if (uri == null) return@registerForActivityResult
-            if (pickingModel) {
-                pickingModel = false
+            if (forModel) {
                 importModel(uri)
             } else {
                 loadAttachment(uri)
@@ -137,20 +141,20 @@ class LocalLlmActivity : AppCompatActivity() {
             setPadding(dp(16), dp(10), dp(10), dp(6))
         }
         top.addView(TextView(this).apply {
-            this.text = "Local chat"
-            textSize = 20f
+            this.text = getString(R.string.chat_screen)
+            textSize = 24f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(text)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        top.addView(smallButton("New") { newChat() })
-        top.addView(smallButton("Chats") { showHistory() })
+        top.addView(smallButton(getString(R.string.chat_new)) { newChat() })
+        top.addView(smallButton(getString(R.string.chat_history)) { showHistory() })
         root.addView(top)
 
         val statusCard = MaterialCardView(this).apply {
             setCardBackgroundColor(ContextCompat.getColor(this@LocalLlmActivity, R.color.lenswright_panel))
             strokeColor = border
             strokeWidth = dp(1)
-            radius = dp(8).toFloat()
+            radius = dp(18).toFloat()
             cardElevation = 0f
         }
         val statusBox = LinearLayout(this).apply {
@@ -158,13 +162,13 @@ class LocalLlmActivity : AppCompatActivity() {
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         statusTitle = TextView(this).apply {
-            setText("No model loaded")
+            setText(R.string.chat_no_model)
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(text)
         }
         statusDetail = TextView(this).apply {
-            textSize = 11f
+            textSize = 14f
             setTextColor(muted)
             setPadding(0, dp(3), 0, 0)
         }
@@ -177,24 +181,29 @@ class LocalLlmActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(8), 0, 0)
         }
-        actions.addView(smallButton("Models") { showModelPicker() })
-        actions.addView(smallButton("Settings") { showSettings() })
-        actions.addView(smallButton("Diagnostics") { showDiagnostics() })
-        actions.addView(smallButton("Unload") {
+        actions.addView(smallButton(getString(R.string.chat_model)) { showModelPicker() })
+        actions.addView(smallButton(getString(R.string.tab_settings)) { showSettings() })
+        actions.addView(smallButton(getString(R.string.chat_details)) { showDiagnostics() })
+        unloadButton = smallButton(getString(R.string.chat_unload)) {
             LocalLlmEngine.stop()
             model = null
             meta = null
             resolved = null
             refreshStatus()
-            toast("Model unloaded")
-        })
+            toast(getString(R.string.chat_unloaded))
+        }
+        actions.addView(unloadButton)
         statusBox.addView(statusTitle)
         statusBox.addView(statusDetail)
         statusBox.addView(progress, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
-        statusBox.addView(actions)
+        // Scrolls when the labels do not fit, for example with a large font.
+        statusBox.addView(android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(actions)
+        })
         statusCard.addView(statusBox)
         root.addView(statusCard, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -212,7 +221,7 @@ class LocalLlmActivity : AppCompatActivity() {
         ))
 
         attachmentRow = TextView(this).apply {
-            textSize = 11f
+            textSize = 14f
             setTextColor(muted)
             visibility = View.GONE
             setPadding(dp(16), dp(2), dp(16), dp(2))
@@ -224,20 +233,11 @@ class LocalLlmActivity : AppCompatActivity() {
             gravity = Gravity.BOTTOM
             setPadding(dp(10), dp(4), dp(10), dp(10))
         }
-        attachButton = smallButton("Attach") { pickAttachment() }
-        input = EditText(this).apply {
-            hint = "Ask anything, or attach a document…"
-            textSize = 14f
-            minLines = 1
-            maxLines = 5
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            setTextColor(text)
-            setHintTextColor(muted)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-        }
+        attachButton = smallButton(getString(R.string.chat_attach)) { pickAttachment() }
+        input = layoutInflater.inflate(R.layout.item_chat_input, inputRow, false) as EditText
         sendButton = MaterialButton(this).apply {
-            setText("Send")
-            textSize = 13f
+            setText(R.string.chat_send)
+            textSize = 14f
             setOnClickListener { sendOrStop() }
         }
         inputRow.addView(attachButton, LinearLayout.LayoutParams(
@@ -255,15 +255,16 @@ class LocalLlmActivity : AppCompatActivity() {
     }
 
     private fun smallButton(label: String, onClick: () -> Unit): MaterialButton =
-        MaterialButton(this).apply {
+        (layoutInflater.inflate(R.layout.item_small_button, null) as MaterialButton).apply {
             text = label
-            textSize = 11f
-            minWidth = 0
-            minimumWidth = 0
+            minHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginEnd = dp(8) }
+            minWidth = dp(48)
             setPadding(dp(10), 0, dp(10), 0)
             insetTop = 0
             insetBottom = 0
-            minHeight = dp(38)
             setOnClickListener { onClick() }
         }
 
@@ -276,37 +277,24 @@ class LocalLlmActivity : AppCompatActivity() {
         val m = if (running) (model ?: LocalLlmEngine.loadedModel()) else null
         statusTitle.text = when {
             running && m != null -> m.displayName
-            LocalLlmEngine.isStarting() -> "Loading…"
-            else -> "No model loaded"
+            LocalLlmEngine.isStarting() -> getString(R.string.chat_loading)
+            else -> getString(R.string.chat_no_model)
         }
         val b = budget ?: LlmBudget.probe(this)
         val detail = StringBuilder()
-        detail.append("RAM ${LlmPlanner.human(b.totalRam)} · safe ${LlmPlanner.human(b.safeBudget)} · ")
-            .append("${b.cpuCores} CPU")
+        detail.append(getString(R.string.chat_memory, LlmPlanner.human(b.totalRam), LlmPlanner.human(b.safeBudget)))
         if (m != null) {
             detail.append("\n").append(LlmPlanner.human(m.sizeBytes))
-            if (m.hasVision) detail.append(" · vision projector")
-        }
-        if (running) resolved?.let {
-            detail.append("\n").append(it.mode.label)
-                .append(" · ctx ").append(it.context)
-                .append(" · threads ").append(it.threads)
-                .append(" · batch ").append(it.batch).append('/').append(it.ubatch)
-        }
-        meta?.let {
-            if (it.architecture.isNotBlank()) {
-                detail.append("\n").append(it.architecture)
-                if (it.quant.isNotBlank()) detail.append(" · ").append(it.quant)
-                if (it.isMoe) detail.append(" · MoE")
-            }
+            if (m.hasVision) detail.append(" · ").append(getString(R.string.chat_vision))
         }
         if (!running && !LocalLlmEngine.isStarting() && LocalLlmEngine.error().isNotBlank()) {
             detail.append("\n").append(LocalLlmEngine.error().lineSequence().firstOrNull().orEmpty())
         }
         statusDetail.text = detail
         progress.visibility = if (LocalLlmEngine.isStarting()) View.VISIBLE else View.GONE
-        sendButton.text = if (generating) "Stop" else "Send"
+        sendButton.text = getString(if (generating) R.string.btn_stop else R.string.chat_send)
         sendButton.isEnabled = generating || running
+        unloadButton.visibility = if (running) View.VISIBLE else View.GONE
     }
 
     private fun renderMessages() {
@@ -314,9 +302,8 @@ class LocalLlmActivity : AppCompatActivity() {
         streaming = null
         if (turns.isEmpty()) {
             messagesBox.addView(TextView(this).apply {
-                text = "Pick a GGUF model, then chat. Attach a document or image and the text goes into the prompt. " +
-                    "Every answer can be saved as TXT, Markdown, DOCX or PDF."
-                textSize = 13f
+                text = getString(R.string.chat_empty)
+                textSize = 14f
                 setTextColor(ContextCompat.getColor(this@LocalLlmActivity, R.color.lenswright_muted))
                 setPadding(dp(4), dp(16), dp(4), dp(16))
             })
@@ -347,7 +334,7 @@ class LocalLlmActivity : AppCompatActivity() {
             )
             strokeColor = ContextCompat.getColor(this@LocalLlmActivity, R.color.lenswright_border)
             strokeWidth = dp(1)
-            radius = dp(8).toFloat()
+            radius = dp(18).toFloat()
             cardElevation = 0f
         }
         val box = LinearLayout(this).apply {
@@ -355,17 +342,15 @@ class LocalLlmActivity : AppCompatActivity() {
             setPadding(dp(12), dp(9), dp(12), dp(9))
         }
         box.addView(TextView(this).apply {
-            text = if (user) "YOU" else "ASSISTANT"
-            textSize = 9f
-            letterSpacing = 0.08f
+            text = getString(if (user) R.string.chat_you else R.string.chat_assistant)
+            textSize = 14f
             setTextColor(ContextCompat.getColor(this@LocalLlmActivity, R.color.lenswright_muted))
-            setTypeface(Typeface.MONOSPACE)
         })
         var thinkingView: TextView? = null
         if (turn.thinking.isNotBlank()) {
             thinkingView = TextView(this).apply {
                 text = turn.thinking.take(4000)
-                textSize = 10f
+                textSize = 14f
                 setTextColor(ContextCompat.getColor(this@LocalLlmActivity, R.color.lenswright_muted))
                 setPadding(0, dp(4), 0, dp(4))
                 setTypeface(typeface, Typeface.ITALIC)
@@ -382,12 +367,12 @@ class LocalLlmActivity : AppCompatActivity() {
         box.addView(content)
         if (!user && turn.done && turn.content.isNotBlank()) {
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            actions.addView(smallButton("Copy") {
+            actions.addView(smallButton(getString(R.string.action_copy)) {
                 val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("answer", turn.content))
-                toast("Copied")
+                toast(getString(R.string.copied))
             })
-            actions.addView(smallButton("Save as…") { saveAnswer(turn.content) })
+            actions.addView(smallButton(getString(R.string.chat_save_as)) { saveAnswer(turn.content) })
             box.addView(actions)
         }
         card.addView(box)
@@ -404,7 +389,7 @@ class LocalLlmActivity : AppCompatActivity() {
 
     private fun displayText(value: String): String {
         if (value.length <= 2400) return value
-        return value.take(2400) + "\n\n… (${value.length - 2400} more characters)"
+        return value.take(2400) + "\n\n… " + getString(R.string.chat_more_text, value.length - 2400)
     }
 
     private fun scrollDown() {
@@ -415,18 +400,17 @@ class LocalLlmActivity : AppCompatActivity() {
 
     private fun promptForModelIfNone() {
         if (LocalLlmEngine.available(this) && LocalLlmEngine.installed(this).isEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("No GGUF model found")
+            MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.chat_no_file))
                 .setMessage(
-                    "Download one from the Models tab, or import a .gguf file. " +
-                        "The engine binary is bundled.",
+                    getString(R.string.chat_no_file_text),
                 )
-                .setPositiveButton("Import GGUF") {
+                .setPositiveButton(R.string.chat_import) {
                     _, _ ->
                     pickingModel = true
                     openDocument.launch(arrayOf("application/octet-stream", "application/x-gguf", "*/*"))
                 }
-                .setNegativeButton("Later", null)
+                .setNegativeButton(R.string.action_later, null)
                 .show()
         }
     }
@@ -434,11 +418,11 @@ class LocalLlmActivity : AppCompatActivity() {
     private fun showModelPicker() {
         val models = LocalLlmEngine.installed(this)
         val labels = ArrayList<String>()
-        models.forEach { labels.add("${it.displayName}\n${LlmPlanner.human(it.sizeBytes)}${if (it.hasVision) " · vision" else ""}") }
-        labels.add("Import GGUF file…")
-        if (LocalLlmEngine.isRunning()) labels.add("Unload current model")
-        AlertDialog.Builder(this)
-            .setTitle("Models")
+        models.forEach { labels.add("${it.displayName}\n${LlmPlanner.human(it.sizeBytes)}${if (it.hasVision) " · " + getString(R.string.chat_vision) else ""}") }
+        labels.add(getString(R.string.chat_import))
+        if (LocalLlmEngine.isRunning()) labels.add(getString(R.string.chat_unload))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tab_models)
             .setItems(labels.toTypedArray()) { _, which ->
                 when {
                     which < models.size -> analyzeModel(models[which])
@@ -455,7 +439,7 @@ class LocalLlmActivity : AppCompatActivity() {
                     }
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -465,16 +449,16 @@ class LocalLlmActivity : AppCompatActivity() {
         } catch (_: Exception) {
             // provider may not grant persistable access
         }
-        statusDetail.text = "Importing model…"
+        statusDetail.text = getString(R.string.model_importing)
         progress.visibility = View.VISIBLE
         Thread {
             try {
                 val imported = LocalLlmEngine.importToModels(this, uri) { done, total ->
                     runOnUiThread {
                         statusDetail.text = if (total > 0) {
-                            "Importing… ${LlmPlanner.human(done)} / ${LlmPlanner.human(total)}"
+                            getString(R.string.chat_copied_of, LlmPlanner.human(done), LlmPlanner.human(total))
                         } else {
-                            "Importing… ${LlmPlanner.human(done)}"
+                            getString(R.string.chat_copied, LlmPlanner.human(done))
                         }
                     }
                 }
@@ -486,10 +470,10 @@ class LocalLlmActivity : AppCompatActivity() {
                 runOnUiThread {
                     progress.visibility = View.GONE
                     refreshStatus()
-                    AlertDialog.Builder(this)
-                        .setTitle("Import failed")
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.chat_import_failed)
                         .setMessage(e.message ?: e.javaClass.simpleName)
-                        .setPositiveButton("OK", null)
+                        .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }
             }
@@ -501,17 +485,16 @@ class LocalLlmActivity : AppCompatActivity() {
      */
     private fun analyzeModel(candidate: LocalModel) {
         if (!LocalLlmEngine.available(this)) {
-            AlertDialog.Builder(this)
-                .setTitle("Engine missing")
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.chat_engine_missing)
                 .setMessage(
-                    "libllamaserver.so is not in this build. Run " +
-                        "android/tools/build_llama_server.ps1 and rebuild the APK.",
+                    getString(R.string.chat_engine_missing_text),
                 )
-                .setPositiveButton("OK", null)
+                .setPositiveButton(android.R.string.ok, null)
                 .show()
             return
         }
-        statusDetail.text = "Reading GGUF header…"
+        statusDetail.text = getString(R.string.chat_checking)
         progress.visibility = View.VISIBLE
         Thread {
             val parsed = runCatching { GgufReader.read(candidate.model) }
@@ -529,8 +512,9 @@ class LocalLlmActivity : AppCompatActivity() {
                     LlmPlanner.classify(b, m, estimate, cfg.mode)
                 } else null
                 val text = buildString {
-                    append(candidate.displayName).append('\n')
-                    append(LlmPlanner.human(candidate.sizeBytes)).append(" on disk\n")
+                    append(candidate.displayName).append(" · ").append(LlmPlanner.human(candidate.sizeBytes)).append("\n\n")
+                    append(getString(verdictText(verdict?.status))).append("\n\n")
+                    append(getString(R.string.chat_technical)).append('\n')
                     if (m != null) {
                         append("Architecture: ").append(m.architecture.ifBlank { "unknown" }).append('\n')
                         append("Quantization: ").append(m.quant.ifBlank { "unknown" }).append('\n')
@@ -562,11 +546,11 @@ class LocalLlmActivity : AppCompatActivity() {
                         verdict.reasons.forEach { append("• ").append(it).append('\n') }
                     }
                 }
-                val dialog = AlertDialog.Builder(this)
-                    .setTitle("Load model")
+                val dialog = MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.chat_load_title)
                     .setMessage(text)
-                    .setPositiveButton("Load", null)
-                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton(R.string.chat_load, null)
+                    .setNegativeButton(R.string.action_cancel, null)
                     .create()
                 dialog.setOnShowListener {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled =
@@ -589,12 +573,12 @@ class LocalLlmActivity : AppCompatActivity() {
             else -> 1
         }
         progress.visibility = View.VISIBLE
-        statusDetail.text = "Starting engine…"
+        statusDetail.text = getString(R.string.chat_loading)
         Thread {
             val error = LocalLlmEngine.start(
                 this, candidate, cfg, spans, residency,
             ) { stage ->
-                runOnUiThread { statusDetail.text = stage }
+                ConsoleLogger.log(ConsoleLogger.Level.INFO, "chat", stage)
             }
             runOnUiThread {
                 progress.visibility = View.GONE
@@ -608,13 +592,13 @@ class LocalLlmActivity : AppCompatActivity() {
                     attachmentRow.visibility = View.GONE
                     renderMessages()
                     refreshStatus()
-                    toast("Model ready")
+                    toast(getString(R.string.chat_ready))
                 } else {
                     refreshStatus()
-                    AlertDialog.Builder(this)
-                        .setTitle("Load failed")
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.chat_load_failed)
                         .setMessage(error)
-                        .setPositiveButton("OK", null)
+                        .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }
             }
@@ -646,7 +630,7 @@ class LocalLlmActivity : AppCompatActivity() {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: Exception) {
         }
-        statusDetail.text = "Reading attachment…"
+        statusDetail.text = getString(R.string.chat_reading)
         progress.visibility = View.VISIBLE
         Thread {
             try {
@@ -654,21 +638,21 @@ class LocalLlmActivity : AppCompatActivity() {
                 val ext = name.substringAfterLast('.', "").lowercase()
                 val bytes = contentResolver.openInputStream(uri)?.use {
                     readLimited(it, 32L * 1024 * 1024)
-                } ?: throw IllegalArgumentException("provider returned no data")
+                } ?: throw IllegalArgumentException(getString(R.string.error_read_file))
                 val loaded = when {
                     ext in setOf("jpg", "jpeg", "png", "webp", "bmp") ->
                         decodeAndOcr(name, bytes)
                     ext == "pdf" -> {
-                        if (bytes.size > 32 * 1024 * 1024) throw IllegalArgumentException("PDF is larger than 32 MB")
+                        if (bytes.size > 32 * 1024 * 1024) throw IllegalArgumentException(getString(R.string.chat_too_large, 32))
                         val text = PdfText.extract(this, bytes)
                         if (text.isBlank()) throw IllegalArgumentException(
-                            "this PDF has no text layer; use the OCR document route for a scan",
+                            getString(R.string.chat_scan),
                         )
                         Attachment(name, text.take(120_000), null)
                     }
                     else -> {
                         val doc = DocumentText.extract(bytes, ext)
-                            ?: throw IllegalArgumentException("unsupported attachment type: .$ext")
+                            ?: throw IllegalArgumentException(getString(R.string.chat_unsupported, ext))
                         Attachment(name, doc.text.take(120_000), null)
                     }
                 }
@@ -676,7 +660,7 @@ class LocalLlmActivity : AppCompatActivity() {
                     progress.visibility = View.GONE
                     attachment = loaded
                     attachmentRow.visibility = View.VISIBLE
-                    attachmentRow.text = "Attached: ${loaded.name}  ✕"
+                    attachmentRow.text = getString(R.string.chat_attached, loaded.name)
                     attachmentRow.setOnClickListener {
                         attachment = null
                         attachmentRow.visibility = View.GONE
@@ -687,10 +671,10 @@ class LocalLlmActivity : AppCompatActivity() {
                 runOnUiThread {
                     progress.visibility = View.GONE
                     refreshStatus()
-                    AlertDialog.Builder(this)
-                        .setTitle("Attachment failed")
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.chat_attach_failed)
                         .setMessage(e.message ?: e.javaClass.simpleName)
-                        .setPositiveButton("OK", null)
+                        .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }
             }
@@ -712,7 +696,7 @@ class LocalLlmActivity : AppCompatActivity() {
             val n = input.read(buf)
             if (n <= 0) break
             total += n
-            if (total > max) throw IllegalArgumentException("attachment is larger than ${max / (1024 * 1024)} MB")
+            if (total > max) throw IllegalArgumentException(getString(R.string.chat_too_large, (max / (1024 * 1024)).toInt()))
             out.write(buf, 0, n)
         }
         return out.toByteArray()
@@ -725,13 +709,12 @@ class LocalLlmActivity : AppCompatActivity() {
         while (max(bounds.outWidth, bounds.outHeight) / sample > 2000) sample *= 2
         val bitmap = BitmapFactory.decodeByteArray(
             bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample },
-        ) ?: throw IllegalArgumentException("image could not be decoded")
+        ) ?: throw IllegalArgumentException(getString(R.string.error_read_file))
         return try {
             val text = ImageText.recognize(this, bitmap).trim()
             if (text.isBlank()) {
                 throw IllegalArgumentException(
-                    "no readable text was found in this image. The vision projector path is not wired yet; " +
-                        "attach a screenshot with text or a text document.",
+                    getString(R.string.chat_no_text),
                 )
             }
             Attachment(name, text.take(120_000), null)
@@ -744,11 +727,11 @@ class LocalLlmActivity : AppCompatActivity() {
         if (generating) {
             cancelFlag.set(true)
             LocalLlmEngine.cancel()
-            sendButton.text = "Stopping…"
+            sendButton.text = getString(R.string.video_stopping)
             return
         }
         if (!LocalLlmEngine.isRunning()) {
-            toast("Load a model first")
+            toast(getString(R.string.chat_load_first))
             showModelPicker()
             return
         }
@@ -879,12 +862,12 @@ class LocalLlmActivity : AppCompatActivity() {
     private fun saveAnswer(text: String) {
         val hasSvg = SvgSanitizer.extract(text) != null
         val formats = if (hasSvg) {
-            arrayOf("Text (.txt)", "Markdown (.md)", "Word (.docx)", "PDF (.pdf)", "SVG image (.svg)")
+            arrayOf("TXT (.txt)", "Markdown (.md)", "Word (.docx)", "PDF (.pdf)", "SVG (.svg)")
         } else {
-            arrayOf("Text (.txt)", "Markdown (.md)", "Word (.docx)", "PDF (.pdf)")
+            arrayOf("TXT (.txt)", "Markdown (.md)", "Word (.docx)", "PDF (.pdf)")
         }
-        AlertDialog.Builder(this)
-            .setTitle("Save answer")
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.chat_save_as)
             .setItems(formats) { _, which ->
                 val format = when (which) {
                     0 -> "txt"
@@ -897,7 +880,7 @@ class LocalLlmActivity : AppCompatActivity() {
                     try {
                         if (format == "svg") {
                             val raw = SvgSanitizer.extract(text)
-                                ?: throw IllegalArgumentException("the answer contains no <svg> block")
+                                ?: throw IllegalArgumentException(getString(R.string.chat_no_svg))
                             val clean = SvgSanitizer.sanitize(raw)
                             val stored = OutputStore.store(
                                 this, "image", "svg", clean.toByteArray(),
@@ -905,7 +888,7 @@ class LocalLlmActivity : AppCompatActivity() {
                                 meta = mapOf("source" to "local-llm", "format" to "svg", "sanitized" to true),
                             )
                             runOnUiThread {
-                                toast("Saved ${stored["name"]} to Downloads/Lenswright")
+                                toast(getString(R.string.saved_to_downloads))
                             }
                         } else {
                             val title = LlmChatStore.titleOf(turns)
@@ -916,15 +899,15 @@ class LocalLlmActivity : AppCompatActivity() {
                                 meta = mapOf("source" to "local-llm", "format" to format),
                             )
                             runOnUiThread {
-                                toast("Saved ${stored["name"]} to Downloads/Lenswright")
+                                toast(getString(R.string.saved_to_downloads))
                             }
                         }
                     } catch (e: Exception) {
-                        runOnUiThread { toast("Save failed: ${e.message}") }
+                        runOnUiThread { toast(getString(R.string.error_with_reason, e.message.orEmpty())) }
                     }
                 }.start()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -935,37 +918,37 @@ class LocalLlmActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(6), dp(18), dp(6))
         }
-        val auto = Switch(this).apply {
-            text = "Auto configuration (recommended)"
+        val auto = MaterialSwitch(this).apply {
+            text = getString(R.string.chat_auto)
             isChecked = settings.planner.auto
         }
         box.addView(auto)
-        val threads = field(box, "Threads (0 = auto)", settings.planner.threads.toString(), numeric = true)
-        val context = field(box, "Context size (0 = auto)", settings.planner.context.toString(), numeric = true)
-        val batch = field(box, "Batch size (0 = auto)", settings.planner.batch.toString(), numeric = true)
-        val lowMem = Switch(this).apply {
-            text = "Low memory mode"
+        val threads = field(box, getString(R.string.chat_threads), settings.planner.threads.toString(), numeric = true)
+        val context = field(box, getString(R.string.chat_context), settings.planner.context.toString(), numeric = true)
+        val batch = field(box, getString(R.string.chat_batch), settings.planner.batch.toString(), numeric = true)
+        val lowMem = MaterialSwitch(this).apply {
+            text = getString(R.string.chat_low_memory)
             isChecked = settings.planner.lowMemory
         }
         val modeLabel = TextView(this).apply {
-            text = "Loading mode"
-            textSize = 13f
+            text = getString(R.string.chat_mode)
+            textSize = 14f
             setPadding(0, dp(10), 0, dp(2))
         }
         val modeSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(
                 this@LocalLlmActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                LlmLoadMode.entries.map { it.label },
+                R.layout.item_spinner_row,
+                LlmLoadMode.entries.map { getString(modeText(it)) },
             )
             setSelection(settings.planner.loadMode.ordinal.coerceIn(0, LlmLoadMode.entries.size - 1))
         }
-        val thinking = Switch(this).apply {
-            text = "Show reasoning when the model supports it"
+        val thinking = MaterialSwitch(this).apply {
+            text = getString(R.string.chat_reasoning)
             isChecked = settings.sampling.thinking
         }
-        val layerHints = Switch(this).apply {
-            text = "Layer residency hints (experimental: prefetch the next layer, release old ones)"
+        val layerHints = MaterialSwitch(this).apply {
+            text = getString(R.string.chat_hints)
             isChecked = settings.planner.layerHints
         }
         box.addView(lowMem)
@@ -973,20 +956,20 @@ class LocalLlmActivity : AppCompatActivity() {
         box.addView(modeSpinner)
         box.addView(layerHints)
         box.addView(thinking)
-        val temp = field(box, "Temperature", settings.sampling.temperature.toString(), decimal = true)
-        val topP = field(box, "Top P", settings.sampling.topP.toString(), decimal = true)
-        val topK = field(box, "Top K", settings.sampling.topK.toString(), numeric = true)
-        val repeat = field(box, "Repeat penalty", settings.sampling.repeatPenalty.toString(), decimal = true)
-        val repeatLast = field(box, "Repeat window (tokens)", settings.sampling.repeatLastN.toString(), numeric = true)
-        val maxTokens = field(box, "Max output tokens", settings.sampling.maxTokens.toString(), numeric = true)
-        val system = field(box, "System prompt", settings.sampling.systemPrompt, multiline = true)
+        val temp = field(box, getString(R.string.chat_temperature), settings.sampling.temperature.toString(), decimal = true)
+        val topP = field(box, getString(R.string.chat_top_p), settings.sampling.topP.toString(), decimal = true)
+        val topK = field(box, getString(R.string.chat_top_k), settings.sampling.topK.toString(), numeric = true)
+        val repeat = field(box, getString(R.string.chat_repeat), settings.sampling.repeatPenalty.toString(), decimal = true)
+        val repeatLast = field(box, getString(R.string.chat_repeat_window), settings.sampling.repeatLastN.toString(), numeric = true)
+        val maxTokens = field(box, getString(R.string.chat_max_tokens), settings.sampling.maxTokens.toString(), numeric = true)
+        val system = field(box, getString(R.string.chat_system), settings.sampling.systemPrompt, multiline = true)
 
         val scroll = ScrollView(this).apply { addView(box) }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Engine settings")
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tab_settings)
             .setView(scroll)
-            .setPositiveButton("Save", null)
-            .setNegativeButton("Cancel", null)
+            .setPositiveButton(R.string.action_save, null)
+            .setNegativeButton(R.string.action_cancel, null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -1013,7 +996,7 @@ class LocalLlmActivity : AppCompatActivity() {
                 )
                 LocalLlmSettings.save(this, settings)
                 if (LocalLlmEngine.isRunning()) {
-                    toast("Unload and reload to apply loading changes")
+                    toast(getString(R.string.chat_reload))
                 }
                 dialog.dismiss()
             }
@@ -1101,11 +1084,11 @@ class LocalLlmActivity : AppCompatActivity() {
                 }
             }
         }
-        AlertDialog.Builder(this)
-            .setTitle("Diagnostics")
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.chat_details)
             .setMessage(text)
-            .setPositiveButton("Close", null)
-            .setNeutralButton("Refresh") { _, _ -> showDiagnostics() }
+            .setPositiveButton(R.string.action_close, null)
+            .setNeutralButton(R.string.action_refresh) { _, _ -> showDiagnostics() }
             .show()
     }
 
@@ -1114,14 +1097,14 @@ class LocalLlmActivity : AppCompatActivity() {
     private fun showHistory() {
         val chats = LlmChatStore.list(this)
         if (chats.isEmpty()) {
-            toast("No saved chats yet")
+            toast(getString(R.string.chat_no_history))
             return
         }
         val labels = chats.map {
-            "${it.title}\n${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.updatedAt))} · ${it.messages.size} messages"
+            "${it.title}\n${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(it.updatedAt))}"
         }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Chat history")
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.chat_history)
             .setItems(labels) { _, which ->
                 val chat = chats[which]
                 conversationId = chat.id
@@ -1129,11 +1112,11 @@ class LocalLlmActivity : AppCompatActivity() {
                 turns.addAll(chat.messages)
                 renderMessages()
             }
-            .setNeutralButton("Delete current") { _, _ ->
+            .setNeutralButton(R.string.chat_delete) { _, _ ->
                 LlmChatStore.delete(this, conversationId)
                 newChat()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -1144,6 +1127,24 @@ class LocalLlmActivity : AppCompatActivity() {
         attachment = null
         attachmentRow.visibility = View.GONE
         renderMessages()
+    }
+
+    /** What the memory estimate means for the user. */
+    private fun verdictText(status: LlmVerdictStatus?): Int = when (status) {
+        LlmVerdictStatus.RUNNABLE -> R.string.verdict_good
+        LlmVerdictStatus.LOW_MEMORY -> R.string.verdict_tight
+        LlmVerdictStatus.HEAVY, LlmVerdictStatus.NOT_RECOMMENDED -> R.string.verdict_heavy
+        LlmVerdictStatus.UNSAFE -> R.string.verdict_too_big
+        LlmVerdictStatus.OFFLOAD, LlmVerdictStatus.MOE_STREAM -> R.string.verdict_stream
+        LlmVerdictStatus.UNKNOWN, null -> R.string.verdict_unknown
+    }
+
+    private fun modeText(mode: LlmLoadMode): Int = when (mode) {
+        LlmLoadMode.AUTO -> R.string.accel_auto
+        LlmLoadMode.STANDARD -> R.string.quality_standard
+        LlmLoadMode.LOW_MEMORY -> R.string.chat_low_memory
+        LlmLoadMode.LAYER_OFFLOAD -> R.string.mode_layers
+        LlmLoadMode.MOE_STREAM -> R.string.mode_moe
     }
 
     private fun params(value: Long): String =

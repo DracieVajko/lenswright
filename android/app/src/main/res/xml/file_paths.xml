@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <!-- Job outputs live in Android/data/<pkg>/files/output/ -->
+    <!-- Finished work in Android/data/<package>/files/output/, shared one file at a time. -->
     <external-files-path name="outputs" path="output/" />
     <files-path name="internal_outputs" path="output/" />
+    <!-- The downloaded and verified update, for Android's installer. -->
+    <cache-path name="updates" path="updates/" />
 </paths>

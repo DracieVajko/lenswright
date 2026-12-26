@@ -31,20 +31,7 @@ fakes output.
 
 ## UI
 
-Native tab bar: **Server / Generate / Transcribe / Upscale / Caption / Edit &
-Inpaint / Tools / Tasks / Outputs / Models / Settings**.
-
-- **Server:** status, START/STOP, PC model browser, settings, activity log.
-- **Generate:** prompt, size, steps, preview, save, parameters.
-- **Transcribe:** installed-only model picker, language, output format
-  (`both/txt/md/srt/vtt/json`), recording quality, VAD/auto-split, delete-source,
-  progress and scrollable console.
-- **Upscale / Caption:** image picker, action, output; OCR button.
-- **Models:** collapsible groups, install/uninstall/cancel, progress, custom URL
-  models, obsolete-download cleanup.
-- **Tasks:** scheduled folder transcription; source deletion only after output.
-- **Console:** bounded 500-entry history, level filters, copy/clear; tokens and
-  API keys are redacted.
+See [docs/UI.md](../../docs/UI.md) for the screens and design rules.
 
 ## Model management
 
@@ -163,9 +150,9 @@ Only one heavy engine is loaded at a time:
 
 ## Security
 
-The app binds `0.0.0.0:8101` for LAN clients. Authentication is off by default;
-set a token in Settings to require `Authorization: Bearer <token>` on `/v1/*`
-(`/health` stays open). Use a trusted LAN or tailnet; do not expose port 8101 to
+Without an access token the server answers only to the phone itself. When a
+token is set in Settings it also accepts other devices, which must send
+`Authorization: Bearer <token>` on `/v1/*`; `/health` stays open. Use a trusted LAN or tailnet; do not expose port 8101 to
 the internet. Cleartext HTTP is intentional for localhost/LAN and should be
 reviewed before any public deployment.
 

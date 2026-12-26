@@ -1,38 +1,49 @@
 # Changelog
 
-## Unreleased
+## 0.9.3
 
-- **Android speech:** neural voices (Supertonic 3, 31 languages including
-  Slovak) and voice cloning with ZipVoice, both optional downloads.
-- **Android models:** PP-OCRv5 OCR (Latin, Cyrillic, Chinese) replaces OCR
-  entries that never had a working engine; seven Upscayl models; the broken INT8
-  DreamShaper build is gone. Z-Image Turbo is listed as `runtime_pending`.
-- **Android navigation:** the bottom bar holds up to four screens you choose.
-- **Fixes:** an interrupted model download no longer corrupts the file when it
-  resumes; a damaged archive fails the install instead of counting as ready; the
-  HuggingFace token is sent only to huggingface.co; parallel OCR requests no
-  longer close each other's engine; the speech model is unloaded with the others.
+### What you will notice
 
-- **Transcription:** transcript/Markdown/SRT/VTT/JSON output, “transcript +
-  subtitles”, guarded source deletion, folder-batch runner with progress JSONL,
-  and PC/Android progress + console coverage.
-- **Android:** full `large-v3-turbo` default, optional `large-v3` and `tiny`,
-  recording-quality presets, installed-only model pickers in local/remote/auto
-  modes, scrollable app-wide console and per-job progress.
-- **Catalogue:** 30 PC + 19 Android snapshot records preserved byte-identically;
-  separate additions overlay; Liquid Fusion VL 2B downloadable on PC and Android
-  with pinned Q4_K_M + mmproj files and `runtime_pending`; Qwen-Audio-3.1 noted
-  as cloud/API-only.
-- **Quality:** repository audit, personal one-off tools removed, hard-coded
-  machine paths removed, PC model HTTP status/JSON handling hardened, and all 15
-  Android lint errors fixed (0 errors, warnings remain).
-- **Cross-platform consistency:** PC model pickers are installed-only, output
-  labels/values match Android, Whisper IDs are aliased both ways, the extra
-  transcription response fields match, upload batches are distinguished from
-  server-side folder jobs, and Android no longer imports the PC-only Qwen cloud
-  catalogue record.
-- **Docs:** README, PC install, Android README and Android engine docs updated
-  to match the current implementation.
+- A new look: one style for every screen, light, dark and automatic theme, a new
+  icon, short animations that respect the system setting for reduced motion.
+- The whole app in English and Slovak, including the chat and notifications.
+  The language follows the phone or your choice in Settings.
+- Updates inside the app: Settings shows what is new, downloads the new version
+  and checks it before Android installs it. A daily check is available and off
+  by default.
+- Settings are saved immediately and every one of them does something. Those
+  that did nothing are gone (device role, the experimental Gemma entry).
+- The Back button returns to Home before it closes the app.
+- Deleting all files or models asks first. The old cleanup button did not.
+
+### Fixed
+
+- Settings were not read after the phone restarted.
+- The access code of the phone could be sent to the PC. They are now separate.
+- "PC first, then phone" lost the request when the PC did not answer.
+- "Delete the recording after a transcript" never worked for picked files.
+- Saving SVG files, recording sound of other apps on newer Android, and results
+  that appeared on the wrong screen.
+- An interrupted model download no longer damages the file when it continues; a
+  damaged archive fails the install instead of counting as ready.
+- A cancelled model import no longer turns the next chat attachment into a model.
+- Parallel text recognition requests no longer close each other's engine.
+
+### Safety
+
+- Without an access code only the phone itself can use the server.
+- Web pages cannot call the server unless you allow their address.
+- The Hugging Face code is sent only to huggingface.co, the PC code only to the PC.
+- Codes and settings are left out of cloud backup.
+
+### Models and voices
+
+- Neural voices (Supertonic 3, 31 languages including Slovak) and voice cloning
+  (ZipVoice), both optional downloads.
+- PP-OCRv5 text recognition for Latin, Cyrillic and Chinese script, and seven
+  Upscayl models for enlarging. Entries that never had a working engine are gone.
+- Whisper `large-v3-turbo` is the default for transcripts; `large-v3` and `tiny`
+  are optional. Output as text, Markdown, SRT, VTT or JSON.
 
 ## 0.8.0 (2026-11-26) — renamed to Lenswright
 

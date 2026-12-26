@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/screenInpaint"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:clipToPadding="false"
+    android:visibility="gone">
+    <eu.dracievajko.lenswright.ColumnLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/space_l"
+        android:paddingBottom="@dimen/space_xl"
+        android:focusableInTouchMode="true">
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_m">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_l">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickInpaint"
+                    style="@style/LenswrightButton.Tonal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/btn_open_image"
+                    app:icon="@drawable/ic_folder" />
+
+                <TextView
+                    android:id="@+id/inpaintFileLabel"
+                    style="@style/LenswrightText.Support"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/no_image_selected"
+                    android:freezesText="true" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickMask"
+                    style="@style/LenswrightButton.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/btn_open_mask"
+                    app:icon="@drawable/ic_folder" />
+
+                <TextView
+                    android:id="@+id/maskFileLabel"
+                    style="@style/LenswrightText.Support"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/mask_hint"
+                    android:freezesText="true" />
+
+                <TextView
+                    style="@style/LenswrightText.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/paint_mode" />
+
+                <Spinner
+                    android:id="@+id/spinnerPaintMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:contentDescription="@string/paint_mode" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/paintColorLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:hint="@string/paint_color">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/paintColor"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textNoSuggestions"
+                        android:text="#0066FF" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:hint="@string/paint_prompt">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/paintPrompt"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textMultiLine|textCapSentences"
+                        android:minLines="2"
+                        android:gravity="top|start" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:hint="@string/negative_prompt">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/paintNegative"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text"
+                        android:text="blurry, low quality, distorted" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:hint="@string/guidance">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/paintGuidance"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="numberDecimal"
+                        android:text="1.0" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <TextView
+                    android:id="@+id/paintStrengthLabel"
+                    style="@style/LenswrightText.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/paint_strength" />
+
+                <SeekBar
+                    android:id="@+id/paintStrength"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="100"
+                    android:progress="80"
+                    android:minHeight="48dp"
+                    android:contentDescription="@string/paint_strength" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnInpaint"
+                    style="@style/LenswrightButton.Primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/btn_inpaint"
+                    app:icon="@drawable/ic_tab_edit" />
+
+                <eu.dracievajko.lenswright.StatusText
+                    android:id="@+id/paintStatus"
+                    style="@style/LenswrightText.Support"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:accessibilityLiveRegion="polite"
+                    android:freezesText="true" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/paintResultCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_m"
+            android:visibility="gone">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_l">
+                <ImageView
+                    android:id="@+id/paintImage"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="@string/desc_result" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSaveInpaint"
+                    style="@style/LenswrightButton.Tonal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/btn_save_image"
+                    app:icon="@drawable/ic_download" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </eu.dracievajko.lenswright.ColumnLayout>
+</androidx.core.widget.NestedScrollView>

@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/tab_home" android:icon="@drawable/ic_tab_overview" android:title="Home" />
-    <item android:id="@+id/tab_media" android:icon="@drawable/ic_tab_caption" android:title="OCR" />
-    <item android:id="@+id/tab_tools" android:icon="@drawable/ic_tab_upscale" android:title="Upscale" />
-    <item android:id="@+id/tab_create" android:icon="@drawable/ic_tab_generate" android:title="Generate" />
-    <item android:id="@+id/tab_more" android:icon="@drawable/ic_menu" android:title="More" />
-</menu>

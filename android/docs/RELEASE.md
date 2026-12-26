@@ -22,43 +22,35 @@ update.
 **Back up the keystore and its passwords.** Losing them means the app can never
 be updated under the same package id.
 
-## Build
-
-```powershell
-cd android
-.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
-
-# verify the signature
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\<ver>\apksigner.bat" verify --print-certs `
-  app\build\outputs\apk\release\app-release.apk
-```
-
-The release output is `app/build/outputs/apk/release/app-release.apk`.
-
-## Test before publishing
-
-```powershell
-# full device suite (installs and starts the app)
-python tests\verify_device.py --apk app\build\outputs\apk\release\app-release.apk --speech speech.wav
-
-# client-only suite against a running endpoint (LAN or adb forward)
-python tests\test_pc_client.py --base http://<phone-ip>:8101 --speech speech.wav
-
-# golden image regression
-python tests\test_golden_images.py --base http://<phone-ip>:8101
-```
-
 ## Publish
 
-```powershell
-git tag vX.Y.Z
-git push origin vX.Y.Z
-gh release create vX.Y.Z app\build\outputs\apk\release\app-release.apk `
-  --title "Lenswright X.Y.Z (Android)" --notes-file notes.md
-```
+1. Raise `VERSION`, `versionName` and `versionCode`; write a `CHANGELOG.md`
+   section `## <VERSION>`. The app shows it to users as the release notes.
+2. Optional rehearsal: run the **Release** workflow by hand on GitHub. It builds,
+   signs and checks everything but publishes nothing.
+3. Tag and push:
 
-The GitHub release workflow is manual (`workflow_dispatch`) so a tag does not
-overwrite a locally verified APK.
+   ```bash
+   git tag android-v<VERSION>
+   git push origin android-v<VERSION>
+   ```
+
+The workflow publishes `Lenswright-<VERSION>-android.apk` and its `.sha256`. It
+stops when a signing secret is missing, the tag and version differ, the
+certificate is not the one above, `versionCode` did not grow, or a native library
+of the previous release is missing. There is no fallback to a debug key.
+
+Secrets: `LENSWRIGHT_KEYSTORE_BASE64`, `LENSWRIGHT_KEYSTORE_PASSWORD`,
+`LENSWRIGHT_KEY_ALIAS`, `LENSWRIGHT_KEY_PASSWORD`.
+
+Five engines are built by hand and are not in git. The workflow takes them from
+the published 0.9.2 APK and compares them with the hashes in
+`runtime_catalog.json` (`scripts/restore_engines.py`). To replace one, publish it
+first and update both.
+
+`scripts/release.sh` makes the same signed APK locally with
+`android/keystore.properties`. Before publishing, go through
+[the phone checklist](../../docs/PHONE-CHECKLIST.md).
 
 ## FFmpeg (LGPL) obligations
 

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Incomplete translation: kept for translators, not shipped (resourceConfigurations in build.gradle.kts). -->
 <resources>
     <string name="tab_server">Server</string>
     <string name="tab_generate">Generovat</string>
@@ -7,12 +8,6 @@
     <string name="tab_caption">Popis</string>
     <string name="tab_inpaint">Inpaint</string>
     <string name="tab_tools">Nástroje</string>
-    <string name="title_generate">Generovat obrázek</string>
-    <string name="title_transcribe">Přepsat zvuk</string>
-    <string name="title_upscale">Zvětšit obrázek</string>
-    <string name="title_caption">Popsat obrázek</string>
-    <string name="title_inpaint">Inpaint / úprava</string>
-    <string name="title_tools">Nástroje</string>
     <string name="btn_generate">Generovat</string>
     <string name="btn_transcribe">Přepsat</string>
     <string name="btn_upscale">Zvětšit 2x</string>
@@ -29,32 +24,25 @@
     <string name="server_stopped">Server zastaven</string>
     <string name="server_running">Server běží</string>
     <string name="server_starting">Server se spouští…</string>
-    <string name="app_name">Lenswright</string>
     <string name="tab_tasks">Úlohy</string>
     <string name="tab_outputs">Výstupy</string>
     <string name="tab_models">Modely</string>
     <string name="tab_settings">Nastavení</string>
-    <string name="title_tasks">Plánované úlohy</string>
     <string name="tasks_hint">Skenuje složku, kterou vybereš, přepíše nové zvuky a uloží text do Download/Lenswright. Android může spuštění odložit; minimální interval je 15 minut. Podsložky se neskenují.</string>
     <string name="tasks_empty">Zatím žádné úlohy. Přidej úlohu pro automatický přepis složky nahrávek.</string>
     <string name="action_add_task">+ Přidat úlohu</string>
     <string name="btn_colorize">Kolorovat (DeOldify)</string>
     <string name="btn_ocr">OCR (vybrat model)</string>
     <string name="label_recording_quality">Kvalita nahrávání</string>
-    <string name="label_model_installed">Model (jen nainstalované)</string>
     <string name="label_language">Jazyk</string>
     <string name="label_output">Výstup</string>
     <string name="label_delete_source">Smazat zdroj po úspěchu</string>
-    <string name="label_debug_console">Debug konzole · všechny akce</string>
     <string name="action_clear">Vymazat</string>
     <string name="label_server_lifecycle">Životní cyklus serveru</string>
-    <string name="label_endpoint_profiles">Profily endpointů</string>
     <string name="label_no_installed_model">Žádný nainstalovaný model</string>
     <string name="btn_add">Přidat</string>
     <string name="btn_delete">Smazat</string>
     <string name="label_wifi_lock">Držet Wi-Fi aktivní během běhu serveru</string>
-    <string name="label_battery">Baterie: povolit běh na pozadí</string>
-    <string name="label_battery_unrestricted">Baterie: bez omezení</string>
     <string name="hint_no_installed_model">Žádný nainstalovaný model. Nainstaluj ho v Modely.</string>
     <string name="title_voice">Hlas</string>
     <string name="label_text_to_speak">Text k přečtení</string>

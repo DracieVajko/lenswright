@@ -1,27 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- OpenDesign palette (night): ink surfaces, violet accent, cyan secondary. -->
+    <!-- Dark palette, same roles. accent = fills, accent_ink = text and icons. -->
     <color name="lenswright_bg">#0B0C10</color>
     <color name="lenswright_panel">#171A24</color>
-    <color name="lenswright_panel2">#1D2130</color>
+    <color name="lenswright_panel2">#222737</color>
     <color name="lenswright_text">#E9ECF5</color>
-    <color name="lenswright_muted">#8B93A9</color>
-    <color name="lenswright_border">#262B3C</color>
-    <color name="lenswright_accent">#7C5CFF</color>
-    <color name="lenswright_accent2">#22D3EE</color>
-    <color name="lenswright_green">#10B981</color>
-    <color name="lenswright_sage">#14352C</color>
-    <color name="lenswright_sage_ink">#D7F5E8</color>
-    <color name="lenswright_red">#EF4444</color>
-    <color name="lenswright_warn">#F59E0B</color>
-    <color name="lenswright_chrome">#0B0C10</color>
-    <color name="lenswright_white">#FFFFFF</color>
+    <color name="lenswright_muted">#A3ABC1</color>
+    <color name="lenswright_border">#2C3246</color>
+    <color name="lenswright_accent">#6F4EF6</color>
+    <color name="lenswright_accent_ink">#B3A3FF</color>
     <color name="lenswright_accent_on">#FFFFFF</color>
-    <color name="lenswright_chip_bg">#227C5CFF</color>
-    <color name="lenswright_chip_border">#557C5CFF</color>
-    <color name="lenswright_dot_ok">#10B981</color>
-    <color name="lenswright_brand_panel">#141622</color>
-    <color name="lenswright_brand_panel_hi">#1E2235</color>
-    <color name="lenswright_on_brand">#E9ECF5</color>
-    <color name="lenswright_accent_soft">#227C5CFF</color>
+    <color name="lenswright_accent_soft">#2A2350</color>
+    <color name="lenswright_accent2">#4FD8EC</color>
+    <color name="lenswright_green">#34D399</color>
+    <color name="lenswright_red">#D32F2F</color>
+    <color name="lenswright_red_ink">#FF9A92</color>
+    <color name="lenswright_warn">#F6B44B</color>
+    <color name="lenswright_field_border">#7D869F</color>
 </resources>

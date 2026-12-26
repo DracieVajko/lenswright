@@ -23,11 +23,19 @@ object RuntimePackManager {
 
     fun init(ctx: Context) { appContext = ctx.applicationContext }
 
-    /** Load a JNI pack from app storage first, falling back to the APK. */
+    /**
+     * Engines that run as separate programs. Android 10+ refuses to execute
+     * files from app storage, so these work only when the APK contains them;
+     * downloading one would report success and then fail on every run.
+     */
+    val PROGRAMS = setOf("libsd.so", "libffmpeg.so", "libllamomni.so")
+
+    /** Load a JNI pack from the APK, or from app storage when the APK has none. */
     fun loadJni(packId: String, fileName: String, libName: String) {
         val ctx = appContext
         val downloaded = ctx?.let { File(packDir(it, packId), fileName) }?.takeIf { it.isFile }
-        if (downloaded != null) System.load(downloaded.absolutePath)
+        val bundled = ctx?.let { File(it.applicationInfo.nativeLibraryDir, fileName) }?.isFile == true
+        if (downloaded != null && !bundled) System.load(downloaded.absolutePath)
         else System.loadLibrary(libName)
     }
     private const val MAX_BYTES = 512L * 1024L * 1024L
@@ -96,10 +104,10 @@ object RuntimePackManager {
     fun packDir(ctx: Context, id: String): File = File(ctx.filesDir, "runtime-packs/$id")
 
     fun file(ctx: Context, packId: String, name: String): File? {
-        val downloaded = File(packDir(ctx, packId), name)
-        if (downloaded.isFile && downloaded.length() > 0) return downloaded
         val bundled = File(ctx.applicationInfo.nativeLibraryDir, name)
-        return bundled.takeIf { it.isFile && it.length() > 0 }
+        if (bundled.isFile && bundled.length() > 0) return bundled
+        val downloaded = File(packDir(ctx, packId), name)
+        return downloaded.takeIf { name !in PROGRAMS && it.isFile && it.length() > 0 }
     }
 
     fun status(ctx: Context): Map<String, Any?> {
@@ -116,13 +124,14 @@ object RuntimePackManager {
         val packages = catalog(ctx).map { p ->
             val abiOk = p.abis.isEmpty() || abi in p.abis
             val files = p.files.map { f ->
-                val local = File(packDir(ctx, p.id), f.name)
+                val local = file(ctx, p.id, f.name)
                 linkedMapOf(
                     "name" to f.name,
                     "url" to f.url,
                     "sha256" to f.sha256,
                     "size_bytes" to f.sizeBytes,
-                    "installed" to (local.isFile && local.length() > 0),
+                    "installed" to (local != null),
+                    "bundled" to (local?.parentFile?.absolutePath == ctx.applicationInfo.nativeLibraryDir),
                 )
             }
             val installed = files.all { (it["installed"] as? Boolean) == true }
@@ -134,6 +143,7 @@ object RuntimePackManager {
                 "abis" to p.abis,
                 "accelerators" to p.accelerators,
                 "supported" to abiOk,
+                "downloadable" to p.files.none { it.name in PROGRAMS },
                 "installed" to installed,
                 "files" to files,
             )
@@ -159,6 +169,10 @@ object RuntimePackManager {
             if (pack.abis.isNotEmpty() && abi !in pack.abis) {
                 throw IllegalArgumentException("${pack.id} is not built for $abi")
             }
+            if (pack.files.any { it.name in PROGRAMS }) {
+                throw IllegalArgumentException(
+                    "${pack.id} can only be part of the APK: Android does not run downloaded programs")
+            }
             val dir = packDir(ctx, id).apply { mkdirs() }
             val verified = ArrayList<Map<String, Any?>>()
             for (f in pack.files) {
@@ -173,8 +187,8 @@ object RuntimePackManager {
                     continue
                 }
                 downloadVerified(f, target)
-                target.setExecutable(true, false)
-                target.setReadable(true, false)
+                // Android 14 loads code only from files that nobody can write.
+                target.setReadOnly()
                 verified.add(mapOf("name" to f.name, "sha256" to f.sha256,
                     "size_bytes" to target.length(), "cached" to false))
             }

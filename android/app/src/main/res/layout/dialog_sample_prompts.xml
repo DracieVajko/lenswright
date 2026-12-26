@@ -1,47 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/lenswright_bg"
-    android:orientation="vertical"
-    android:padding="20dp">
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Sample prompts"
-        android:textColor="@color/lenswright_text"
-        android:textSize="20sp"
-        android:textStyle="bold" />
-
-    <TextView
+    android:layout_height="wrap_content">
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="Tap one to put it in the prompt field."
-        android:textColor="@color/lenswright_muted"
-        android:textSize="11sp" />
-
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="12dp"
-        android:layout_weight="1"
-        android:fillViewport="true">
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/space_xl"
+        android:paddingVertical="@dimen/space_s">
+        <TextView
+            style="@style/LenswrightText.Support"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/samples_hint" />
 
         <LinearLayout
             android:id="@+id/sampleList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_s"
             android:orientation="vertical" />
-    </ScrollView>
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnCloseSamples"
-        style="@style/LenswrightButton.Outlined"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="Close" />
-</LinearLayout>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

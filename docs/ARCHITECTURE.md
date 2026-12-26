@@ -12,21 +12,20 @@ whether the app is open or running in the background.
 
 | Layer | Implementation |
 |---|---|
-| UI | Native Android views, one `MainActivity`, sidebar `NavigationView` drawer |
-| Server | Ktor, binds `0.0.0.0:8101` |
+| UI | Native Android views, `MainActivity` with one class per screen, bottom bar |
+| Server | Ktor on port 8101; loopback only until an access token is set |
 | Background | `DiffusionService` foreground service (`dataSync` type, `START_STICKY`) |
 | Storage | App-private files for models, outputs and console; SAF for user folders |
 | Models | `ModelCatalog.kt` (assets) → `ModelDownloader` → `ModelManager` → engine |
 
 ## Process and screens
 
-`MainActivity` hosts eleven screens in one activity, selected from the drawer:
-Overview, Generate, Transcribe, Upscale, Caption, Edit & Inpaint, Tools, Tasks,
-Outputs, Models, Settings. There is no bottom tab bar and no swipe navigation.
+`MainActivity` hosts 13 screens, one class and one layout each; see [UI.md](UI.md).
+The chat with a local model is a separate activity, `LocalLlmActivity`.
 
 The `DiffusionService` owns the Ktor server and live capture, so the API keeps
 running when the activity is backgrounded. A boot receiver restarts it after a
-reboot when the setting is enabled.
+reboot only when the user chose that start mode; the default is off.
 
 ## Request path
 
@@ -75,9 +74,9 @@ sessions and the realtime WebSocket.
 
 ## Security
 
-- Binds `0.0.0.0:8101` for LAN clients; authentication is optional.
-- Set a token in Settings to require `Authorization: Bearer <token>` on `/v1/*`
-  (`/health` stays open).
+- Without an access token the server binds to `127.0.0.1`; with one, to all
+  interfaces, and `/v1/*` requires `Authorization: Bearer <token>`.
+- `HostGuard` and the CORS policy refuse calls from web pages.
 - Cleartext HTTP is intentional for localhost/LAN.
 - Never expose port 8101 to the internet.
 

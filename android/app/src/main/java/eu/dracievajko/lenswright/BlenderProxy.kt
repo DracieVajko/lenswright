@@ -29,6 +29,9 @@ object BlenderProxy {
         conn.requestMethod = method
         conn.connectTimeout = 5_000
         conn.readTimeout = timeoutMs
+        conn.instanceFollowRedirects = false
+        val token = AppConfig.tokenFor(base)
+        if (token.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer $token")
         try {
             if (body != null) {
                 conn.doOutput = true

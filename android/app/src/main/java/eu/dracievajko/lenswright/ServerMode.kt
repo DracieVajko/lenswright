@@ -1,16 +1,18 @@
 package eu.dracievajko.lenswright
 
+import androidx.annotation.StringRes
+
 /**
  * How the on-device HTTP server lifecycle is managed. The mode is persisted in
  * the `settings` preferences under [KEY]; [LAST_RUNNING] remembers whether the
  * server was on when the process ended, and [STARTED_BY_TASK] marks a server
  * started only for a scheduled task so it can be stopped afterwards.
  */
-enum class ServerMode(val key: String, val label: String) {
-    MANUAL("manual", "Manual (start/stop yourself)"),
-    ALWAYS("always", "Always on (keep running, restart after reboot)"),
-    SCHEDULED("scheduled", "Scheduled only (run for tasks, then stop)"),
-    STICKY("sticky", "Keep running once started");
+enum class ServerMode(val key: String, @StringRes val labelRes: Int) {
+    MANUAL("manual", R.string.start_manual),
+    ALWAYS("always", R.string.start_always),
+    SCHEDULED("scheduled", R.string.start_scheduled),
+    STICKY("sticky", R.string.start_sticky);
 
     fun shouldStartAtBoot(wasRunning: Boolean): Boolean = when (this) {
         ALWAYS -> true

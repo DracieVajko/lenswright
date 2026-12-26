@@ -6,8 +6,8 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 
 /**
- * Restarts the on-device server after a reboot when the user left the
- * "start after reboot" option enabled. BOOT_COMPLETED is an allowed exception
+ * Restarts the on-device server after a reboot when the user
+ * chose a start mode that asks for it (the default never does). BOOT_COMPLETED is an allowed exception
  * for starting a foreground service from the background.
  */
 class BootReceiver : BroadcastReceiver() {

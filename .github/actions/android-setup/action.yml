@@ -1,0 +1,67 @@
+name: Set up the Android build
+description: JDK, SDK packages and the pinned native sources that are not committed.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      with:
+        distribution: temurin
+        java-version: "17"
+        cache: gradle
+
+    # The Android SDK is preinstalled on the runner, but cmdline-tools is no
+    # longer on PATH (android-actions/setup-android@v3 also fails here trying
+    # to install the removed 'tools' package). Resolve sdkmanager from the
+    # SDK root and install the packages this project builds against.
+    - name: Install SDK packages
+      shell: bash
+      run: |
+        SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+        SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+        if [ ! -x "$SDKMANAGER" ]; then
+          SDKMANAGER="$(find "$SDK_ROOT" -name sdkmanager -type f | head -1)"
+        fi
+        yes | "$SDKMANAGER" --licenses > /dev/null || true
+        "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+    # whisper.cpp, llama.cpp, LAME and ncnn are not committed (.gitignore):
+    # locally they are staged by android/tools/fetch_third_party.ps1 and
+    # fetch_ncnn.ps1. CI fetches the same sources; whisper.cpp is pinned to
+    # v1.9.5 and llama.cpp to the commit used locally, so the build matches.
+    - name: Fetch native sources
+      shell: bash
+      run: |
+        set -euo pipefail
+        WHISPER=android/app/src/main/cpp/third_party/whisper.cpp
+        git clone --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp "$WHISPER"
+        # A tag can be moved; the commit cannot.
+        test "$(git -C "$WHISPER" rev-parse HEAD)" = d1be6fde11ac6e0407606b4e42fe72d34add8037
+
+        mkdir -p android/third_party
+        git init -q android/third_party/llama.cpp
+        git -C android/third_party/llama.cpp remote add origin https://github.com/ggml-org/llama.cpp
+        git -C android/third_party/llama.cpp fetch -q --depth 1 origin fae9ac561f7c20b320d89103be67372381485653
+        git -C android/third_party/llama.cpp checkout -q FETCH_HEAD
+
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/lame.tar.gz" \
+          https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz
+        echo "ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e  $RUNNER_TEMP/lame.tar.gz" | sha256sum -c -
+        tar -xzf "$RUNNER_TEMP/lame.tar.gz" -C android/third_party
+        mv android/third_party/lame-3.100 android/third_party/lame
+
+        NCNN_VER=20261020
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/ncnn.zip" \
+          "https://github.com/Tencent/ncnn/releases/download/$NCNN_VER/ncnn-$NCNN_VER-android-vulkan-shared.zip"
+        echo "1b01048590564bae1c3d2d2a2b37ff101d50ad86c2cd2dc862bce7087905444d  $RUNNER_TEMP/ncnn.zip" | sha256sum -c -
+        unzip -q "$RUNNER_TEMP/ncnn.zip" -d android/app/src/main/cpp/third_party/ncnn-shared
+        mkdir -p android/app/src/main/cpp/third_party/ncnn-jni/arm64-v8a
+        cp "android/app/src/main/cpp/third_party/ncnn-shared/ncnn-$NCNN_VER-android-vulkan-shared/arm64-v8a/lib/libncnn.so" \
+           android/app/src/main/cpp/third_party/ncnn-jni/arm64-v8a/
+
+        # Same file and hash as android/tools/fetch_sherpa_onnx.ps1.
+        SHERPA_VER=2.0.4
+        SHERPA_AAR="android/app/libs/sherpa-onnx-$SHERPA_VER.aar"
+        mkdir -p android/app/libs
+        curl -fsSL --retry 3 -o "$SHERPA_AAR" \
+          "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$SHERPA_VER/sherpa-onnx-static-link-onnxruntime-$SHERPA_VER.aar"
+        echo "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087  $SHERPA_AAR" | sha256sum -c -

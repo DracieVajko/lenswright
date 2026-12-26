@@ -40,6 +40,8 @@ object SvgSanitizer {
      */
     fun sanitize(svg: String): String {
         require(svg.length <= MAX_CHARS) { "SVG is larger than ${MAX_CHARS / 1024} KB" }
+        // Checked in the text because Android's XML parser cannot be told to refuse a DTD.
+        require(!DTD.containsMatchIn(svg)) { "SVG with a DOCTYPE or ENTITY is not accepted" }
         val document = parse(svg)
         val root = document.documentElement
             ?: throw IllegalArgumentException("SVG has no root element")
@@ -62,15 +64,40 @@ object SvgSanitizer {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             isExpandEntityReferences = false
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-            setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "")
-            setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "")
+            // Desktop parsers understand these; Android's throws on every one of
+            // them (which used to make saving any SVG fail on a phone).
+            for ((feature, on) in listOf(
+                "http://apache.org/xml/features/disallow-doctype-decl" to true,
+                "http://xml.org/sax/features/external-general-entities" to false,
+                "http://xml.org/sax/features/external-parameter-entities" to false,
+            )) runCatching { setFeature(feature, on) }
+            for (attribute in listOf("accessExternalDTD", "accessExternalSchema")) {
+                runCatching { setAttribute("http://javax.xml.XMLConstants/property/$attribute", "") }
+            }
         }
         return factory.newDocumentBuilder()
             .parse(ByteArrayInputStream(svg.toByteArray(Charsets.UTF_8)))
     }
+
+    /** Fragments of the same file and embedded bitmaps; an embedded SVG could carry scripts again. */
+    private fun isSafeReference(value: String): Boolean {
+        val v = value.trim().lowercase()
+        return v.startsWith("#") || SAFE_IMAGES.any { v.startsWith("data:image/$it;base64,") }
+    }
+
+    /** `fill="url(https://…)"` loads a remote file just like CSS does; `url(#id)` is local. */
+    private fun hasRemoteUrl(value: String): Boolean =
+        URL_REFERENCE.findAll(value).any { !it.groupValues[1].startsWith("#") }
+
+    /** `<set attributeName="href" to="javascript:…">` would put back what [scrub] removed. */
+    private fun animatesReference(element: Element): Boolean {
+        val target = element.getAttribute("attributeName").substringAfter(':').lowercase()
+        return target == "href" || target.startsWith("on")
+    }
+
+    private val DTD = Regex("<!\\s*(DOCTYPE|ENTITY)", RegexOption.IGNORE_CASE)
+    private val SAFE_IMAGES = listOf("png", "jpeg", "jpg", "webp", "gif")
+    private val URL_REFERENCE = Regex("url\\(\\s*['\"]?\\s*([^)]*)", RegexOption.IGNORE_CASE)
 
     private fun scrub(element: Element) {
         val attributes = element.attributes
@@ -80,9 +107,9 @@ object SvgSanitizer {
             val name = (attr.localName ?: attr.nodeName).lowercase()
             val value = attr.nodeValue.orEmpty()
             val unsafe = name.startsWith("on") ||
-                (name == "href" && !value.trimStart().startsWith("#") && !value.trimStart().startsWith("data:image/")) ||
-                (name == "style" && (value.contains("url(", true) ||
-                    value.contains("expression", true) || value.contains("@import", true)))
+                (name == "href" && !isSafeReference(value)) ||
+                hasRemoteUrl(value) ||
+                (name == "style" && (value.contains("expression", true) || value.contains("@import", true)))
             if (unsafe) remove.add(attr.nodeName)
         }
         for (name in remove) element.removeAttribute(name)
@@ -94,7 +121,7 @@ object SvgSanitizer {
                 Node.ELEMENT_NODE -> {
                     val childElement = child as Element
                     val tag = (childElement.localName ?: childElement.tagName).lowercase()
-                    if (tag in BANNED_ELEMENTS) element.removeChild(child) else scrub(childElement)
+                    if (tag in BANNED_ELEMENTS || animatesReference(childElement)) element.removeChild(child) else scrub(childElement)
                 }
                 Node.COMMENT_NODE, Node.PROCESSING_INSTRUCTION_NODE -> element.removeChild(child)
                 else -> {}

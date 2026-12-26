@@ -1,115 +1,81 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="8dp">
-
-    <!-- Sort selector -->
+    android:paddingHorizontal="@dimen/space_l"
+    android:paddingTop="@dimen/space_s">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:paddingBottom="8dp">
-
+        android:gravity="center_vertical">
         <TextView
+            style="@style/LenswrightText.Label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Sort by:"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:layout_gravity="center_vertical" />
+            android:text="@string/sort_by" />
 
         <Spinner
             android:id="@+id/spinnerSortOutputs"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_m"
             android:layout_weight="1"
-            android:layout_marginStart="8dp" />
-
+            android:contentDescription="@string/sort_by" />
     </LinearLayout>
 
-    <EditText
-        android:id="@+id/editSearchOutputs"
+    <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:hint="Search prompt, seed or filename"
-        android:inputType="text"
-        android:singleLine="true" />
+        android:layout_marginTop="@dimen/space_s"
+        android:hint="@string/outputs_search">
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/editSearchOutputs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="text" />
+    </com.google.android.material.textfield.TextInputLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#CCCCCC"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="8dp"/>
-
-    <!-- Outputs list -->
     <ListView
         android:id="@+id/listOutputs"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="@dimen/space_s"
         android:layout_weight="1"
-        android:divider="#DDDDDD"
-        android:dividerHeight="1dp" />
+        android:divider="@null" />
 
     <TextView
         android:id="@+id/textOutputsEmpty"
+        style="@style/LenswrightText.Support"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:text="@string/outputs_no_match"
         android:layout_weight="1"
         android:gravity="center"
-        android:text="No matching outputs."
-        android:textColor="#666666"
-        android:textSize="13sp"
         android:visibility="gone" />
 
-    <!-- Action buttons -->
-    <LinearLayout
+    <eu.dracievajko.lenswright.ButtonRow
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:layout_marginTop="8dp">
-
+        android:layout_marginTop="@dimen/space_s"
+        android:orientation="horizontal">
         <com.google.android.material.button.MaterialButton
-            style="@style/LenswrightButton.Tonal"
             android:id="@+id/btnSelectAllOutputs"
+            style="@style/LenswrightButton.Tonal"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Select All"
-            android:textSize="12sp" />
+            android:text="@string/select_all" />
 
         <com.google.android.material.button.MaterialButton
-            style="@style/LenswrightButton.Danger"
             android:id="@+id/btnDeleteSelectedOutputs"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:text="Delete Selected"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
             style="@style/LenswrightButton.Danger"
-            android:id="@+id/btnDeleteAllOutputs"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="@dimen/space_s"
             android:layout_weight="1"
-            android:text="Delete All"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnDownloadAllOutputs"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:text="Save All to Downloads"
-            android:textSize="12sp" />
-
-    </LinearLayout>
-
+            android:text="@string/delete_selected" />
+    </eu.dracievajko.lenswright.ButtonRow>
 </LinearLayout>

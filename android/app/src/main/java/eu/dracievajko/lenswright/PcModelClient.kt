@@ -17,9 +17,11 @@ import org.json.JSONObject
 object PcModelClient {
 
     private val client = HttpClient(OkHttp) {
+        // A redirect must not carry the token to another host.
+        followRedirects = false
         defaultRequest {
-            if (AppConfig.authToken.isNotBlank()) {
-                header(HttpHeaders.Authorization, "Bearer ${AppConfig.authToken}")
+            if (AppConfig.pcToken.isNotBlank()) {
+                header(HttpHeaders.Authorization, "Bearer ${AppConfig.pcToken}")
             }
         }
     }

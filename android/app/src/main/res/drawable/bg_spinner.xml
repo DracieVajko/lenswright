@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/lenswright_accent_soft">
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@android:color/transparent" />
+                    <stroke android:width="1dp" android:color="@color/lenswright_field_border" />
+                    <corners android:radius="14dp" />
+                    <padding android:left="6dp" android:right="40dp" />
+                </shape>
+            </item>
+            <item
+                android:width="24dp"
+                android:height="24dp"
+                android:drawable="@drawable/ic_expand"
+                android:end="-28dp"
+                android:gravity="end|center_vertical" />
+        </layer-list>
+    </item>
+</ripple>

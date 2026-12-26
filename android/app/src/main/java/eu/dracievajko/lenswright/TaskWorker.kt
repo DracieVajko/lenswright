@@ -535,18 +535,17 @@ class TaskWorker(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Scheduled tasks",
+                ctx.getString(R.string.channel_tasks),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Folder transcription jobs"
                 setShowBadge(false)
             }
             manager.createNotificationChannel(channel)
         }
         val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
-            .setContentTitle("Lenswright: ${task.name}")
-            .setContentText("Transcribing recordings…")
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(task.name)
+            .setContentText(ctx.getString(R.string.notification_task))
+            .setSmallIcon(R.drawable.ic_tab_tasks)
             .setOngoing(true)
             .setSilent(true)
             .build()

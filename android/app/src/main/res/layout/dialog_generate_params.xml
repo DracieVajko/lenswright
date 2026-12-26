@@ -1,265 +1,199 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/lenswright_bg"
-    android:fillViewport="true">
-
+    android:layout_height="wrap_content">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
-
+        android:paddingHorizontal="@dimen/space_xl"
+        android:paddingVertical="@dimen/space_s">
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Parameters"
-            android:textColor="@color/lenswright_text"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
+            style="@style/LenswrightText.Label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="The on-device engine renders square up to 512 px. The PC server honours the full range."
-            android:textColor="@color/lenswright_muted"
-            android:textSize="11sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Aspect ratio"
-            android:textColor="@color/lenswright_muted"
-            android:textSize="11sp" />
+            android:text="@string/param_aspect" />
 
         <Spinner
             android:id="@+id/paramAspect"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_xs"
+            android:contentDescription="@string/param_aspect" />
 
         <TextView
-            android:layout_width="wrap_content"
+            style="@style/LenswrightText.Label"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Size preset"
-            android:textColor="@color/lenswright_muted"
-            android:textSize="11sp" />
+            android:layout_marginTop="@dimen/space_m"
+            android:text="@string/param_size" />
 
         <Spinner
             android:id="@+id/paramSize"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_xs"
+            android:contentDescription="@string/param_size" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <EditText
-                android:id="@+id/paramWidth"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_m"
                 android:layout_weight="1"
-                android:hint="Width"
-                android:inputType="number"
-                android:minWidth="80dp"
-                android:textColor="@color/lenswright_text"
-                android:textColorHint="@color/lenswright_muted"
-                android:textSize="13sp" />
+                android:hint="@string/param_width">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/paramWidth"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="number" />
+            </com.google.android.material.textfield.TextInputLayout>
 
-            <EditText
-                android:id="@+id/paramHeight"
+            <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginTop="@dimen/space_m"
+                android:layout_marginStart="@dimen/space_s"
                 android:layout_weight="1"
-                android:hint="Height"
-                android:inputType="number"
-                android:minWidth="80dp"
-                android:textColor="@color/lenswright_text"
-                android:textColorHint="@color/lenswright_muted"
-                android:textSize="13sp" />
+                android:hint="@string/param_height">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/paramHeight"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="number" />
+            </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
 
         <TextView
             android:id="@+id/paramSizeHint"
+            style="@style/LenswrightText.Support"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:fontFamily="monospace"
-            android:text="Rounded to 32 px; a missing side mirrors the other."
-            android:textColor="@color/lenswright_muted"
-            android:textSize="10sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Generation"
-            android:textColor="@color/lenswright_text"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="@dimen/space_xs" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <EditText
-                android:id="@+id/paramSeed"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_m"
                 android:layout_weight="1"
-                android:hint="Seed"
-                android:inputType="number"
-                android:textColor="@color/lenswright_text"
-                android:textColorHint="@color/lenswright_muted"
-                android:textSize="13sp" />
+                android:hint="@string/param_seed">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/paramSeed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="number" />
+            </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/paramSeedRandom"
                 style="@style/LenswrightButton.Outlined"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="Random"
-                android:textSize="11sp" />
+                android:layout_marginTop="@dimen/space_l"
+                android:layout_marginStart="@dimen/space_s"
+                android:text="@string/param_random" />
         </LinearLayout>
 
-        <androidx.appcompat.widget.SwitchCompat
+        <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/paramLockSeed"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Lock seed"
-            android:textColor="@color/lenswright_text"
-            android:textSize="13sp" />
+            android:layout_marginTop="@dimen/space_s"
+            android:text="@string/param_lock"
+            android:minHeight="48dp"
+            android:textAppearance="@style/LenswrightText.Body" />
+
+        <TextView
+            style="@style/LenswrightText.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_m"
+            android:text="@string/param_steps" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Steps"
-                android:textColor="@color/lenswright_text"
-                android:textSize="13sp" />
-
+            android:layout_marginTop="@dimen/space_xs"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/paramStepsMinus"
                 style="@style/LenswrightButton.Outlined"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
+                android:layout_width="56dp"
+                android:layout_height="wrap_content"
                 android:text="−"
-                android:textSize="16sp" />
+                android:contentDescription="@string/param_fewer" />
 
             <EditText
                 android:id="@+id/paramSteps"
-                android:layout_width="64dp"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center"
+                android:layout_weight="1"
                 android:inputType="number"
-                android:maxLength="3"
-                android:text="6"
-                android:textColor="@color/lenswright_text"
-                android:textSize="13sp" />
+                android:gravity="center"
+                android:minHeight="48dp"
+                android:contentDescription="@string/param_steps" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/paramStepsPlus"
                 style="@style/LenswrightButton.Outlined"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
+                android:layout_width="56dp"
+                android:layout_height="wrap_content"
                 android:text="+"
-                android:textSize="16sp" />
+                android:contentDescription="@string/param_more" />
         </LinearLayout>
 
-        <EditText
-            android:id="@+id/paramNegative"
+        <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:hint="Negative prompt"
-            android:inputType="text"
-            android:textColor="@color/lenswright_text"
-            android:textColorHint="@color/lenswright_muted"
-            android:textSize="13sp" />
+            android:layout_marginTop="@dimen/space_m"
+            android:hint="@string/negative_prompt">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/paramNegative"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="text" />
+        </com.google.android.material.textfield.TextInputLayout>
 
-        <LinearLayout
+        <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <EditText
+            android:layout_marginTop="@dimen/space_m"
+            android:hint="@string/guidance">
+            <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/paramGuidance"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="Guidance (1.0 = fast)"
-                android:inputType="numberDecimal"
-                android:textColor="@color/lenswright_text"
-                android:textColorHint="@color/lenswright_muted"
-                android:textSize="13sp" />
+                android:inputType="numberDecimal" />
+        </com.google.android.material.textfield.TextInputLayout>
 
-            <EditText
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_m"
+            android:hint="@string/param_repeats">
+            <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/paramRepeats"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:hint="Repeats (1-4)"
-                android:inputType="number"
-                android:textColor="@color/lenswright_text"
-                android:textColorHint="@color/lenswright_muted"
-                android:textSize="13sp" />
-        </LinearLayout>
+                android:inputType="number" />
+        </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
+            style="@style/LenswrightText.Support"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Steps above 8 are honoured by the PC server; the on-device LCM engine caps at 8 and reports the actual count."
-            android:textColor="@color/lenswright_muted"
-            android:textSize="10sp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/paramCancel"
-                style="@style/LenswrightButton.Outlined"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Cancel" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/paramApply"
-                style="@style/LenswrightButton.Primary"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="Done" />
-        </LinearLayout>
+            android:layout_marginTop="@dimen/space_m"
+            android:text="@string/param_note" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

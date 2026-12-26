@@ -34,7 +34,6 @@ heavy non-live requests to a PC server.
 | Catalogue | Curated Android records + verified install assets |
 | Tasks | WorkManager SAF-folder transcription, optional source deletion |
 | Remote | Local / Remote / Auto with PC `/v1` forwarding |
-| Device roles | Server / Client / Slave / Acceptor, PC URL and bearer token |
 | 3D / CAD | Tools card forwards a prompt to the PC `/v1/3d/generate` |
 
 ## Build
@@ -55,8 +54,7 @@ Lint:
 .\gradlew.bat :app:lintDebug --no-daemon
 ```
 
-Last verified locally: unit tests and debug APK **BUILD SUCCESSFUL**; lint
-**0 errors** with warnings.
+CI runs the unit tests, lint, a debug build and an emulator start on every push.
 
 If the native sources are missing:
 
@@ -112,21 +110,12 @@ and [`docs/RUNTIME-CATALOGUE-CHECKLIST.md`](../docs/RUNTIME-CATALOGUE-CHECKLIST.
 
 ## UI
 
-Native tab bar: **Server / Generate / Transcribe / Upscale / Caption / Edit &
-Inpaint / Tools / Tasks / Outputs / Models / Settings**.
-
-- **Transcribe:** installed-only model picker, language, output format, quality,
-  VAD/auto-split, delete-source toggle, progress and a scrollable debug console.
-- **Models:** collapsible sections, install/uninstall/cancel, download progress,
-  installed-only use in task pickers, custom URL models, obsolete-download cleanup.
-- **Console:** bounded app-wide history mirrored to Logcat; redacts bearer tokens
-  and API keys.
-- **Outputs:** search, filter, preview, share/delete.
+See [docs/UI.md](../docs/UI.md) for the screens and design rules.
 
 ## API
 
-Base: `http://<phone>:8101`. The app binds `0.0.0.0:8101` so LAN clients can
-attach. Authentication is off by default; set a token in Settings to require
+Base: `http://<phone>:8101`. Without an access token the server answers only to the phone itself. When a
+token is set in Settings it also accepts other devices, which must send
 `Authorization: Bearer <token>` on `/v1/*`; `/health` stays open.
 
 Core routes:
@@ -159,19 +148,17 @@ confirmed JSON output list.
 Features that cannot run on the phone return `503` with a reason, including
 PC-only OCR models, video upscale and optional ASR engines other than whisper.cpp.
 
-### Clean base APK and optional engine packs
+### Engines in the APK
 
-Release builds use `-PlwCleanBase=true`: the APK contains the Kotlin core and
-platform libraries, **not** the locally built optional engines
-(`libsd.so`, `libffmpeg.so`, `libllamomni.so`). `android/tools/package_runtime_packs.py`
-verifies/stages those binaries and `scripts/release.sh --upload` attaches them
-to the `runtime-v1` GitHub release. The app stores the pinned catalog in
-`assets/runtime_catalog.json`; `GET /v1/runtime-catalog` reports what this
-device supports/needs and `POST /v1/runtime-catalog/{id}/install` with
-`{"confirm":true}` downloads a verified HTTPS + SHA-256 pack into app storage.
-Engines resolve the downloaded executable before the bundled fallback, so a
-fresh GitHub install only downloads what the user asks for. Model weights
-remain separate on-demand downloads.
+The release APK contains all engines (about 60 MB of native code for
+`arm64-v8a`). Five of them (`libsd.so`, `libffmpeg.so`, `libllamomni.so`,
+`liblwllama.so`, `liblw_native.so`) are built by hand and pinned by SHA-256 in
+`assets/runtime_catalog.json`. A build from source without them still works;
+those engines then answer `503` with the reason.
+
+`-PlwCleanBase=true` builds an APK without them. It is not used for releases:
+the `runtime-v1` download the catalogue points to is not published yet.
+Model weights are always separate downloads.
 
 Video analyze (`POST /v1/video/analyze`) accepts the same multipart fields as
 PC (`mode`, `order`, `asr_model`, `language`, `ocr_model`, `scene_threshold`,

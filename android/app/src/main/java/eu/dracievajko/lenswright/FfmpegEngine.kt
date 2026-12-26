@@ -7,15 +7,12 @@ import java.util.concurrent.TimeUnit
 data class FfmpegResult(val exitCode: Int, val output: String)
 
 /**
- * Optional FFmpeg engine. The APK ships no ffmpeg binary; when the user
- * supplies one (a `libffmpeg.so` in the native library directory or an
- * executable at the configured path), the full filter graph is used.
+ * Optional FFmpeg engine: `libffmpeg.so` inside the APK. Release builds contain
+ * it; Android does not execute programs from any other place an app can write.
  * Otherwise the MediaCodec tools remain the default and unsupported
  * operations answer honestly.
  */
 object FfmpegEngine {
-    private const val PREFS = "settings"
-    private const val KEY_PATH = "ffmpeg_path"
     private const val TIMEOUT_MS = 30L * 60 * 1000
 
     fun buildCommand(binary: File, args: List<String>): List<String> =
@@ -26,12 +23,7 @@ object FfmpegEngine {
 
     fun candidatePaths(ctx: Context): List<File> {
         val out = mutableListOf<File>()
-        val configured = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_PATH, "").orEmpty()
-        if (configured.isNotBlank()) out.add(File(configured))
         out.add(File(ctx.applicationInfo.nativeLibraryDir, "libffmpeg.so"))
-        out.add(File(ctx.filesDir, "ffmpeg"))
-        RuntimePackManager.file(ctx, "ffmpeg", "libffmpeg.so")?.let { out.add(it) }
         return out.distinct()
     }
 
@@ -44,8 +36,7 @@ object FfmpegEngine {
             "available" to (bin != null),
             "path" to (bin?.absolutePath ?: ""),
             "reason" to if (bin == null) {
-                "No ffmpeg binary. MediaCodec tools cover the common operations; " +
-                    "drop an executable at files/ffmpeg or set settings[ffmpeg_path]."
+                "This build contains no ffmpeg. MediaCodec tools cover the common operations."
             } else "",
         )
     }

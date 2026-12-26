@@ -16,6 +16,7 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.websocket.close
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.Frame
@@ -39,6 +40,7 @@ import io.ktor.server.routing.routing
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
 import io.ktor.http.content.streamProvider
+import io.ktor.utils.io.writer
 import io.ktor.utils.io.core.readBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -128,7 +130,11 @@ const val MOBILE_STEPS_MIN = 4
 const val MOBILE_STEPS_MAX = 8
 const val MAX_CANVAS_PX = 8192
 const val MAX_AUDIO_BYTES = 100L * 1024L * 1024L // 100 MB, same as WhisperApi
-const val MAX_REQUEST_BYTES = 512L * 1024L * 1024L // declared Content-Length cap
+const val MAX_REQUEST_BYTES = 512L * 1024L * 1024L // declared and actual body size
+private const val MAX_WS_FRAME = 4L * 1024 * 1024
+/** Three minutes of 48 kHz mono PCM16. */
+private const val MAX_REALTIME_BYTES = 48_000 * 2 * 180
+private const val MAX_BATCH_JOBS = 200
 
 /** quality → steps, then clamp to [MOBILE_STEPS_MIN, MOBILE_STEPS_MAX]. */
 fun mobileSteps(quality: String?, steps: Int?): Int {
@@ -572,8 +578,15 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 setLenient()
             }
         }
-        install(WebSockets)
+        install(WebSockets) { maxFrameSize = MAX_WS_FRAME }
         install(StatusPages) {
+            exception<RequestTooLarge> { call, e ->
+                call.respond(HttpStatusCode.PayloadTooLarge,
+                    jsonOf("error" to "request body too large", "max_bytes" to e.maxBytes))
+            }
+            exception<IllegalArgumentException> { call, e ->
+                call.respond(HttpStatusCode.BadRequest, jsonOf("error" to (e.message ?: "bad request")))
+            }
             exception<Throwable> { call, e ->
                 android.util.Log.e("ApiServer", "unhandled: " + e.message, e)
                 call.respond(
@@ -609,6 +622,13 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         // is answered before auth, because browsers do not send Authorization on it.
         intercept(io.ktor.server.application.ApplicationCallPipeline.Monitoring) {
             val origin = call.request.headers["Origin"]
+            // DNS rebinding: a page on a foreign domain that resolves to this phone.
+            if (!HostGuard.allowed(call.request.headers["Host"], CorsPolicy.parse(AppConfig.corsOrigins))) {
+                call.respond(HttpStatusCode.Forbidden,
+                    jsonOf("error" to "unknown host name; use the phone's IP address"))
+                finish()
+                return@intercept
+            }
             val headers = CorsPolicy.decide(
                 origin, call.request.httpMethod.value, CorsPolicy.parse(AppConfig.corsOrigins))
             headers.forEach { (key, value) -> call.response.headers.append(key, value) }
@@ -620,7 +640,9 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
             // CSRF guard: CORS limits reading responses, not sending them.
             // Browsers attach Origin to cross-site form posts and WebSocket
             // handshakes; native clients send none.
-            if (OriginGuard.isUnsafe(call.request.httpMethod.value) &&
+            // A WebSocket handshake is a GET, so it is checked by its Upgrade header.
+            val upgrade = !call.request.headers["Upgrade"].isNullOrBlank()
+            if ((upgrade || OriginGuard.isUnsafe(call.request.httpMethod.value)) &&
                 !OriginGuard.allowed(origin, call.request.headers["Host"],
                     CorsPolicy.parse(AppConfig.corsOrigins))) {
                 call.respond(HttpStatusCode.Forbidden,
@@ -664,6 +686,14 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 finish()
                 return@intercept
             }
+            // Chunked uploads declare no size, so the body itself is counted too.
+            call.request.pipeline.intercept(io.ktor.server.request.ApplicationReceivePipeline.Before) { body ->
+                if (body is io.ktor.utils.io.ByteReadChannel) {
+                    proceedWith(call.application.writer(Dispatchers.IO) {
+                        copyLimited(body, channel, MAX_REQUEST_BYTES)
+                    }.channel)
+                }
+            }
             if (path.startsWith("/v1") && !path.startsWith("/v1/live") && !limiter.tryAcquire()) {
                 call.response.headers.append("Retry-After", "1")
                 call.respond(
@@ -691,10 +721,10 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
         // Live sessions are always local: never forward /v1/live/* to the PC,
         // otherwise a session opened on the phone would receive appends on a
         // PC that has no such session.
-        if (RemoteProxy.isRemoteMode() || RemoteProxy.isAutoMode()) {
+        // The mode is read per request, so changing it needs no server restart.
+        run {
             intercept(io.ktor.server.application.ApplicationCallPipeline.Call) {
-                val path = call.request.path()
-                if (path.startsWith("/v1/live/") || path.startsWith("/v1/realtime")) return@intercept
+                if (!RemoteProxy.shouldForward(call.request.path())) return@intercept
                 val outcome = RemoteProxy.forward(call)
                 when (outcome.status) {
                     RemoteProxy.ForwardStatus.FORWARDED -> finish()
@@ -706,7 +736,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                                 HttpStatusCode.BadGateway,
                                 jsonOf(
                                     "error" to "remote server unavailable",
-                                    "detail" to (outcome.error ?: AppConfig.remoteHost),
+                                    "detail" to (outcome.error ?: AppConfig.activeBaseUrl()),
                                 ),
                             )
                             finish()
@@ -750,6 +780,11 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                                 val b = android.util.Base64.decode(
                                     msg.get("audio")?.asString ?: "",
                                     android.util.Base64.DEFAULT)
+                                if (buffer.size() + b.size > MAX_REALTIME_BYTES) {
+                                    close(io.ktor.websocket.CloseReason(
+                                        io.ktor.websocket.CloseReason.Codes.TOO_BIG, "audio buffer full"))
+                                    break
+                                }
                                 buffer.write(b)
                             }
                             "input_audio_buffer.clear" -> buffer.reset()
@@ -1623,6 +1658,10 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "no jobs"))
                     return@post
                 }
+                if (req.jobs.size > MAX_BATCH_JOBS) {
+                    call.respond(HttpStatusCode.BadRequest, jsonOf("error" to "too many jobs", "max" to MAX_BATCH_JOBS))
+                    return@post
+                }
                 val bid = req.request_id.ifEmpty { UUID.randomUUID().toString() }
                 val ctx = appContext ?: run {
                     call.respond(HttpStatusCode.InternalServerError, jsonOf("error" to "no app context"))
@@ -1663,7 +1702,7 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                 val rt = Runtime.getRuntime()
                 call.respond(
                     jsonOf(
-                        "version" to "android-0.1.0",
+                        "version" to "android-${BuildConfig.VERSION_NAME}",
                         "port" to SERVER_PORT,
                         "whisper_url" to "local (JNI libwhisper_jni.so)",
                         "models_dir" to downloader.modelsDir().absolutePath,
@@ -1884,12 +1923,14 @@ private val batchState = ConcurrentHashMap<String, BatchState>()
                     tmp.writeBytes(bytes)
                     lastHeavyUse = System.currentTimeMillis()
                     if (op == "run") {
+                        FfmpegArgs.problem(ffArgs)?.let { reason ->
+                            call.respond(HttpStatusCode.BadRequest, jsonOf(
+                                "error" to "ffmpeg arguments refused", "detail" to reason))
+                            return@post
+                        }
                         val ext = safeExtension(outputExt)
                         val out = File(ctx.cacheDir, "ffmpeg_out_${System.currentTimeMillis()}.$ext")
-                        val resolved = ffArgs.map {
-                            it.replace("{input}", tmp.absolutePath)
-                                .replace("{output}", out.absolutePath)
-                        }
+                        val resolved = FfmpegArgs.command(ffArgs, tmp.absolutePath, out.absolutePath)
                         val res = withContext(heavyDispatcher) { FfmpegEngine.run(ctx, resolved) }
                         if (res == null) {
                             call.respond(HttpStatusCode.BadRequest, jsonOf(

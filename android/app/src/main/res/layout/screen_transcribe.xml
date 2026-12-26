@@ -1,0 +1,370 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/screenTranscribe"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:clipToPadding="false"
+    android:visibility="gone">
+    <eu.dracievajko.lenswright.ColumnLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/space_l"
+        android:paddingBottom="@dimen/space_xl"
+        android:focusableInTouchMode="true">
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_m">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_l">
+                <TextView
+                    style="@style/LenswrightText.Heading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/transcribe_file"
+                    android:accessibilityHeading="true" />
+
+                <eu.dracievajko.lenswright.ButtonRow
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPickAudio"
+                        style="@style/LenswrightButton.Tonal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/btn_open_audio"
+                        app:icon="@drawable/ic_folder" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRecordAudio"
+                        style="@style/LenswrightButton.Tonal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/space_s"
+                        android:layout_weight="1"
+                        android:text="@string/btn_record"
+                        app:icon="@drawable/ic_mic" />
+                </eu.dracievajko.lenswright.ButtonRow>
+
+                <TextView
+                    android:id="@+id/audioFileLabel"
+                    style="@style/LenswrightText.Support"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/no_audio_selected"
+                    android:freezesText="true" />
+
+                <TextView
+                    style="@style/LenswrightText.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/label_recording_quality" />
+
+                <Spinner
+                    android:id="@+id/spinnerQuality"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:contentDescription="@string/label_recording_quality" />
+
+                <TextView
+                    style="@style/LenswrightText.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/label_model" />
+
+                <Spinner
+                    android:id="@+id/spinnerModel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:contentDescription="@string/label_model" />
+
+                <TextView
+                    style="@style/LenswrightText.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/label_spoken_language" />
+
+                <Spinner
+                    android:id="@+id/spinnerLang"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:contentDescription="@string/label_spoken_language" />
+
+                <TextView
+                    style="@style/LenswrightText.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/label_output" />
+
+                <Spinner
+                    android:id="@+id/spinnerOutput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:contentDescription="@string/label_output" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchDeleteSource"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/label_delete_source"
+                    android:minHeight="48dp"
+                    android:textAppearance="@style/LenswrightText.Body" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchGemma"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/label_postprocess"
+                    android:minHeight="48dp"
+                    android:textAppearance="@style/LenswrightText.Body" />
+
+                <eu.dracievajko.lenswright.StatusText
+                    android:id="@+id/postprocessHint"
+                    style="@style/LenswrightText.Support"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <Spinner
+                    android:id="@+id/spinnerGemmaMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:contentDescription="@string/label_postprocess_mode"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTranscribe"
+                    style="@style/LenswrightButton.Primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/btn_transcribe"
+                    app:icon="@drawable/ic_tab_transcribe" />
+
+                <eu.dracievajko.lenswright.StatusText
+                    android:id="@+id/transcribeStatus"
+                    style="@style/LenswrightText.Support"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:accessibilityLiveRegion="polite"
+                    android:freezesText="true" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_m">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_l">
+                <TextView
+                    style="@style/LenswrightText.Heading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/label_transcript"
+                    android:accessibilityHeading="true" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:hint="@string/hint_transcript">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/transcribeOut"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textMultiLine|textCapSentences"
+                        android:minLines="4"
+                        android:gravity="top|start" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <eu.dracievajko.lenswright.ButtonRow
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCopyTranscript"
+                        style="@style/LenswrightButton.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/action_copy" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnClearTranscript"
+                        style="@style/LenswrightButton.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/space_s"
+                        android:layout_weight="1"
+                        android:text="@string/action_clear" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSaveTranscript"
+                        style="@style/LenswrightButton.Tonal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/space_s"
+                        android:layout_weight="1"
+                        android:text="@string/btn_save_transcript"
+                        android:visibility="gone" />
+                </eu.dracievajko.lenswright.ButtonRow>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_m">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_l">
+                <TextView
+                    style="@style/LenswrightText.Heading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/live_title"
+                    android:accessibilityHeading="true" />
+
+                <TextView
+                    style="@style/LenswrightText.Support"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:text="@string/live_hint" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchLiveMic"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/live_mic"
+                    android:minHeight="48dp"
+                    android:textAppearance="@style/LenswrightText.Body"
+                    android:checked="true" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchLiveDevice"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/live_device"
+                    android:minHeight="48dp"
+                    android:textAppearance="@style/LenswrightText.Body" />
+
+                <TextView
+                    style="@style/LenswrightText.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/label_model" />
+
+                <Spinner
+                    android:id="@+id/spinnerLiveModel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:contentDescription="@string/label_model" />
+
+                <TextView
+                    style="@style/LenswrightText.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="@string/label_spoken_language" />
+
+                <Spinner
+                    android:id="@+id/spinnerLiveLang"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:contentDescription="@string/label_spoken_language" />
+
+                <eu.dracievajko.lenswright.ButtonRow
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnLiveStart"
+                        style="@style/LenswrightButton.Primary"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/live_start" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnLiveStop"
+                        style="@style/LenswrightButton.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/space_s"
+                        android:layout_weight="1"
+                        android:text="@string/live_stop" />
+                </eu.dracievajko.lenswright.ButtonRow>
+
+                <eu.dracievajko.lenswright.StatusText
+                    android:id="@+id/liveStatus"
+                    style="@style/LenswrightText.Support"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:accessibilityLiveRegion="polite"
+                    android:freezesText="true" />
+
+                <eu.dracievajko.lenswright.StatusText
+                    android:id="@+id/liveTailMic"
+                    style="@style/LenswrightText.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:freezesText="true" />
+
+                <eu.dracievajko.lenswright.StatusText
+                    android:id="@+id/liveTailDevice"
+                    style="@style/LenswrightText.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:freezesText="true" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnLiveOutputs"
+                    style="@style/LenswrightButton.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/open_outputs"
+                    app:icon="@drawable/ic_folder" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </eu.dracievajko.lenswright.ColumnLayout>
+</androidx.core.widget.NestedScrollView>
