@@ -7,12 +7,13 @@ APKS="$1"; OUT="$2"; PKG=eu.odysseus.diffusion; MAIN=eu.dracievajko.lenswright.M
 mkdir -p "$OUT"
 adb install -r "$(find "$APKS" -name app-debug.apk)"
 adb install -r "$(find "$APKS" -name app-debug-androidTest.apk)"
+# Otherwise the permission question covers the app and the test cannot reach it.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb logcat -c
 
 adb shell am instrument -w "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT/instrument.txt"
 grep -q "^OK (" "$OUT/instrument.txt"
 
-adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 for theme in no yes; do
   adb shell cmd uimode night "$theme"
   for screen in 0 1 2 3 4 5 6 7 8 9 10 11 12; do
