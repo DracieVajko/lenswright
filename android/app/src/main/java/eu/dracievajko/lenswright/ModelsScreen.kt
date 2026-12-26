@@ -40,6 +40,7 @@ class ModelsScreen(app: MainActivity, root: View) : Screen(app, root) {
     private val rows = HashMap<String, Row>()
     private val open = HashSet<String>()
     private var ticker: Job? = null
+    private var loading: Job? = null
     private var importName = ""
     private var importKind = "custom"
 
@@ -95,26 +96,41 @@ class ModelsScreen(app: MainActivity, root: View) : Screen(app, root) {
         else -> null
     }
 
-    private fun render() {
-        list.removeAllViews()
-        rows.clear()
+    private class Group(val kind: String, val assets: List<ModelAsset>, val links: List<CatalogueModel>, val ready: Int)
+
+    /** Parses the catalogue and looks at the files of every model: never on the main thread. */
+    private fun load(): Pair<List<Group>, List<String>> {
         val assets = app.downloader.allAssets()
         val known = assets.map { it.id }.toSet()
         val catalogue = runCatching { Catalogue.loadWithOverlay(app) }.getOrDefault(emptyList())
             .filter { it.id !in known && it.id.replace("-android", "") !in known }
-        for (kind in ModelCatalog.kinds) {
+        val groups = ModelCatalog.kinds.map { kind ->
             // Installed models first, so they are easy to find.
-            val group = assets.filter { it.kind == kind }.sortedByDescending { app.downloader.isReady(it.id) }
-            val links = catalogue.filter { catalogueKind(it.category) == kind }
-            if (group.isEmpty() && links.isEmpty()) continue
-            val ready = group.count { app.downloader.isReady(it.id) }
-            val count = if (ready > 0) s(R.string.models_count_installed, group.size + links.size, ready) else "${group.size + links.size}"
-            section(kind, kindName(kind), count) { body ->
-                group.forEach { asset -> rows[asset.id] = addRow(body).also { bind(asset, it) } }
-                links.forEach { bindLink(it, addRow(body)) }
+            val (ready, others) = assets.filter { it.kind == kind }.partition { app.downloader.isReady(it.id) }
+            Group(kind, ready + others, catalogue.filter { catalogueKind(it.category) == kind }, ready.size)
+        }
+        return groups.filter { it.assets.isNotEmpty() || it.links.isNotEmpty() } to app.downloader.orphanIds().toList()
+    }
+
+    private fun render() {
+        loading?.cancel()
+        loading = app.lifecycleScope.launch {
+            val (groups, orphans) = withContext(Dispatchers.IO) { load() }
+            show(groups, orphans)
+        }
+    }
+
+    private fun show(groups: List<Group>, orphans: List<String>) {
+        list.removeAllViews()
+        rows.clear()
+        for (group in groups) {
+            val total = group.assets.size + group.links.size
+            val count = if (group.ready > 0) s(R.string.models_count_installed, total, group.ready) else "$total"
+            section(group.kind, kindName(group.kind), count) { body ->
+                group.assets.forEach { asset -> rows[asset.id] = addRow(body).also { bind(asset, it) } }
+                group.links.forEach { bindLink(it, addRow(body)) }
             }
         }
-        val orphans = app.downloader.orphanIds()
         if (orphans.isNotEmpty()) section("orphans", s(R.string.models_obsolete), "${orphans.size}") { body ->
             for (orphan in orphans) addRow(body).apply {
                 name.text = ModelCatalog.prettyName(orphan)

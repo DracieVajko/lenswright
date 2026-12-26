@@ -19,6 +19,7 @@
 ### Fixed
 
 - Settings were not read after the phone restarted.
+- Opening Models froze the app for a moment.
 - Tapping a notification restarted the open app and lost unsaved text.
 - The access code of the phone could be sent to the PC. They are now separate.
 - "PC first, then phone" lost the request when the PC did not answer.
