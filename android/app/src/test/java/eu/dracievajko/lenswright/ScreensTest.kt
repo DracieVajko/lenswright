@@ -48,6 +48,13 @@ class ScreensTest {
         for ((index, name) in names.withIndex()) {
             app.open(index)
             idle()
+            if (index == NavModel.MODELS) {
+                // The list is loaded in the background; check it, not the empty screen.
+                val list = app.findViewById<ViewGroup>(R.id.modelsContainer)
+                val limit = System.currentTimeMillis() + 10_000
+                while (list.childCount == 0 && System.currentTimeMillis() < limit) { Thread.sleep(20); idle() }
+                assertTrue("the model list stayed empty", list.childCount > 0)
+            }
             val density = app.resources.displayMetrics.density
             walk(app.window.decorView) { view ->
                 val id = runCatching { app.resources.getResourceEntryName(view.id) }.getOrDefault(view.javaClass.simpleName)

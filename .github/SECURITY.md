@@ -14,7 +14,8 @@ and what happened. Never send access codes or private files. There is no bounty.
 - **Server on port 8101.** Without an access code it listens on `127.0.0.1`, so
   only the phone reaches it. With a code (minimum length enforced, a random one
   can be generated) it accepts other devices, and every `/v1/*` call needs
-  `Authorization: Bearer <code>`. `/health` is open and says only that the server runs.
+  `Authorization: Bearer <code>`. `/health` is open; it shows
+  the state of the server and the names of models, no files or codes.
 - **Web pages** are refused by `Origin` and `Host` unless you list their address.
 - **Separate codes.** The phone's code is never sent to the PC, and the PC's code
   goes only to that PC. The Hugging Face code goes only to huggingface.co.
