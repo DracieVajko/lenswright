@@ -5,10 +5,38 @@
 set -euo pipefail
 APKS="$1"; OUT="$2"; PKG=eu.odysseus.diffusion; MAIN=eu.dracievajko.lenswright.MainActivity
 mkdir -p "$OUT"
+# Keep the states that make a fresh emulator flaky for later diagnosis.
+dump_on_failure() {
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    adb exec-out screencap -p > "$OUT/failure.png" || true
+    adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | tee "$OUT/focus.txt" || true
+    adb logcat -d -t 3000 > "$OUT/logcat.txt" 2>/dev/null || true
+    adb shell run-as "$PKG" cat files/console.jsonl > "$OUT/console.jsonl" 2>/dev/null || true
+  fi
+  exit "$rc"
+}
+trap dump_on_failure EXIT
+
 adb install -r "$(find "$APKS" -name app-debug.apk)"
 adb install -r "$(find "$APKS" -name app-debug-androidTest.apk)"
 # Otherwise the permission question covers the app and the test cannot reach it.
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+# A freshly booted emulator can show crash/ANR dialogs or stay on the keyguard;
+# either takes window focus from the app while it is still being drawn. Hide
+# those dialogs, wake the screen, dismiss the keyguard and let the launcher
+# settle before the first activity starts. Crashes and freezes of our own app
+# are still caught: the end of this script reads them from the log.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure anr_show_background 0 || true
+adb shell svc power stayon true || true
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
+adb shell input keyevent KEYCODE_HOME || true
+for _ in $(seq 20); do
+  if adb shell dumpsys window 2>/dev/null | grep -qi 'mCurrentFocus=.*Launcher'; then break; fi
+  sleep 1
+done
 adb logcat -c
 
 adb shell am instrument -w "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT/instrument.txt"
@@ -40,3 +68,5 @@ adb exec-out screencap -p > "$OUT/server-running.png"
 
 adb logcat -d -b crash > "$OUT/crash.txt"
 if grep -q "$PKG\|lenswright" "$OUT/crash.txt"; then cat "$OUT/crash.txt"; exit 1; fi
+adb logcat -d > "$OUT/logcat.txt"
+if grep "ANR in $PKG" "$OUT/logcat.txt"; then exit 1; fi
