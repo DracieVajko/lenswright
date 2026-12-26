@@ -21,6 +21,8 @@ for theme in no yes; do
     sleep 1
     adb exec-out screencap -p > "$OUT/night-$theme-$screen.png"
   done
+  # Every screen must really open: 13 different pictures.
+  test "$(md5sum "$OUT"/night-"$theme"-*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq 13
 done
 
 # start_server is accepted by debug builds only.
